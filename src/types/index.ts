@@ -1,0 +1,48 @@
+// Shared types, mirroring the shapes defined in the original engineering brief.
+
+export type SourceType = "email" | "rss" | "youtube";
+
+export interface SourceItem {
+  id: string; // stable hash
+  source: SourceType;
+  readerId: string;
+  url?: string; // for QR code / citation
+  author: string;
+  publishedAt: string; // ISO
+  title?: string;
+  text: string; // cleaned plain text
+}
+
+export interface Reader {
+  readerCode: string; // e.g. "R001"
+  name: string;
+  timeZone: string;
+  interests: string[];
+  topicsToSkip: string[];
+  tone: string;
+  status: "active" | "paused";
+}
+
+export interface Story {
+  section: string;
+  headline: string;
+  dek?: string;
+  body: string;
+  sourceIds: string[];
+}
+
+export interface Edition {
+  readerCode: string;
+  date: string; // ISO date
+  page1: { lead: Story; briefs: [Story, Story] };
+  page2: { inbox: Story[] };
+  page3: { feeds: Story[] };
+  page4: { deepDive: Story; worthWatching: Story[]; funFact: string };
+  isFallback: boolean;
+}
+
+export interface CheckResult {
+  name: string;
+  passed: boolean;
+  detail?: string;
+}

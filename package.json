@@ -1,0 +1,16 @@
+{
+  "name": "newspaper-mvp",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Stage 1 zero-cost local prototype of the personalized print newspaper pipeline",
+  "type": "module",
+  "scripts": {
+    "run": "tsx src/run.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.0",
+    "tsx": "^4.19.0",
+    "@types/node": "^22.10.0"
+  }
+}
