@@ -9,7 +9,7 @@ import { loadReader } from "./lib/readers.js";
 import { ingestAll } from "./ingest/index.js";
 import { buildEdition } from "./editorial/index.js";
 import { renderEditionToPdf } from "./render/index.js";
-import "./checks/index.js";
+import { runChecks } from "./checks/index.js";
 
 const TEST_READER_CODE = "R000";
 
@@ -20,7 +20,7 @@ const steps = [
   { n: 4, name: "Local reader record", done: true },
   { n: 5, name: "Mock editorial stage", done: true },
   { n: 6, name: "Rendering pipeline (Playwright PDF)", done: true },
-  { n: 7, name: "Automated checks", done: false },
+  { n: 7, name: "Automated checks", done: true },
   { n: 8, name: "Fallback-edition logic", done: false },
   { n: 9, name: "Manual run entry point (full CLI)", done: false },
 ];
@@ -74,4 +74,25 @@ if (pageCount !== 4) {
   console.warn(`  WARNING: expected exactly 4 pages per the brief, got ${pageCount}.`);
 }
 
-console.log("\nNext: Step 7 (automated checks).");
+console.log(`\nRunning automated checks...`);
+const itemsById = new Map(items.map((i) => [i.id, i]));
+const checks = runChecks(edition, pageCount, itemsById);
+const failed = checks.filter((c) => !c.passed && !c.skipped);
+const skipped = checks.filter((c) => c.skipped);
+const passed = checks.filter((c) => c.passed && !c.skipped);
+
+console.log(`  ${passed.length} passed, ${failed.length} failed, ${skipped.length} skipped (of ${checks.length} total)`);
+if (failed.length > 0) {
+  console.log("  Failures:");
+  for (const c of failed) console.log(`    - ${c.name}: ${c.detail}`);
+}
+if (skipped.length > 0) {
+  console.log("  Skipped (not applicable until a later stage):");
+  for (const c of skipped) console.log(`    - ${c.name}: ${c.detail}`);
+}
+
+const checksPath = path.join(outDir, `${edition.date}-${edition.readerCode}-checks.json`);
+await writeFile(checksPath, JSON.stringify(checks, null, 2), "utf-8");
+console.log(`  Full results written to ${path.relative(process.cwd(), checksPath)}.`);
+
+console.log("\nNext: Step 8 (fallback-edition logic).");

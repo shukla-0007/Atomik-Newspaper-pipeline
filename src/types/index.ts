@@ -48,4 +48,8 @@ export interface CheckResult {
   name: string;
   passed: boolean;
   detail?: string;
+  // true when this check genuinely can't run yet (e.g. fact-check removal
+  // rate, before Stage 1.5 adds a real fact-check pass) — distinct from a
+  // failure, so it doesn't silently masquerade as "passed" or "failed".
+  skipped?: boolean;
 }

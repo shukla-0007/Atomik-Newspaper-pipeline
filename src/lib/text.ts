@@ -53,7 +53,7 @@ export function stripTrackingLinks(text: string): string {
   return text.replace(/https?:\/\/\S*unsub\S*/gi, "").trim();
 }
 
-const SENSITIVE_PATTERNS = [
+export const SENSITIVE_PATTERNS = [
   /\bOTP\b/i,
   /one-time password/i,
   /verification code/i,
@@ -62,6 +62,9 @@ const SENSITIVE_PATTERNS = [
   /order\s*#?\d+/i,
   /payment (confirmation|method|charged)/i,
   /card ending in \d+/i,
+  /\bcard (number|no\.?)\b/i,
+  /\b\d{4}[ -]?\d{4}[ -]?\d{4}[ -]?\d{4}\b/, // raw card-number-shaped sequence
+  /\baccount number\b/i,
 ];
 
 export function isSensitiveOrPromotional(subject: string, body: string): boolean {
