@@ -2,9 +2,11 @@
 // Currently exercises whatever stages are implemented so far and reports status
 // for the rest.
 
+import { mkdir, writeFile } from "node:fs/promises";
+import path from "node:path";
 import { loadReader } from "./lib/readers.js";
 import { ingestAll } from "./ingest/index.js";
-import "./editorial/index.js";
+import { buildEdition } from "./editorial/index.js";
 import "./render/index.js";
 import "./checks/index.js";
 
@@ -15,7 +17,7 @@ const steps = [
   { n: 2, name: "RSS ingestion module", done: true },
   { n: 3, name: "Local email intake stub", done: true },
   { n: 4, name: "Local reader record", done: true },
-  { n: 5, name: "Mock editorial stage", done: false },
+  { n: 5, name: "Mock editorial stage", done: true },
   { n: 6, name: "Rendering pipeline (Playwright PDF)", done: false },
   { n: 7, name: "Automated checks", done: false },
   { n: 8, name: "Fallback-edition logic", done: false },
@@ -42,4 +44,21 @@ const bySource = items.reduce<Record<string, number>>((acc, i) => {
 }, {});
 console.log(`Fetched ${items.length} items total:`, bySource);
 
-console.log("\nRaw dump written to data/raw/. Next: Step 5 (mock editorial stage).");
+console.log(`\nBuilding mock edition (no LLM — deterministic selection only)...`);
+const edition = await buildEdition(reader, items);
+
+console.log(`\nEdition for ${edition.readerCode} (${edition.date}):`);
+console.log(`  page1.lead: "${edition.page1.lead.headline}"`);
+console.log(`  page1.briefs: ${edition.page1.briefs.map((s) => `"${s.headline}"`).join(", ")}`);
+console.log(`  page2.inbox: ${edition.page2.inbox.length} stor${edition.page2.inbox.length === 1 ? "y" : "ies"}`);
+console.log(`  page3.feeds: ${edition.page3.feeds.length} stor${edition.page3.feeds.length === 1 ? "y" : "ies"}`);
+console.log(`  page4.deepDive: "${edition.page4.deepDive.headline}"`);
+console.log(`  page4.worthWatching: ${edition.page4.worthWatching.length} item(s)`);
+
+const outDir = path.resolve("data/output");
+await mkdir(outDir, { recursive: true });
+const outPath = path.join(outDir, `${edition.date}-${edition.readerCode}-edition.json`);
+await writeFile(outPath, JSON.stringify(edition, null, 2), "utf-8");
+console.log(`\nEdition JSON written to ${path.relative(process.cwd(), outPath)}.`);
+
+console.log("\nNext: Step 6 (rendering pipeline — Playwright PDF).");
