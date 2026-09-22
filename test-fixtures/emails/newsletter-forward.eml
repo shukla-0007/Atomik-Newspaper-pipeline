@@ -1,0 +1,21 @@
+From: Ayush Shukla <ayushshukla1369@gmail.com>
+To: in+r000@ourdomain.test
+Subject: Fwd: Weekly Dev Digest — Sept 22
+Date: Mon, 22 Sep 2026 08:14:00 +0530
+Content-Type: text/plain; charset="UTF-8"
+
+Forwarding this, thought it was a good read.
+
+---------- Forwarded message ---------
+From: Dev Digest <hello@devdigest.example>
+Subject: Weekly Dev Digest — Sept 22
+
+This week: three teams shipped major changes to their build pipelines
+by moving CI off shared runners onto dedicated per-repo queues, cutting
+average build time by 40%. Full writeup and benchmarks inside.
+
+Read more: https://devdigest.example/issues/142
+
+--
+Dev Digest — a weekly newsletter for engineers
+Unsubscribe: https://devdigest.example/unsub?id=abc123

@@ -1,0 +1,13 @@
+From: Orders <orders@shopexample.example>
+To: in+r000@ourdomain.test
+Subject: Your receipt for Order #48213
+Date: Mon, 22 Sep 2026 06:15:00 +0530
+Content-Type: text/plain; charset="UTF-8"
+
+Thank you for your order. This is your receipt / invoice for Order #48213.
+
+Item: Wireless Mouse — $24.99
+Total charged: $24.99
+Payment method: Visa ending in 4412
+
+Your order will arrive within 3-5 business days.

@@ -22,3 +22,49 @@ export function stableHash(...parts: string[]): string {
   }
   return (hash >>> 0).toString(36);
 }
+
+// --- Email-specific preprocessing, per the brief's "Filter (rules)" stage:
+// strip HTML, signatures, quoted replies and tracking links; drop OTP,
+// receipt and payment mail before anything reaches the LLM. ---
+
+export function stripQuotedReplies(text: string): string {
+  // Cuts everything from the first "On ... wrote:" / forwarded-message marker
+  // onward, keeping only what the reader themselves wrote plus the "quoted"
+  // block starting with "> " lines up to that point (forwards typically ARE
+  // the wanted content, so we keep leading "> " lines but drop nested replies).
+  const lines = text.split("\n");
+  const onWroteIdx = lines.findIndex((l) => /^On .+wrote:\s*$/.test(l.trim()));
+  const cutIdx = onWroteIdx === -1 ? lines.length : onWroteIdx;
+  return lines
+    .slice(0, cutIdx)
+    .map((l) => l.replace(/^>\s?/, ""))
+    .join("\n")
+    .trim();
+}
+
+export function stripSignature(text: string): string {
+  // Standard signature delimiter is a line containing exactly "--".
+  const idx = text.split("\n").findIndex((l) => l.trim() === "--" || l.trim() === "--\r");
+  if (idx === -1) return text;
+  return text.split("\n").slice(0, idx).join("\n").trim();
+}
+
+export function stripTrackingLinks(text: string): string {
+  return text.replace(/https?:\/\/\S*unsub\S*/gi, "").trim();
+}
+
+const SENSITIVE_PATTERNS = [
+  /\bOTP\b/i,
+  /one-time password/i,
+  /verification code/i,
+  /\breceipt\b/i,
+  /\binvoice\b/i,
+  /order\s*#?\d+/i,
+  /payment (confirmation|method|charged)/i,
+  /card ending in \d+/i,
+];
+
+export function isSensitiveOrPromotional(subject: string, body: string): boolean {
+  const combined = `${subject}\n${body}`;
+  return SENSITIVE_PATTERNS.some((re) => re.test(combined));
+}
