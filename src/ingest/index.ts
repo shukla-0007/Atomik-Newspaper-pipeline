@@ -1,7 +1,29 @@
+import { mkdir, writeFile } from "node:fs/promises";
+import path from "node:path";
 import type { SourceItem } from "../types/index.js";
+import { FEEDS } from "./config.js";
+import { fetchAllFeeds } from "./rss.js";
 
-// Stage 1 / Step 2: RSS ingestion. Stage 1 / Step 3: local email intake stub.
-// Not implemented yet — scaffold only (Step 1).
-export async function ingestAll(_readerCode: string): Promise<SourceItem[]> {
-  throw new Error("ingest.ingestAll: not implemented yet (Stage 1, Step 2-3)");
+const RAW_DIR = path.resolve("data/raw");
+
+// Stage 1 / Step 2: RSS ingestion (implemented).
+// Stage 1 / Step 3: local email intake stub (not implemented yet — still throws
+// if anything ever tries to combine email sources here).
+export async function ingestAll(readerId: string): Promise<SourceItem[]> {
+  const { items, errors } = await fetchAllFeeds(FEEDS, readerId);
+
+  if (errors.length > 0) {
+    console.warn(`ingest: ${errors.length} feed(s) failed:`);
+    for (const e of errors) console.warn(`  - ${e.feed}: ${e.error}`);
+  }
+
+  await persistRaw(readerId, items);
+  return items;
+}
+
+async function persistRaw(readerId: string, items: SourceItem[]): Promise<void> {
+  await mkdir(RAW_DIR, { recursive: true });
+  const date = new Date().toISOString().slice(0, 10);
+  const outPath = path.join(RAW_DIR, `${date}-${readerId}.json`);
+  await writeFile(outPath, JSON.stringify(items, null, 2), "utf-8");
 }
