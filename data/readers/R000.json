@@ -1,0 +1,12 @@
+{
+  "readerCode": "R000",
+  "name": "Ayush Shukla",
+  "plusAddress": "in+r000@ourdomain.test",
+  "timeZone": "Asia/Kolkata",
+  "interests": ["AI/tech industry news", "startups", "print & media business"],
+  "topicsToSkip": ["celebrity gossip", "sports"],
+  "tone": "concise, direct, a bit informal",
+  "youtubeChannelIds": ["UC_x5XG1OV2P6uZZ5FSM9Ttw"],
+  "status": "active",
+  "forwardConfirmed": true
+}

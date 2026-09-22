@@ -16,11 +16,14 @@ export interface SourceItem {
 export interface Reader {
   readerCode: string; // e.g. "R001"
   name: string;
+  plusAddress: string; // personal forwarding address, e.g. "in+r001@ourdomain.test"
   timeZone: string;
   interests: string[];
   topicsToSkip: string[];
   tone: string;
+  youtubeChannelIds: string[]; // per-reader YouTube channels, per the brief's data model
   status: "active" | "paused";
+  forwardConfirmed: boolean;
 }
 
 export interface Story {
