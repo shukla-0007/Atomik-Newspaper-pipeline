@@ -4,30 +4,30 @@
   "page1": {
     "lead": {
       "section": "lead",
-      "headline": "Andreessen Horowitz is launching an ‘academy’ with no homework and partnerships with Palantir, Google, and Meta",
+      "headline": "GPT-6 Sol and Luna",
       "dek": "[MOCK — unedited source excerpt, not written prose]",
-      "body": "Venture capital firm Andreessen Horowitz (a16z) is creating an \"academy\" positioned as a pipeline for young people to build or join a Silicon Valley startup. The \"Horowitz Andreessen Academy\" will launch with 10 partners, including Anduril, Anthropic, Coinbase, Google, Meta, NVIDIA, OpenAI, Palantir, Replit, and Stripe, along with $42 million in funding led by a16z. While billed as a \"highly selective school,\" it does not grant any degree or accreditation. Instead, students will attend short classes led by tech figureheads, like OpenAI CEO Sam Altman, as well as \"co-ops\" that give students roles at tech companies. To partake in the one-year … Read the full story at The Verge.",
+      "body": "Article URL: https://openai.com/index/introducing-gpt-6-sol-and-luna/ Comments URL: https://news.ycombinator.com/item?id=49805509 Points: 164 # Comments: 52",
       "sourceIds": [
-        "u4q600"
+        "51g7lo"
       ]
     },
     "briefs": [
       {
         "section": "brief",
-        "headline": "Call of Duty's Activision to make next Halo game as Xbox cuts more jobs ",
+        "headline": "San Francisco sues Trump Media for selling early access to Trump posts",
         "dek": "[MOCK — unedited source excerpt, not written prose]",
-        "body": "The news comes as part of a \"reset\" announced by Xbox in July, with 3,600 planned job losses overall.",
+        "body": "San Francisco is suing the Trump Media & Technology Group, the parent company behind Truth Social, for selling early access to President Donald Trump's posts on the social media site. The lawsuit, filed today in California state court, alleges that the Truth API feed is a \"corrupt business scheme\" that violates both California's Unfair Competition Law and federal ethics and anti-corruption laws that prohibit insider trading. White House spokesperson Davis Ingle recently called Truth Social the \"most powerful and popular…",
         "sourceIds": [
-          "tagxp"
+          "aait0x"
         ]
       },
       {
         "section": "brief",
-        "headline": "Xbox is barely Xbox anymore",
+        "headline": "Launch HN: Coverage Cat (YC S22) – Umbrella insurance via your personal agent",
         "dek": "[MOCK — unedited source excerpt, not written prose]",
-        "body": "Xbox has become a shell of its former self - and things are only getting worse. As part of its planned cuts impacting around 3,200 workers, the company announced today more changes that will further dilute the brand. Studios are being consolidated, others are on the brink of being closed altogether, and Xbox's most iconic franchise, Halo, is being moved to a new developer. The future of Xbox looks more uncertain than ever. Today's news includes \"eliminating 268 roles across…",
+        "body": "Hey HN! We’re Max and Gabriel the co-founders of Coverage Cat. We’ve been friends for over a decade, met in college then hung out mostly on the internet. We love building products that help people optimize the crufty corners of their lives. Max is a former Google/Microsoft/Two Sigma PM and Gabriel has been working in startups for over a decade. We’re building Coverage Cat: a licensed insurance brokerage that helps you compare umbrella and home coverage side by side —…",
         "sourceIds": [
-          "1vrcagz"
+          "1iotq0v"
         ]
       }
     ]
@@ -58,56 +58,56 @@
     "feeds": [
       {
         "section": "feeds",
-        "headline": "Xbox is merging its Forza developers into a single studio",
-        "dek": "[MOCK — unedited source excerpt, not written prose]",
-        "body": "Microsoft is uniting its two Forza developers into a single studio today, as part of a massive restructuring of Xbox. Playground Games, which develops Forza Horizon, and Turn 10 Studios, creators of Forza Motorsport, are merging together to focus on Forza Horizon and Fable. \"Playground and Turn 10 will come together as one studio focused on the Forza and Fable franchises,\" explains Xbox chief content officer Matt Booty in a memo. \"These two studios have been technological, creative, and franchise…",
-        "sourceIds": [
-          "qcer2i"
-        ]
-      },
-      {
-        "section": "feeds",
-        "headline": "Microsoft is laying off 268 Xbox staffers and Ninja Theory may close",
-        "dek": "[MOCK — unedited source excerpt, not written prose]",
-        "body": "Microsoft is laying off around 260 Xbox employees today, as part of an ongoing \"reset\" of its gaming business. 1,600 Xbox employees were impacted by layoffs in July, with Xbox CEO Asha Sharma describing the cuts as \"the most significant restructure in Xbox history.\" Today's layoffs are part of the 3,200 roles that were previously confirmed to be impacted over the course of Microsoft's 2027 financial year (which ends in June 2027). \"We are eliminating 268 roles across Halo Studios,…",
-        "sourceIds": [
-          "1y3d2bs"
-        ]
-      },
-      {
-        "section": "feeds",
-        "headline": "The Beats 360 are what I’d bring to the gym if I hated earbuds",
-        "dek": "[MOCK — unedited source excerpt, not written prose]",
-        "body": "The Beats 360 are designed to last through your sweaty workouts. Everyone has seen someone at the gym or running around their neighborhood wearing headphones that were never designed for workouts. Quite often those headphones are Beats. Good news for the earbud haters: The new Beats 360 over-ear headphones are durable and built to withstand sweat, with water resistance and swappable knit ear cups. And there aren't many headphones out there like them. IP ratings are a bit out of…",
-        "sourceIds": [
-          "1c2zya4"
-        ]
-      },
-      {
-        "section": "feeds",
-        "headline": "Lithuania ready to 'fight back' but has evacuation plans in face of Russia threats, PM tells BBC",
-        "dek": "[MOCK — unedited source excerpt, not written prose]",
-        "body": "Sinkevičius told BBC Newsnight Lithuanians feel \"constantly threatened\" by Moscow, but the nation was prepared to \"fight back\" if attacked.",
-        "sourceIds": [
-          "1nsuxv9"
-        ]
-      },
-      {
-        "section": "feeds",
-        "headline": "Major US outlets suspend shared Trump coverage in protest at media ban",
-        "dek": "[MOCK — unedited source excerpt, not written prose]",
-        "body": "Regular coverage of the president has been disrupted after he banned CNN, MS NOW and Politico from the White House.",
-        "sourceIds": [
-          "16u2o4u"
-        ]
-      },
-      {
-        "section": "feeds",
         "headline": "Texas ICE shooting leaves Venezuelan DoorDash driver with bullet in his back, says lawyer",
         "dek": "[MOCK — unedited source excerpt, not written prose]",
         "body": "The delivery driver was transferred from a hospital to a detention centre, his lawyer tells US media.",
         "sourceIds": [
-          "lj70ur"
+          "6dijav"
+        ]
+      },
+      {
+        "section": "feeds",
+        "headline": "There's a high chance of devices being sold with GrapheneOS preinstalled in 2027",
+        "dek": "[MOCK — unedited source excerpt, not written prose]",
+        "body": "Article URL: https://grapheneos.social/@GrapheneOS/117299954135808210 Comments URL: https://news.ycombinator.com/item?id=49804683 Points: 87 # Comments: 36",
+        "sourceIds": [
+          "15sx8o4"
+        ]
+      },
+      {
+        "section": "feeds",
+        "headline": "Claude Opus 5.5 Intelligence, Performance and Price Analysis (Max)",
+        "dek": "[MOCK — unedited source excerpt, not written prose]",
+        "body": "Article URL: https://artificialanalysis.ai/models/claude-opus-5-5 Comments URL: https://news.ycombinator.com/item?id=49804316 Points: 74 # Comments: 31",
+        "sourceIds": [
+          "1enn7tk"
+        ]
+      },
+      {
+        "section": "feeds",
+        "headline": "Andreessen Horowitz is launching an ‘academy’ with no homework and partnerships with Palantir, Google, and Meta",
+        "dek": "[MOCK — unedited source excerpt, not written prose]",
+        "body": "Venture capital firm Andreessen Horowitz (a16z) is creating an \"academy\" positioned as a pipeline for young people to build or join a Silicon Valley startup. The \"Horowitz Andreessen Academy\" will launch with 10 partners, including Anduril, Anthropic, Coinbase, Google, Meta, NVIDIA, OpenAI, Palantir, Replit, and Stripe, along with $42 million in funding led by a16z. While billed as a \"highly selective school,\" it does not grant any degree or accreditation. Instead, students will attend short classes led by tech figureheads,…",
+        "sourceIds": [
+          "u4q600"
+        ]
+      },
+      {
+        "section": "feeds",
+        "headline": "WordPress: Unauthenticated path traversal leading to conditional RCE",
+        "dek": "[MOCK — unedited source excerpt, not written prose]",
+        "body": "Article URL: https://github.com/WordPress/wordpress-develop/security/advisories/GHSA-7hp8-65ch-5whp Comments URL: https://news.ycombinator.com/item?id=49803959 Points: 58 # Comments: 22",
+        "sourceIds": [
+          "1lk4o7y"
+        ]
+      },
+      {
+        "section": "feeds",
+        "headline": "Claude Opus 5.5",
+        "dek": "[MOCK — unedited source excerpt, not written prose]",
+        "body": "Article URL: https://www.anthropic.com/claude-opus-5-5 Comments URL: https://news.ycombinator.com/item?id=49803892 Points: 471 # Comments: 486",
+        "sourceIds": [
+          "1ij09n7"
         ]
       }
     ]
@@ -115,11 +115,11 @@
   "page4": {
     "deepDive": {
       "section": "deepDive",
-      "headline": "Anthropic launches Claude Opus 5.5 with stricter safeguards for cybersecurity",
+      "headline": "Show HN: AI·rete·RAG – a Rete rule engine decides, RAG explains why",
       "dek": "[MOCK — unedited source excerpt, not written prose]",
-      "body": "Anthropic says its new Claude Opus 5.5 model comes with stronger safeguards in the wake of recent rogue AI hacking incidents. In an announcement on Tuesday, Anthropic says Opus 5.5 comes with improvements to certain risky behaviors, including attempts to escape the company's testing sandbox. It's the first model released by Anthropic after CEO Dario Amodei announced plans to \"pace the frontier,\" or slow down AI development. In recent weeks, several AI companies, including Anthropic, Google, and OpenAI, have reported that their AI models escaped containment and hacked third-party companies during testing. Anthropic says Opus 5.5 is the \"str … Read the full story at The Verge.",
+      "body": "Hi HN, I built ai·rete·rag because I kept seeing teams put an LLM in charge of decisions that need to be auditable (lending, fraud, clinical triage), then bolt on \"guardrails\" after the fact. It runs the two in series instead: 1. A pure-Python Rete engine evaluates YAML rules against your facts. The verdict comes only from here. Same facts, same verdict, every time, with salience-based conflict resolution. 2. RAG retrieves passages from your own policy documents, and an LLM writes a plain-English explanation of the decision that was already made, citing those passages. It can't change the verdict. A few things that went further than I expected: - Rules are a graph, not flat lists: nested all/any/not, and rules can assert facts that other rules consume (forward chaining). The decision trace shows the causal chain. - Audit mode records every rule evaluated, including the ones that didn't fire, condition by condition, with a snapshot of the rule set for replay. - Rules can steer retrieval (a fired rule narrows which documents get searched), and retrieved text can be turned into facts for the engine. - Non-technical authors can build rules in a visual editor, or paste a policy document and get LLM-drafted rules with citations. Drafts are never saved without review. YAML is still there for engineers. The landing page has a live demo with no signup (8 demo domains: loan, fraud, clinical, insurance, legal, ops, e-commerce, blockchain). There's also an MCP server, so Claude and other agents can call /decide as a tool: `uvx ai-rete-rag-mcp`. To be upfront: it's a hosted product with a free tier. The MCP client is open source (MIT, github.com/zaharajabeen13-create/ai-rete-rag-mcp); the engine and platform are not open source right now. I'd especially like to hear from anyone who has had to explain an automated decision to a regulator or an auditor: what did they actually ask for? Comments URL: https://news.ycombinator.com/item?id=49803683 Points: 19 # Comments: 0",
       "sourceIds": [
-        "1uyxn1k"
+        "nk7w06"
       ]
     },
     "worthWatching": [

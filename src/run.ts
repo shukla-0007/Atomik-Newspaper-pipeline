@@ -4,10 +4,11 @@
 
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { PDFDocument } from "pdf-lib";
 import { loadReader } from "./lib/readers.js";
 import { ingestAll } from "./ingest/index.js";
 import { buildEdition } from "./editorial/index.js";
-import "./render/index.js";
+import { renderEditionToPdf } from "./render/index.js";
 import "./checks/index.js";
 
 const TEST_READER_CODE = "R000";
@@ -18,7 +19,7 @@ const steps = [
   { n: 3, name: "Local email intake stub", done: true },
   { n: 4, name: "Local reader record", done: true },
   { n: 5, name: "Mock editorial stage", done: true },
-  { n: 6, name: "Rendering pipeline (Playwright PDF)", done: false },
+  { n: 6, name: "Rendering pipeline (Playwright PDF)", done: true },
   { n: 7, name: "Automated checks", done: false },
   { n: 8, name: "Fallback-edition logic", done: false },
   { n: 9, name: "Manual run entry point (full CLI)", done: false },
@@ -57,8 +58,20 @@ console.log(`  page4.worthWatching: ${edition.page4.worthWatching.length} item(s
 
 const outDir = path.resolve("data/output");
 await mkdir(outDir, { recursive: true });
-const outPath = path.join(outDir, `${edition.date}-${edition.readerCode}-edition.json`);
-await writeFile(outPath, JSON.stringify(edition, null, 2), "utf-8");
-console.log(`\nEdition JSON written to ${path.relative(process.cwd(), outPath)}.`);
+const editionPath = path.join(outDir, `${edition.date}-${edition.readerCode}-edition.json`);
+await writeFile(editionPath, JSON.stringify(edition, null, 2), "utf-8");
+console.log(`\nEdition JSON written to ${path.relative(process.cwd(), editionPath)}.`);
 
-console.log("\nNext: Step 6 (rendering pipeline — Playwright PDF).");
+console.log(`\nRendering PDF (Playwright headless Chromium)...`);
+const pdfPath = path.join(outDir, `${edition.date}-${edition.readerCode}.pdf`);
+await renderEditionToPdf(edition, reader, items, pdfPath);
+
+const pdfBytes = await import("node:fs/promises").then((fs) => fs.readFile(pdfPath));
+const pdfDoc = await PDFDocument.load(pdfBytes);
+const pageCount = pdfDoc.getPageCount();
+console.log(`PDF written to ${path.relative(process.cwd(), pdfPath)} — ${pageCount} page(s).`);
+if (pageCount !== 4) {
+  console.warn(`  WARNING: expected exactly 4 pages per the brief, got ${pageCount}.`);
+}
+
+console.log("\nNext: Step 7 (automated checks).");

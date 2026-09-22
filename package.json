@@ -11,11 +11,15 @@
   "devDependencies": {
     "@types/mailparser": "^3.4.6",
     "@types/node": "^22.10.0",
+    "@types/qrcode": "^1.5.6",
     "tsx": "^4.19.0",
     "typescript": "^5.7.0"
   },
   "dependencies": {
     "mailparser": "^3.9.28",
+    "pdf-lib": "^1.17.1",
+    "playwright": "^1.63.0",
+    "qrcode": "^1.5.4",
     "rss-parser": "^3.13.0"
   }
 }
