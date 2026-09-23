@@ -3,20 +3,28 @@
 // Loops over every active reader by default (or just the ones named via
 // --readers), runs the full pipeline for each with fallback protection
 // (Step 8), and prints a brief/fallback/failed summary — the Stage 1
-// equivalent of the brief's operator alert (no cost line yet: no LLM spend
-// exists until Stage 1.5).
+// equivalent of the brief's operator alert.
+//
+// Stage 1.5 / Step 10: --ai opts into the real Claude editorial pipeline
+// (src/editorial/ai.ts) instead of the free deterministic mock stage. This
+// is the ONLY thing in this whole codebase that spends real money — it is
+// OFF by default and must be explicitly passed every time. Requires
+// ANTHROPIC_API_KEY in .env (loaded below, never committed — see .gitignore).
 //
 // SIMULATE_FAILURE=ingest|editorial env var forces that stage to throw for
 // the FIRST reader in the run, to verify the fallback path still triggers.
 // Documented test-only hook — never set outside manual testing.
 
+import { existsSync } from "node:fs";
 import { parseArgs } from "node:util";
 import path from "node:path";
 import { loadAllReaders, loadActiveReaders } from "./lib/readers.js";
 import { runPipelineForReader } from "./lib/pipeline.js";
 import type { Reader } from "./types/index.js";
 
-const HELP = `Usage: npm run run -- [--readers R000,R007] [--date YYYY-MM-DD]
+if (existsSync(".env")) process.loadEnvFile();
+
+const HELP = `Usage: npm run run -- [--readers R000,R007] [--date YYYY-MM-DD] [--ai]
 
   --readers   Comma-separated reader codes to regenerate. Defaults to every
               active reader (data/readers/*.json with status: "active").
@@ -24,6 +32,9 @@ const HELP = `Usage: npm run run -- [--readers R000,R007] [--date YYYY-MM-DD]
               always fetches LIVE current sources — this relabels a fresh
               fetch, it does not replay a genuinely past night's data (that
               needs persisted nightly archives, a Stage 2 item).
+  --ai        Use the real Claude editorial pipeline (Stage 1.5) instead of
+              the free mock stage. COSTS REAL MONEY (a few cents per run).
+              Requires ANTHROPIC_API_KEY in .env. Off by default.
   --help      Show this message.
 `;
 
@@ -31,6 +42,7 @@ const { values } = parseArgs({
   options: {
     readers: { type: "string" },
     date: { type: "string" },
+    ai: { type: "boolean" },
     help: { type: "boolean", short: "h" },
   },
 });
@@ -38,6 +50,11 @@ const { values } = parseArgs({
 if (values.help) {
   console.log(HELP);
   process.exit(0);
+}
+
+if (values.ai && !process.env.ANTHROPIC_API_KEY) {
+  console.error("--ai requires ANTHROPIC_API_KEY to be set in .env (see .env.example).");
+  process.exit(1);
 }
 
 const requestedCodes = values.readers
@@ -65,6 +82,8 @@ if (readers.length === 0) {
 
 console.log(`Newspaper MVP — running ${readers.length} reader(s): ${readers.map((r) => r.readerCode).join(", ")}`);
 if (values.date) console.log(`Date label: ${values.date}`);
+if (values.ai) console.log(`Editorial mode: AI (Stage 1.5 — real Claude API calls, real cost)`);
+else console.log(`Editorial mode: mock (Stage 1 — free, no API calls)`);
 
 type RunStatus = "built" | "fallback" | "failed";
 const summary: { readerCode: string; status: RunStatus; detail?: string }[] = [];
@@ -82,7 +101,11 @@ for (const [i, reader] of readers.entries()) {
   }
 
   try {
-    const result = await runPipelineForReader(reader, { simulateFailure, date: values.date });
+    const result = await runPipelineForReader(reader, {
+      simulateFailure,
+      date: values.date,
+      editorialMode: values.ai ? "ai" : "mock",
+    });
 
     console.log(`  Status: ${result.usedFallback ? "FALLBACK" : "built"}${result.fallbackReason ? ` (${result.fallbackReason})` : ""}`);
     console.log(`  PDF: ${path.relative(process.cwd(), result.pdfPath)} — ${result.pageCount} page(s)`);
@@ -116,6 +139,10 @@ for (const s of summary) {
   console.log(`  ${s.readerCode}: ${s.status}${s.detail ? ` — ${s.detail}` : ""}`);
 }
 console.log(`\nBuilt: ${built}  Fallback: ${fallback}  Failed: ${failed}  (of ${summary.length} reader(s))`);
-console.log(`Cost: $0 (Stage 1 — no LLM calls yet; that's Stage 1.5)`);
+console.log(
+  values.ai
+    ? `Cost: real (Stage 1.5 — check your Anthropic console for exact usage; a few cents expected for this run)`
+    : `Cost: $0 (mock editorial stage — no API calls made)`
+);
 
 if (failed > 0) process.exitCode = 1;

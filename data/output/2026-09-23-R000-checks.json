@@ -25,63 +25,55 @@
     "passed": true
   },
   {
-    "name": "sourceId-valid:0:Montreal adopts bylaw banning insults ag",
+    "name": "sourceId-valid:0:Sanders Wants to Ban 'Superintelligence'",
     "passed": true
   },
   {
-    "name": "sourceId-valid:1:Jev in practice: typed decisions, scoped",
+    "name": "sourceId-valid:1:Claude Code's Config File Only Works Wit",
     "passed": true
   },
   {
-    "name": "sourceId-valid:2:Stripe built its internal AI platform",
+    "name": "sourceId-valid:2:Stripe Ships a 'Knowledge AI Platform'",
     "passed": true
   },
   {
-    "name": "sourceId-valid:3:Trump administration accuses banned medi",
+    "name": "sourceId-valid:3:Print Media's Comeback Story",
     "passed": true
   },
   {
-    "name": "sourceId-valid:4:The Price of Intelligence Is Falling Rap",
+    "name": "sourceId-valid:4:Dev Teams Cut Build Times 40% by Ditchin",
     "passed": true
   },
   {
-    "name": "sourceId-valid:5:The GitHub wiki is an anti-pattern",
+    "name": "sourceId-valid:5:A Game Engine in 25 Lines of Python",
     "passed": true
   },
   {
-    "name": "sourceId-valid:6:I Don't Want the Details",
+    "name": "sourceId-valid:6:FoxPro, Somehow, Rises Again",
     "passed": true
   },
   {
-    "name": "sourceId-valid:7:Samsung accidentally freezes its smart f",
+    "name": "sourceId-valid:7:Are AI Tokens Getting Too Cheap to Meter",
     "passed": true
   },
   {
-    "name": "sourceId-valid:8:Show HN: Ive Sent It – online courier fo",
+    "name": "sourceId-valid:8:YouTube's New AI Tools Basically Do the ",
     "passed": true
   },
   {
-    "name": "sourceId-valid:9:Claude Code reads AGENTS.md only when te",
+    "name": "sourceId-valid:9:More Than a Quarter of Job Postings Are ",
     "passed": true
   },
   {
-    "name": "sourceId-valid:10:Xiaomi’s new 18 Pro phones improve on Sa",
+    "name": "sourceId-valid:10:Logitech's Blue Yeti 2 Finally Fixes the",
     "passed": true
   },
   {
-    "name": "sourceId-valid:11:QuestDB (YC S20) Is Hiring a Sales Engin",
+    "name": "sourceId-valid:11:The AI Race Has Two Tracks Now: Build Fa",
     "passed": true
   },
   {
-    "name": "sourceId-valid:12:Two Git ignore files nobody told me abou",
-    "passed": true
-  },
-  {
-    "name": "sourceId-valid:13:Z80 REPL",
-    "passed": true
-  },
-  {
-    "name": "sourceId-valid:14:OpenAI nabs key Patreon execs ahead of u",
+    "name": "sourceId-valid:12:GPT-6 Astra Behind the Wheel",
     "passed": true
   },
   {
@@ -141,14 +133,6 @@
     "passed": true
   },
   {
-    "name": "headline-length:13",
-    "passed": true
-  },
-  {
-    "name": "headline-length:14",
-    "passed": true
-  },
-  {
     "name": "no-sensitive-content:0",
     "passed": true
   },
@@ -201,15 +185,23 @@
     "passed": true
   },
   {
-    "name": "no-sensitive-content:13",
-    "passed": true
-  },
-  {
-    "name": "no-sensitive-content:14",
-    "passed": true
-  },
-  {
     "name": "qr-url-valid:0:0",
+    "passed": true
+  },
+  {
+    "name": "qr-url-valid:0:1",
+    "passed": true
+  },
+  {
+    "name": "qr-url-valid:0:2",
+    "passed": true
+  },
+  {
+    "name": "qr-url-valid:0:3",
+    "passed": true
+  },
+  {
+    "name": "qr-url-valid:0:4",
     "passed": true
   },
   {
@@ -221,11 +213,7 @@
     "passed": true
   },
   {
-    "name": "qr-url-valid:3:0",
-    "passed": true
-  },
-  {
-    "name": "qr-url-valid:4:0",
+    "name": "qr-url-valid:2:1",
     "passed": true
   },
   {
@@ -257,21 +245,36 @@
     "passed": true
   },
   {
+    "name": "qr-url-valid:11:1",
+    "passed": true
+  },
+  {
+    "name": "qr-url-valid:11:2",
+    "passed": true
+  },
+  {
+    "name": "qr-url-valid:11:3",
+    "passed": true
+  },
+  {
+    "name": "qr-url-valid:11:4",
+    "passed": true
+  },
+  {
+    "name": "qr-url-valid:11:5",
+    "passed": true
+  },
+  {
+    "name": "qr-url-valid:11:6",
+    "passed": true
+  },
+  {
     "name": "qr-url-valid:12:0",
     "passed": true
   },
   {
-    "name": "qr-url-valid:13:0",
-    "passed": true
-  },
-  {
-    "name": "qr-url-valid:14:0",
-    "passed": true
-  },
-  {
     "name": "fact-check-removal-rate",
-    "passed": true,
-    "skipped": true,
-    "detail": "no fact-check pass yet (Stage 1.5 item) — mock stage only excerpts real source text, nothing to verify"
+    "passed": false,
+    "detail": "5/13 stories needed a fact-check revision (38%, limit 30%)"
   }
 ]

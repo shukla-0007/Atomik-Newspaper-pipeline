@@ -71,3 +71,26 @@ export function isSensitiveOrPromotional(subject: string, body: string): boolean
   const combined = `${subject}\n${body}`;
   return SENSITIVE_PATTERNS.some((re) => re.test(combined));
 }
+
+// --- Shared by both the mock and AI editorial stages ---
+
+// Interests/skip topics are phrases like "AI/tech industry news" — matching
+// the whole phrase verbatim against article text almost never hits. Instead,
+// tokenize into individual words (>=4 chars, to cut noise from short words
+// like "ai" false-matching inside unrelated words) and match any of them as
+// a word-start prefix (so "tech" also matches "technology").
+export function keywordsFrom(phrases: string[]): string[] {
+  const words = phrases.flatMap((p) => p.toLowerCase().split(/[^a-z0-9]+/)).filter((w) => w.length >= 4);
+  return [...new Set(words)];
+}
+
+export function matchesAny(haystack: string, keywords: string[]): boolean {
+  const lower = haystack.toLowerCase();
+  return keywords.some((k) => new RegExp(`\\b${k}`).test(lower));
+}
+
+export function truncateWords(text: string, maxWords: number): string {
+  const words = text.split(/\s+/).filter(Boolean);
+  if (words.length <= maxWords) return text.trim();
+  return words.slice(0, maxWords).join(" ") + "…";
+}

@@ -1,33 +1,36 @@
 {
-  "readerCode": "R000",
-  "date": "2026-09-23",
   "page1": {
     "lead": {
-      "section": "lead",
-      "headline": "Montreal adopts bylaw banning insults against police, municipal employees",
-      "dek": "[MOCK — unedited source excerpt, not written prose]",
-      "body": "Article URL: https://www.cbc.ca/news/canada/montreal/montreal-city-council-police-9.7352920 Comments URL: https://news.ycombinator.com/item?id=49816658 Points: 25 # Comments: 16",
+      "section": "AI & Policy",
+      "headline": "Sanders Wants to Ban 'Superintelligence' — With Prison Time Attached",
+      "dek": "A new bill from Sanders and Casar would criminalize building superintelligent AI, just as the industry races to ship ever-bigger models.",
+      "body": "Sen. Bernie Sanders and Rep. Greg Casar have dropped legislation that would make developing artificial superintelligence a crime — up to 20 years in prison for violators. The Ban Artificial Superintelligence Act defines the target technology as something capable of the \"destruction or disempowerment of humanity,\" including scenarios where it could overthrow the government. It's not just aimed at the far-off superintelligence threshold either — the bill would also pause development of advanced AI systems more broadly.\n\nThe timing is pointed: \"superintelligence\" is also the term President Trump has said the US will now use in official documents instead of \"AI,\" so this reads as a direct shot across the bow of the administration's framing as much as it is aimed at labs like OpenAI and Anthropic.\n\nIt lands in a week where the gap between \"we should slow down\" and \"actually let's go faster\" has never been wider. On the same news cycle, capability demos, state-level deployments (Ukraine's cyber defense), and international infrastructure buildouts (China's data centers) all accelerate in parallel. Meanwhile the BBC's dispatch from Inner Mongolia shows data centers going up at what it calls \"China speed\" to fuel Beijing's own AI ambitions.\n\nSo you've got a US senator trying to legislate a hard stop on the scariest end of the technology, while capability demos, state-level deployments, and international infrastructure buildouts all accelerate in parallel. Whether the bill has any realistic path to passage is a separate question — but it's a signal that the political temperature around frontier AI is rising just as fast as the models are shipping. Worth watching whether this becomes a genuine legislative fight or just a marker in the sand.",
       "sourceIds": [
-        "1dz4nwp"
+        "rd39ns",
+        "1p70d5e",
+        "19hx8dd",
+        "1sq8x31",
+        "1vflhrf"
       ]
     },
     "briefs": [
       {
-        "section": "brief",
-        "headline": "Jev in practice: typed decisions, scoped authority",
-        "dek": "[MOCK — unedited source excerpt, not written prose]",
-        "body": "Article URL: https://tenuo.ai/blog/jev-scoped-authority Comments URL: https://news.ycombinator.com/item?id=49816487 Points: 11 # Comments: 3",
+        "section": "Dev Tools",
+        "headline": "Claude Code's Config File Only Works With Telemetry On (Now Fixed)",
+        "dek": "A quirky bug meant Claude Code silently ignored its own AGENTS.md config unless you'd opted into telemetry.",
+        "body": "A blog post that racked up 360 points and 200 comments on HN flagged a strange behavior in Claude Code: it would only read the AGENTS.md configuration file if telemetry was enabled. The issue has reportedly been fixed, per the post's title, but it's a good reminder that opt-in data collection settings can end up wired into functionality in ways users don't expect — and don't find out about until someone goes digging.",
         "sourceIds": [
-          "8oxmd7"
+          "1gt7map"
         ]
       },
       {
-        "section": "brief",
-        "headline": "Stripe built its internal AI platform",
-        "dek": "[MOCK — unedited source excerpt, not written prose]",
-        "body": "Article URL: https://stripe.dev/blog/meet-stripes-knowledge-ai-platform Comments URL: https://news.ycombinator.com/item?id=49815982 Points: 31 # Comments: 17",
+        "section": "Enterprise AI",
+        "headline": "Stripe Ships a 'Knowledge AI Platform'",
+        "dek": "Plus a new agent-building framework called Strands Harness enters the ring.",
+        "body": "Stripe published details on its new Knowledge AI Platform, pulling 106 points on HN. Same week, a separate project called Strands Harness launched as a framework for building agent systems, picking up 81 points of its own. Both are part of the steady drumbeat of infrastructure companies racing to give developers scaffolding for building AI agents on top of foundation models — the plumbing layer nobody sees but everyone will depend on.",
         "sourceIds": [
-          "obni9t"
+          "obni9t",
+          "qifzaz"
         ]
       }
     ]
@@ -35,48 +38,21 @@
   "page2": {
     "inbox": [
       {
-        "section": "inbox",
-        "headline": "Trump administration accuses banned media outlets of 'falsehoods' ahead of court hearing",
-        "dek": "[MOCK — unedited source excerpt, not written prose]",
-        "body": "The US Justice Department's response to a lawsuit filed by CNN, Politico and MS NOW also cites national security.",
+        "section": "From Your Inbox",
+        "headline": "Print Media's Comeback Story",
+        "dek": "You flagged this one yourself — said it's relevant to what we're building.",
+        "body": "You forwarded along an article on the print media comeback. No further detail came through in the forward, but the instinct tracks: in a week dominated by AI models that write and speak, there's something notable about a countertrend toward print. Worth digging into the full piece when there's time — and worth noting that betting on print in 2026 is its own kind of contrarian startup thesis.",
         "sourceIds": [
-          "1485j4r"
+          "1dwor17"
         ]
       },
       {
-        "section": "inbox",
-        "headline": "The Price of Intelligence Is Falling Rapidly",
-        "dek": "[MOCK — unedited source excerpt, not written prose]",
-        "body": "Article URL: https://marginalrevolution.com/marginalrevolution/2026/09/the-price-of-intelligence-is-falling.html Comments URL: https://news.ycombinator.com/item?id=49815526 Points: 46 # Comments: 29",
+        "section": "From Your Inbox",
+        "headline": "Dev Teams Cut Build Times 40% by Ditching Shared CI Runners",
+        "dek": "This week's Dev Digest: per-repo queues beat shared infrastructure.",
+        "body": "You forwarded this week's Dev Digest, and the headline finding is a good one: three teams that moved their CI off shared runners and onto dedicated per-repo queues saw average build times drop by 40%. It's an infrastructure change — trading shared resource contention for isolated, dedicated queues — but the payoff is the kind of win that compounds. Full benchmarks are in the linked writeup if you want the numbers behind the number.",
         "sourceIds": [
-          "t3rv2t"
-        ]
-      },
-      {
-        "section": "inbox",
-        "headline": "The GitHub wiki is an anti-pattern",
-        "dek": "[MOCK — unedited source excerpt, not written prose]",
-        "body": "Article URL: https://michaelheap.com/github-wiki-is-an-antipattern/ Comments URL: https://news.ycombinator.com/item?id=49815484 Points: 76 # Comments: 50",
-        "sourceIds": [
-          "110t7jk"
-        ]
-      },
-      {
-        "section": "inbox",
-        "headline": "I Don't Want the Details",
-        "dek": "[MOCK — unedited source excerpt, not written prose]",
-        "body": "Article URL: https://michaelheap.com/i-dont-want-the-details/ Comments URL: https://news.ycombinator.com/item?id=49815466 Points: 125 # Comments: 79",
-        "sourceIds": [
-          "tjlbid"
-        ]
-      },
-      {
-        "section": "inbox",
-        "headline": "Samsung accidentally freezes its smart fridges with a software update",
-        "dek": "[MOCK — unedited source excerpt, not written prose]",
-        "body": "Article URL: https://www.androidauthority.com/samsung-accidentally-freezes-its-smart-fridges-with-a-software-update-3714472/ Comments URL: https://news.ycombinator.com/item?id=49815381 Points: 134 # Comments: 123",
-        "sourceIds": [
-          "1j19g3c"
+          "8pih4p"
         ]
       }
     ]
@@ -84,73 +60,91 @@
   "page3": {
     "feeds": [
       {
-        "section": "feeds",
-        "headline": "Show HN: Ive Sent It – online courier for files, with signed proof of delivery",
-        "dek": "[MOCK — unedited source excerpt, not written prose]",
-        "body": "Article URL: https://ivesentit.com Comments URL: https://news.ycombinator.com/item?id=49815168 Points: 16 # Comments: 17",
+        "section": "Hacker News",
+        "headline": "A Game Engine in 25 Lines of Python",
+        "dek": "Jev proves you don't need much code to get something running — 491 points worth of HN agreeing.",
+        "body": "\"Jev in 25 Lines of Python\" is exactly what it sounds like, and it topped the charts this week with 491 points and 151 comments — the most engagement of anything in today's roundup. There's a real appetite right now for posts that strip a concept down to its bare essentials, and a minimal implementation of Jev clearly resonated with the audience.",
         "sourceIds": [
-          "vtizob"
+          "skchyh"
         ]
       },
       {
-        "section": "feeds",
-        "headline": "Claude Code reads AGENTS.md only when telemetry is on",
-        "dek": "[MOCK — unedited source excerpt, not written prose]",
-        "body": "Article URL: https://blog.szypowi.cz/p/claude-code-reads-agents.md-only-when-telemetry-is-on/ Comments URL: https://news.ycombinator.com/item?id=49814947 Points: 309 # Comments: 145",
+        "section": "Hacker News",
+        "headline": "FoxPro, Somehow, Rises Again",
+        "dek": "Microsoft killed it in 2007. Someone rebuilt it on Rust and WASM anyway.",
+        "body": "Visual FoxPro stopped at version 9 back in 2007, but a lot of it is still quietly running 32-bit business apps because rewriting a 20-year-old app is a great way to lose the business. Now someone's ported the same language to a new runtime — Rust compiled to WASM, checked against the real vfp9.exe — with tables no longer capped at 2GB and old .fll add-ins still loading. It picked up 427 points and 236 comments. MIT licensed, because why not.",
         "sourceIds": [
-          "1gt7map"
+          "1h4k3ks"
         ]
       },
       {
-        "section": "feeds",
-        "headline": "Xiaomi’s new 18 Pro phones improve on Samsung’s privacy display",
-        "dek": "[MOCK — unedited source excerpt, not written prose]",
-        "body": "Both 18 Pro phones feature rear displays, just like last year’s 17 Pro models. | Image: Xiaomi Xiaomi's new 18 Pro and 18 Pro Max launched in China today, and feature a more flexible take on the privacy display tech introduced this year on Samsung's Galaxy S26 Ultra. They combine it with returning rear screens, two 200-megapixel cameras, and both of Qualcomm's new Snapdragon 8 Elite Gen 6 chips. A global launch is confirmed for later this year - especially…",
+        "section": "Hacker News",
+        "headline": "Are AI Tokens Getting Too Cheap to Meter?",
+        "dek": "A look at where model pricing is headed as inference costs keep dropping.",
+        "body": "\"Tokens Too Cheap to Meter\" made the rounds with 128 points and 90 comments, tackling the increasingly plausible idea that inference pricing could fall so far that metering it stops making sense — echoing the old \"too cheap to meter\" utopian pitch once made about nuclear power. Worth a read if you're trying to model out where AI unit economics are actually headed.",
         "sourceIds": [
-          "1jat1ls"
+          "14nh1yb"
         ]
       },
       {
-        "section": "feeds",
-        "headline": "QuestDB (YC S20) Is Hiring a Sales Engineer",
-        "dek": "[MOCK — unedited source excerpt, not written prose]",
-        "body": "Article URL: https://questdb.com/careers/pre-sales-engineer-north-america/ Comments URL: https://news.ycombinator.com/item?id=49814780 Points: 0 # Comments: 0",
+        "section": "The Verge",
+        "headline": "YouTube's New AI Tools Basically Do the Job For Creators",
+        "dek": "From thumbnail A/B testing to full-on task automation, announced at Made on YouTube.",
+        "body": "At its annual Made on YouTube event, the company rolled out the next wave of its AI creator dashboard, first introduced in 2025. The original toolkit had thumbnail A/B testing and a chatbot to query performance stats; this year's update adds AI tools tackling more complex creative tasks. The throughline: YouTube isn't just letting creators guess at the algorithm anymore, it's increasingly just telling — and now doing — the work for them.",
         "sourceIds": [
-          "1c13eyu"
+          "1fo5b4a"
         ]
       },
       {
-        "section": "feeds",
-        "headline": "Two Git ignore files nobody told me about",
-        "dek": "[MOCK — unedited source excerpt, not written prose]",
-        "body": "Article URL: https://mihai.dinculescu.dev/posts/two-git-ignore-files-nobody-told-me-about/ Comments URL: https://news.ycombinator.com/item?id=49814432 Points: 53 # Comments: 37",
+        "section": "Labor Market",
+        "headline": "More Than a Quarter of Job Postings Are Basically Ghosts",
+        "dek": "28% of listings on company career sites have sat open for over 90 days.",
+        "body": "A new report found that 28% of job postings on company career sites have been open for more than 90 days — a pretty strong indicator of \"ghost jobs\" that companies aren't actively trying to fill. It pulled a modest 23 points and 19 comments on HN, but the stat itself is a useful gut check next time a job board looks more promising than the market actually is.",
         "sourceIds": [
-          "nr2k7i"
+          "up86ys"
         ]
       },
       {
-        "section": "feeds",
-        "headline": "Z80 REPL",
-        "dek": "[MOCK — unedited source excerpt, not written prose]",
-        "body": "Article URL: https://abagames.github.io/z80-repl/index.html Comments URL: https://news.ycombinator.com/item?id=49814236 Points: 81 # Comments: 10",
+        "section": "Hardware",
+        "headline": "Logitech's Blue Yeti 2 Finally Fixes the Original's Flaws",
+        "dek": "AI de-noising, a proximity sensor, and an LED display — for $159.99.",
+        "body": "The Blue Yeti has been the default USB mic for content creators since 2009, and it's finally getting a real successor under the Logitech G brand. The Blue Yeti 2 adds an interactive LED display, AI-powered de-noising, and a proximity-based voice sensor that fixes a longstanding design flaw. At $159.99 in black or white, it undercuts Shure's MV7 line, which starts at $299 and has become the podcaster favorite in recent years.",
         "sourceIds": [
-          "2ryvge"
+          "10u3fxf"
         ]
       }
     ]
   },
   "page4": {
     "deepDive": {
-      "section": "deepDive",
-      "headline": "OpenAI nabs key Patreon execs ahead of upcoming announcement",
-      "dek": "[MOCK — unedited source excerpt, not written prose]",
-      "body": "Patreon cofounder Sam Yam is joining OpenAI to lead Creator Product. | Image: The Verge OpenAI has hired three former Patreon execs to anchor its product strategy for creators. After starting the creator subscription platform 13 years ago, cofounder and technology chief Sam Yam announced on X that he's joining OpenAI to lead Creator Product. He's also bringing Patreon's former product head Drew Rowny and engineering head Shannon Ma with him on the new venture, both of whom stepped down in the past few weeks. \"We're going to build together with Creators at OpenAI and share early access to a new set of tools that I think will be critically valuable to Creators and their communities,\" Yam said in his announcement. \"Pay attention … Read the full story at The Verge.",
+      "section": "Deep Dive",
+      "headline": "The AI Race Has Two Tracks Now: Build Faster, or Stop It Entirely",
+      "dek": "This week's news makes the split unusually literal — a bill to criminalize superintelligence lands the same week AI learns to drive and China builds data centers at record speed.",
+      "body": "Pull back far enough and this week's AI news splits cleanly into two camps that barely seem to be reading the same headlines.\n\nCamp one is building as fast as possible. There were reports of new AI capabilities including autonomous driving abilities. Google shipped Gemini 3.8's new text-to-speech model the same week. Stripe published its Knowledge AI Platform. A new agent-building framework, Strands Harness, launched to build the scaffolding for autonomous AI systems. And OpenAI struck a deal to give Ukraine cyber-defense tools powered by its advanced AI models — explicitly framed as competing with Anthropic's Mythos and Fable models. Zoom out further and the BBC's report from Inner Mongolia shows data centers rising at what it calls \"China speed,\" hardware infrastructure racing to keep pace with Beijing's AI ambitions in direct competition with Washington.\n\nCamp two wants to slam the brakes. Sen. Bernie Sanders and Rep. Greg Casar introduced the Ban Artificial Superintelligence Act this week, which would make developing superintelligence — defined as technology capable of the \"destruction or disempowerment of humanity,\" including overthrowing the government — a crime punishable by up to 20 years in prison. The bill wouldn't just target the far-future superintelligence threshold; it would also pause development of advanced AI systems more broadly, a much more immediate ask.\n\nThere's a pointed subtext here too: \"superintelligence\" is the term President Trump has said the US government will now use instead of \"AI\" in official documents. So Sanders and Casar aren't just legislating against a hypothetical future technology — they're directly contesting the administration's preferred vocabulary and framing for the entire field.\n\nRealistically, this bill faces long odds. Bans on emerging technology categories rarely survive contact with an industry this well-funded and this geopolitically entangled — especially with China visibly racing ahead on infrastructure and the US government actively deploying AI tools in conflicts like Ukraine's cyber defense. But it's a real marker of how far the Overton window has shifted: a sitting senator is now proposing prison time for AI developers, not just fines or disclosure requirements.\n\nThe more interesting question for people building in this space isn't whether the bill passes — it probably won't. It's whether legislative attempts like this one start showing up more often as capability demos (cars! voice! agents!) keep outpacing whatever guardrails Washington, Brussels, or anyone else can put together. Right now, the capability side is winning that race by a wide margin. Whether that changes depends less on any single piece of legislation and more on whether a real safety incident forces the issue before another bill like this one gets taken seriously.",
       "sourceIds": [
-        "194v15m"
+        "rd39ns",
+        "1p70d5e",
+        "19hx8dd",
+        "1sq8x31",
+        "1vflhrf",
+        "obni9t",
+        "qifzaz"
       ]
     },
-    "worthWatching": [],
-    "funFact": "This is a fallback edition. Your personal sources were unavailable tonight, so this edition was built from general shared sources only — you're never skipped."
+    "worthWatching": [
+      {
+        "section": "Worth Watching",
+        "headline": "GPT-6 Astra Behind the Wheel",
+        "dek": "DrivingBench's demo of an AI model driving a car is the kind of capability jump that's easy to undersell.",
+        "body": "The DrivingBench writeup on GPT-6 Astra's driving ability topped 160 points and 127 comments on Hacker News this week — a strong signal that people see this as more than a novelty demo. Worth keeping an eye on how this capability gets productized next.",
+        "sourceIds": [
+          "1p70d5e"
+        ]
+      }
+    ],
+    "funFact": "(no fun fact today)"
   },
-  "isFallback": true
+  "readerCode": "R000",
+  "date": "2026-09-23",
+  "isFallback": false
 }

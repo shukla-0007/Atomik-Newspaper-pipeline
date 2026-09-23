@@ -44,6 +44,11 @@ export interface Edition {
   isFallback: boolean;
 }
 
+export interface FactCheckStats {
+  totalStories: number;
+  revisedStories: number;
+}
+
 export interface CheckResult {
   name: string;
   passed: boolean;

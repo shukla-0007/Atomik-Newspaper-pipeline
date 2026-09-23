@@ -1,5 +1,35 @@
 [
   {
+    "id": "up86ys",
+    "source": "rss",
+    "readerId": "R000",
+    "url": "https://unlisted.careers/ghost-jobs/report/2026-09",
+    "author": "rubatrejo",
+    "publishedAt": "2026-09-23T16:35:34.000Z",
+    "title": "28% of job postings on company career sites have been open over 90 days",
+    "text": "Article URL: https://unlisted.careers/ghost-jobs/report/2026-09 Comments URL: https://news.ycombinator.com/item?id=49818698 Points: 23 # Comments: 19"
+  },
+  {
+    "id": "19hx8dd",
+    "source": "rss",
+    "readerId": "R000",
+    "url": "https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-3-8-text-to-speech/",
+    "author": "swolpers",
+    "publishedAt": "2026-09-23T15:29:23.000Z",
+    "title": "Gemini 3.8 text-to-speech",
+    "text": "Article URL: https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-3-8-text-to-speech/ Comments URL: https://news.ycombinator.com/item?id=49817615 Points: 78 # Comments: 39"
+  },
+  {
+    "id": "t4m07f",
+    "source": "rss",
+    "readerId": "R000",
+    "url": "https://radicle.dev/2026/09/23/disclosure-of-vulnerability-in-network-protocol",
+    "author": "lostmsu",
+    "publishedAt": "2026-09-23T15:23:05.000Z",
+    "title": "Radicle: Disclosure of Vulnerability in the Network Protocol",
+    "text": "Article URL: https://radicle.dev/2026/09/23/disclosure-of-vulnerability-in-network-protocol Comments URL: https://news.ycombinator.com/item?id=49817524 Points: 33 # Comments: 11"
+  },
+  {
     "id": "1uyjn0p",
     "source": "rss",
     "readerId": "R000",
@@ -7,7 +37,7 @@
     "author": "avidly",
     "publishedAt": "2026-09-23T15:18:53.000Z",
     "title": "Fixing the Portobello Police Station Clock",
-    "text": "Article URL: https://pointinthecloud.com/2026-04-11-211700.html Comments URL: https://news.ycombinator.com/item?id=49817469 Points: 20 # Comments: 3"
+    "text": "Article URL: https://pointinthecloud.com/2026-04-11-211700.html Comments URL: https://news.ycombinator.com/item?id=49817469 Points: 148 # Comments: 32"
   },
   {
     "id": "1p70d5e",
@@ -17,7 +47,7 @@
     "author": "plurby",
     "publishedAt": "2026-09-23T15:14:22.000Z",
     "title": "GPT-6 Astra has gained the ability to drive a car",
-    "text": "Article URL: https://drivingbench.com/ Comments URL: https://news.ycombinator.com/item?id=49817404 Points: 3 # Comments: 0"
+    "text": "Article URL: https://drivingbench.com/ Comments URL: https://news.ycombinator.com/item?id=49817404 Points: 160 # Comments: 127"
   },
   {
     "id": "qifzaz",
@@ -27,37 +57,17 @@
     "author": "zuckerborg0101",
     "publishedAt": "2026-09-23T15:05:46.000Z",
     "title": "Strands Harness",
-    "text": "Article URL: https://strandsagents.com/blog/introducing-strands-harness/ Comments URL: https://news.ycombinator.com/item?id=49817289 Points: 29 # Comments: 16"
+    "text": "Article URL: https://strandsagents.com/blog/introducing-strands-harness/ Comments URL: https://news.ycombinator.com/item?id=49817289 Points: 81 # Comments: 54"
   },
   {
-    "id": "ox1lju",
+    "id": "1lsxsji",
     "source": "rss",
     "readerId": "R000",
-    "url": "https://drewdevault.com/blog/Why-is-HN-like-that/",
-    "author": "caution",
-    "publishedAt": "2026-09-23T15:05:20.000Z",
-    "title": "Why is Hacker News like that?",
-    "text": "Article URL: https://drewdevault.com/blog/Why-is-HN-like-that/ Comments URL: https://news.ycombinator.com/item?id=49817280 Points: 21 # Comments: 4"
-  },
-  {
-    "id": "1dz4nwp",
-    "source": "rss",
-    "readerId": "R000",
-    "url": "https://www.cbc.ca/news/canada/montreal/montreal-city-council-police-9.7352920",
-    "author": "MC995",
-    "publishedAt": "2026-09-23T14:22:54.000Z",
-    "title": "Montreal adopts bylaw banning insults against police, municipal employees",
-    "text": "Article URL: https://www.cbc.ca/news/canada/montreal/montreal-city-council-police-9.7352920 Comments URL: https://news.ycombinator.com/item?id=49816658 Points: 55 # Comments: 49"
-  },
-  {
-    "id": "8oxmd7",
-    "source": "rss",
-    "readerId": "R000",
-    "url": "https://tenuo.ai/blog/jev-scoped-authority",
-    "author": "niyikiza",
-    "publishedAt": "2026-09-23T14:11:14.000Z",
-    "title": "Jev in practice: typed decisions, scoped authority",
-    "text": "Article URL: https://tenuo.ai/blog/jev-scoped-authority Comments URL: https://news.ycombinator.com/item?id=49816487 Points: 23 # Comments: 4"
+    "url": "https://advocacy.consumerreports.org/press_release/seattle-city-council-votes-to-ban-surveillance-pricing-in-sale-of-groceries/",
+    "author": "ortusdux",
+    "publishedAt": "2026-09-23T14:04:34.000Z",
+    "title": "Seattle City Council votes to ban surveillance pricing in sale of groceries",
+    "text": "Article URL: https://advocacy.consumerreports.org/press_release/seattle-city-council-votes-to-ban-surveillance-pricing-in-sale-of-groceries/ Comments URL: https://news.ycombinator.com/item?id=49816374 Points: 83 # Comments: 18"
   },
   {
     "id": "obni9t",
@@ -67,17 +77,7 @@
     "author": "ltononro",
     "publishedAt": "2026-09-23T13:38:00.000Z",
     "title": "Stripe's Knowledge AI Platform",
-    "text": "Article URL: https://stripe.dev/blog/meet-stripes-knowledge-ai-platform Comments URL: https://news.ycombinator.com/item?id=49815982 Points: 63 # Comments: 31"
-  },
-  {
-    "id": "t3rv2t",
-    "source": "rss",
-    "readerId": "R000",
-    "url": "https://marginalrevolution.com/marginalrevolution/2026/09/the-price-of-intelligence-is-falling.html",
-    "author": "gotmedium",
-    "publishedAt": "2026-09-23T13:08:59.000Z",
-    "title": "The Price of Intelligence Is Falling Rapidly",
-    "text": "Article URL: https://marginalrevolution.com/marginalrevolution/2026/09/the-price-of-intelligence-is-falling.html Comments URL: https://news.ycombinator.com/item?id=49815526 Points: 52 # Comments: 42"
+    "text": "Article URL: https://stripe.dev/blog/meet-stripes-knowledge-ai-platform Comments URL: https://news.ycombinator.com/item?id=49815982 Points: 106 # Comments: 60"
   },
   {
     "id": "110t7jk",
@@ -87,7 +87,7 @@
     "author": "ibobev",
     "publishedAt": "2026-09-23T13:05:49.000Z",
     "title": "The GitHub wiki is an anti-pattern (2022)",
-    "text": "Article URL: https://michaelheap.com/github-wiki-is-an-antipattern/ Comments URL: https://news.ycombinator.com/item?id=49815484 Points: 94 # Comments: 55"
+    "text": "Article URL: https://michaelheap.com/github-wiki-is-an-antipattern/ Comments URL: https://news.ycombinator.com/item?id=49815484 Points: 122 # Comments: 71"
   },
   {
     "id": "tjlbid",
@@ -97,17 +97,7 @@
     "author": "mooreds",
     "publishedAt": "2026-09-23T13:04:44.000Z",
     "title": "I don't want the details",
-    "text": "Article URL: https://michaelheap.com/i-dont-want-the-details/ Comments URL: https://news.ycombinator.com/item?id=49815466 Points: 153 # Comments: 98"
-  },
-  {
-    "id": "1j19g3c",
-    "source": "rss",
-    "readerId": "R000",
-    "url": "https://www.androidauthority.com/samsung-accidentally-freezes-its-smart-fridges-with-a-software-update-3714472/",
-    "author": "Markoff",
-    "publishedAt": "2026-09-23T12:57:59.000Z",
-    "title": "Samsung accidentally freezes its smart fridges with a software update",
-    "text": "Article URL: https://www.androidauthority.com/samsung-accidentally-freezes-its-smart-fridges-with-a-software-update-3714472/ Comments URL: https://news.ycombinator.com/item?id=49815381 Points: 157 # Comments: 144"
+    "text": "Article URL: https://michaelheap.com/i-dont-want-the-details/ Comments URL: https://news.ycombinator.com/item?id=49815466 Points: 201 # Comments: 123"
   },
   {
     "id": "1gt7map",
@@ -117,7 +107,7 @@
     "author": "pszypowicz",
     "publishedAt": "2026-09-23T12:15:33.000Z",
     "title": "Claude Code reads AGENTS.md only when telemetry is on [fixed]",
-    "text": "Article URL: https://blog.szypowi.cz/p/claude-code-reads-agents.md-only-when-telemetry-is-on/ Comments URL: https://news.ycombinator.com/item?id=49814947 Points: 331 # Comments: 178"
+    "text": "Article URL: https://blog.szypowi.cz/p/claude-code-reads-agents.md-only-when-telemetry-is-on/ Comments URL: https://news.ycombinator.com/item?id=49814947 Points: 360 # Comments: 200"
   },
   {
     "id": "1c13eyu",
@@ -137,7 +127,7 @@
     "author": "adunk",
     "publishedAt": "2026-09-23T11:04:52.000Z",
     "title": "Z80 REPL (2018)",
-    "text": "Article URL: https://abagames.github.io/z80-repl/index.html Comments URL: https://news.ycombinator.com/item?id=49814236 Points: 91 # Comments: 11"
+    "text": "Article URL: https://abagames.github.io/z80-repl/index.html Comments URL: https://news.ycombinator.com/item?id=49814236 Points: 108 # Comments: 14"
   },
   {
     "id": "14nh1yb",
@@ -147,7 +137,7 @@
     "author": "teoruiz",
     "publishedAt": "2026-09-23T09:21:17.000Z",
     "title": "Tokens Too Cheap to Meter",
-    "text": "Article URL: https://jyn.dev/tokens-too-cheap-to-meter/ Comments URL: https://news.ycombinator.com/item?id=49813482 Points: 88 # Comments: 55"
+    "text": "Article URL: https://jyn.dev/tokens-too-cheap-to-meter/ Comments URL: https://news.ycombinator.com/item?id=49813482 Points: 128 # Comments: 90"
   },
   {
     "id": "skchyh",
@@ -157,7 +147,7 @@
     "author": "bashbjorn",
     "publishedAt": "2026-09-23T07:26:23.000Z",
     "title": "Jev in 25 Lines of Python",
-    "text": "Article URL: https://www.nobodywho.ai/posts/jev-in-25-lines/ Comments URL: https://news.ycombinator.com/item?id=49812769 Points: 446 # Comments: 137"
+    "text": "Article URL: https://www.nobodywho.ai/posts/jev-in-25-lines/ Comments URL: https://news.ycombinator.com/item?id=49812769 Points: 491 # Comments: 151"
   },
   {
     "id": "13t4j6",
@@ -167,7 +157,7 @@
     "author": "segfaultbuserr",
     "publishedAt": "2026-09-23T03:49:28.000Z",
     "title": "Data-only attacks are easier than you think (2024)",
-    "text": "Article URL: https://www.usenix.org/publications/loginonline/data-only-attacks-are-easier-you-think Comments URL: https://news.ycombinator.com/item?id=49811429 Points: 80 # Comments: 31"
+    "text": "Article URL: https://www.usenix.org/publications/loginonline/data-only-attacks-are-easier-you-think Comments URL: https://news.ycombinator.com/item?id=49811429 Points: 87 # Comments: 33"
   },
   {
     "id": "1xdgonw",
@@ -177,7 +167,7 @@
     "author": "raybb",
     "publishedAt": "2026-09-23T02:52:29.000Z",
     "title": "Transit rewards",
-    "text": "Article URL: https://waymo.com/blog/2026/09/transit-rewards/ Comments URL: https://news.ycombinator.com/item?id=49811065 Points: 210 # Comments: 264"
+    "text": "Article URL: https://waymo.com/blog/2026/09/transit-rewards/ Comments URL: https://news.ycombinator.com/item?id=49811065 Points: 220 # Comments: 275"
   },
   {
     "id": "1uj7hs3",
@@ -187,7 +177,7 @@
     "author": "abrax3141",
     "publishedAt": "2026-09-23T00:06:25.000Z",
     "title": "Web-based IBM 1620 emulator and IPL-V from 1963",
-    "text": "Article URL: https://github.com/pkimpel/retro-1620 Comments URL: https://news.ycombinator.com/item?id=49809935 Points: 10 # Comments: 3"
+    "text": "Article URL: https://github.com/pkimpel/retro-1620 Comments URL: https://news.ycombinator.com/item?id=49809935 Points: 17 # Comments: 3"
   },
   {
     "id": "1h4k3ks",
@@ -197,37 +187,47 @@
     "author": "boredjohnny",
     "publishedAt": "2026-09-22T21:00:30.000Z",
     "title": "Microsoft killed FoxPro in 2007. Anyway, here's FoxPro revived",
-    "text": "Visual FoxPro stopped at version 9 in 2007. A surprising amount of it is still running, in 32 bits, because rewriting a 20-year-old business app is how you lose the business. A customer wanted to keep milking their app for the foreseeable future, so here it is: the same language on a new runtime (Rust, compiled to wasm, checked against the real vfp9.exe), tables no longer stopped at 2 GB, the old 32-bit .fll add-ins still loading, and lambdas, JSON and an HTTP server bolted on for good measure. Reports are not done and the builds are unsigned. MIT because why not? Comments URL: https://news.ycombinator.com/item?id=49808023 Points: 413 # Comments: 226"
+    "text": "Visual FoxPro stopped at version 9 in 2007. A surprising amount of it is still running, in 32 bits, because rewriting a 20-year-old business app is how you lose the business. A customer wanted to keep milking their app for the foreseeable future, so here it is: the same language on a new runtime (Rust, compiled to wasm, checked against the real vfp9.exe), tables no longer stopped at 2 GB, the old 32-bit .fll add-ins still loading, and lambdas, JSON and an HTTP server bolted on for good measure. Reports are not done and the builds are unsigned. MIT because why not? Comments URL: https://news.ycombinator.com/item?id=49808023 Points: 427 # Comments: 236"
   },
   {
-    "id": "sccff7",
+    "id": "ys0t8n",
     "source": "rss",
     "readerId": "R000",
-    "url": "https://www.bbc.co.uk/news/articles/ck62m1631d7po?at_medium=RSS&at_campaign=rss",
-    "author": "BBC World News",
-    "publishedAt": "2026-09-23T06:12:56.000Z",
-    "title": "US and Iran hold first talks since June after Trump's 'annihilation' threat",
-    "text": "The talks are the first since a ceasefire collapsed in June, with the sides exchanging fire intermittently."
+    "url": "https://www.bloomberg.com/graphics/2026-iran-school-attack/",
+    "author": "devonnull",
+    "publishedAt": "2026-09-22T19:03:38.000Z",
+    "title": "Pentagon says overreliance on AI contributed to missile strike on Iran school",
+    "text": "https://archive.ph/0V37g Comments URL: https://news.ycombinator.com/item?id=49806430 Points: 835 # Comments: 446"
   },
   {
-    "id": "manzuj",
+    "id": "1xy50fv",
     "source": "rss",
     "readerId": "R000",
-    "url": "https://www.bbc.co.uk/news/articles/c94gm7dp40y0o?at_medium=RSS&at_campaign=rss",
+    "url": "https://www.bbc.co.uk/news/articles/cqvgyjy23ggjo?at_medium=RSS&at_campaign=rss",
     "author": "BBC World News",
-    "publishedAt": "2026-09-23T05:02:26.000Z",
-    "title": "Reports of violence against women in Gaza surge, UN agency finds",
-    "text": "The UN Population Fund also says there has been a \"severe escalation\" in the number of early and forced marriages."
+    "publishedAt": "2026-09-23T15:58:13.000Z",
+    "title": "Iran's president tells Trump it will never 'bend the knee'",
+    "text": "Masoud Pezeshkian's defiant speech to the UN comes after the US president threatened to \"annihilate\" Iran if a peace deal is not agreed soon."
   },
   {
-    "id": "lbhkqr",
+    "id": "6hmz7r",
     "source": "rss",
     "readerId": "R000",
     "url": "https://www.bbc.co.uk/news/articles/cry8zwwq21pxo?at_medium=RSS&at_campaign=rss",
     "author": "BBC World News",
-    "publishedAt": "2026-09-23T14:55:51.000Z",
+    "publishedAt": "2026-09-23T16:53:37.000Z",
     "title": "Ethiopia and Tigray accuse each of launching offensives, fuelling fears of new war",
     "text": "The local authorities reportedly seize Tigray's airports following reports of recent drone strikes."
+  },
+  {
+    "id": "1puc5jv",
+    "source": "rss",
+    "readerId": "R000",
+    "url": "https://www.bbc.co.uk/news/articles/c6n9w410v3vzo?at_medium=RSS&at_campaign=rss",
+    "author": "BBC World News",
+    "publishedAt": "2026-09-23T14:32:37.000Z",
+    "title": "White House rolling out red carpet for historic Xi Jinping visit",
+    "text": "Trump and Xi are expected to discuss a range of issues from trade to AI during the latter's multi-day visit to Washington."
   },
   {
     "id": "gqg0hq",
@@ -250,14 +250,34 @@
     "text": "Bryan Seaver, who announced Parton's death to the world, is accused of trying to extort her estate."
   },
   {
-    "id": "1485j4r",
+    "id": "1situh3",
     "source": "rss",
     "readerId": "R000",
-    "url": "https://www.bbc.co.uk/news/articles/c6790yrgzq25o?at_medium=RSS&at_campaign=rss",
+    "url": "https://www.bbc.co.uk/news/articles/cm98626n260yo?at_medium=RSS&at_campaign=rss",
     "author": "BBC World News",
-    "publishedAt": "2026-09-23T13:34:25.000Z",
-    "title": "Trump administration accuses banned media outlets of 'falsehoods' ahead of court hearing",
-    "text": "The US Justice Department's response to a lawsuit filed by CNN, Politico and MS NOW also cites national security."
+    "publishedAt": "2026-09-23T16:40:19.000Z",
+    "title": "Harvey Weinstein sentenced to 15 years in prison for sexual assault",
+    "text": "In court, Miriam Haley said the assault had a \"devastating effect on my life and sense of security that may never go away\"."
+  },
+  {
+    "id": "14izop3",
+    "source": "rss",
+    "readerId": "R000",
+    "url": "https://www.bbc.co.uk/news/articles/c699d2dn9z0mo?at_medium=RSS&at_campaign=rss",
+    "author": "BBC World News",
+    "publishedAt": "2026-09-23T15:37:20.000Z",
+    "title": "Poland accuses Russian military helicopter of violating its airspace",
+    "text": "Poland says the aircraft stayed in its skies for 42 seconds, forcing the Nato member to scramble its fighter jets."
+  },
+  {
+    "id": "manzuj",
+    "source": "rss",
+    "readerId": "R000",
+    "url": "https://www.bbc.co.uk/news/articles/c94gm7dp40y0o?at_medium=RSS&at_campaign=rss",
+    "author": "BBC World News",
+    "publishedAt": "2026-09-23T05:02:26.000Z",
+    "title": "Reports of violence against women in Gaza surge, UN agency finds",
+    "text": "The UN Population Fund also says there has been a \"severe escalation\" in the number of early and forced marriages."
   },
   {
     "id": "19ks74d",
@@ -270,6 +290,16 @@
     "text": "One of those killed is believed to be a pregnant woman, police said."
   },
   {
+    "id": "1485j4r",
+    "source": "rss",
+    "readerId": "R000",
+    "url": "https://www.bbc.co.uk/news/articles/c6790yrgzq25o?at_medium=RSS&at_campaign=rss",
+    "author": "BBC World News",
+    "publishedAt": "2026-09-23T13:34:25.000Z",
+    "title": "Trump administration accuses banned media outlets of 'falsehoods' ahead of court hearing",
+    "text": "The US Justice Department's response to a lawsuit filed by CNN, Politico and MS NOW also cites national security."
+  },
+  {
     "id": "n2wrpm",
     "source": "rss",
     "readerId": "R000",
@@ -278,6 +308,16 @@
     "publishedAt": "2026-09-23T14:32:42.000Z",
     "title": "Azerbaijan pardons Frenchman after EU lifts sanctions on Russian billionaire",
     "text": "Martin Ryan is pardoned months after he was jailed on charges of spying, but a second Frenchman remains in prison."
+  },
+  {
+    "id": "1g823pr",
+    "source": "rss",
+    "readerId": "R000",
+    "url": "https://www.bbc.co.uk/news/articles/cj207y30wp0lo?at_medium=RSS&at_campaign=rss",
+    "author": "BBC World News",
+    "publishedAt": "2026-09-23T09:48:50.000Z",
+    "title": "Trump meets US-backed Venezuelan president for first time since Maduro seized",
+    "text": "Rodriguez was handpicked by Trump as leader of Venezuela was arrested and taken to the US"
   },
   {
     "id": "f992ax",
@@ -290,16 +330,6 @@
     "text": "South Sudan has not held elections since independence in 2011 - polls have twice been postponed."
   },
   {
-    "id": "1vvwwps",
-    "source": "rss",
-    "readerId": "R000",
-    "url": "https://www.bbc.co.uk/news/articles/cq62j13gnyrko?at_medium=RSS&at_campaign=rss",
-    "author": "BBC World News",
-    "publishedAt": "2026-09-23T04:20:12.000Z",
-    "title": "More than 170,000 respiratory cases recorded in haze-choked Indonesia",
-    "text": "More than 40,000 of the cases – which range from mild coughs to pneumonia – involve toddlers."
-  },
-  {
     "id": "1yt7m3u",
     "source": "rss",
     "readerId": "R000",
@@ -308,16 +338,6 @@
     "publishedAt": "2026-09-23T12:24:02.000Z",
     "title": "Hurricane Polo downgraded but remains 'very powerful' off coast of Mexico",
     "text": "The large storm in the Pacific Ocean is being driven by warm waters caused by the El Niño weather phenomenon."
-  },
-  {
-    "id": "1g823pr",
-    "source": "rss",
-    "readerId": "R000",
-    "url": "https://www.bbc.co.uk/news/articles/cj207y30wp0lo?at_medium=RSS&at_campaign=rss",
-    "author": "BBC World News",
-    "publishedAt": "2026-09-23T09:48:50.000Z",
-    "title": "Trump meets US-backed Venezuelan president for first time since Maduro seized",
-    "text": "Rodriguez was handpicked by Trump as leader of Venezuela was arrested and taken to the US"
   },
   {
     "id": "1sq8x31",
@@ -348,26 +368,6 @@
     "publishedAt": "2026-09-22T21:36:55.000Z",
     "title": "US to build two military bases in Greenland under new deal with Denmark",
     "text": "The defence deal signed at the UN General Assembly also re-affirms Denmark's sovereignty over its semi-autonomous Arctic territory."
-  },
-  {
-    "id": "gb59cc",
-    "source": "rss",
-    "readerId": "R000",
-    "url": "https://www.bbc.co.uk/news/articles/c6dj4k98107do?at_medium=RSS&at_campaign=rss",
-    "author": "BBC World News",
-    "publishedAt": "2026-09-22T19:06:06.000Z",
-    "title": "Ukraine anger as EU removes Russian oligarchs from sanctions list",
-    "text": "Alisher Usmanov and Mikhail Fridman both have close ties to President Putin, and Kyiv said the move sent Moscow the wrong signals."
-  },
-  {
-    "id": "deqifk",
-    "source": "rss",
-    "readerId": "R000",
-    "url": "https://www.bbc.co.uk/weather/articles/cmvgy4nv9d62o?at_medium=RSS&at_campaign=rss",
-    "author": "BBC World News",
-    "publishedAt": "2026-09-22T12:54:14.000Z",
-    "title": "Developing El Niño becomes strongest on record weeks before expected peak",
-    "text": "Scientists say the developing El Niño is now the strongest on record with weather impacts already being felt around the world."
   },
   {
     "id": "24viqm",
@@ -430,6 +430,16 @@
     "text": "BBC Sport explores the backdrop to the Republic of Ireland's matches against Israel, amid fraught tensions between the nations."
   },
   {
+    "id": "11fk9e7",
+    "source": "rss",
+    "readerId": "R000",
+    "url": "https://www.bbc.co.uk/news/videos/c962j1jgx884o?at_medium=RSS&at_campaign=rss",
+    "author": "BBC World News",
+    "publishedAt": "2026-09-23T15:46:28.000Z",
+    "title": "Watch: How toxic smog from wildfires is making Indonesians sick",
+    "text": "Around 175,000 people in Indonesia have suffered from respiratory illness since August."
+  },
+  {
     "id": "cbtjc8",
     "source": "rss",
     "readerId": "R000",
@@ -470,14 +480,44 @@
     "text": "Delegations from across the world attended the United Nations General Assembly in New York."
   },
   {
-    "id": "18zd9p9",
+    "id": "rd39ns",
     "source": "rss",
     "readerId": "R000",
-    "url": "https://www.bbc.co.uk/news/videos/cxly57mv4767o?at_medium=RSS&at_campaign=rss",
-    "author": "BBC World News",
-    "publishedAt": "2026-09-22T19:15:57.000Z",
-    "title": "Burnham 'gets it' says Trump, as the two leaders meet for first time",
-    "text": "Donald Trump says he can do business with Andy Burnham at their first face-to-face meeting in New York, but criticises the \"terrible\" Chagos deal."
+    "url": "https://www.theverge.com/ai-artificial-intelligence/999443/bernie-sanders-ai-superintelligence-ban-act",
+    "author": "Emma Roth",
+    "publishedAt": "2026-09-23T16:23:05.000Z",
+    "title": "Bernie Sanders proposes banning ‘superintelligence’ and putting violators in prison",
+    "text": "Sen. Bernie Sanders (I-VT) and Rep. Greg Casar (D-TX) have introduced new legislation that would ban anyone from developing artificial superintelligence - a technology the bill describes as capable of the \"destruction or disempowerment of humanity,\" including by overthrowing the government. Under the Ban Artificial Superintelligence Act, AI leaders would face up to 20 years in prison for violating the law. The bill doesn't just take aim at the more powerful superintelligence, a term President Donald Trump said the US will use in place of \"AI\" in official documents. It would also pause the development of advanced AI systems, which lawmakers … Read the full story at The Verge."
+  },
+  {
+    "id": "10u3fxf",
+    "source": "rss",
+    "readerId": "R000",
+    "url": "https://www.theverge.com/gadgets/999406/blue-yeti-2-usb-microphone-price-availability",
+    "author": "Jess Weatherbed",
+    "publishedAt": "2026-09-23T16:01:45.000Z",
+    "title": "Logitech’s new Blue Yeti 2 mic adjusts itself to where you are",
+    "text": "The LED control display includes a Yeti mascot, because of course it does. | Image: Logitech G The original Blue Yeti has been one of the most recognizable go-to USB microphones for content creators since it launched in 2009, and now it finally has a successor. Launching today under Logitech G, the Blue Yeti 2 adds some modern upgrades, including an interactive LED display, AI de-noising, and a proximity based voice sensor - which resolves a notable flaw with its predecessor's design while still paying homage to it. It's available in black or white color options for $159.99, which is comparatively cheaper than Shure's popular MV7 series USB microphones, which are the current choice for podcasters and start at $299. It's also interest … Read the full story at The Verge."
+  },
+  {
+    "id": "1yzcfkd",
+    "source": "rss",
+    "readerId": "R000",
+    "url": "https://www.theverge.com/news/998266/logitech-x3-pro-superstrike-specs-price",
+    "author": "Cameron Faulkner",
+    "publishedAt": "2026-09-23T16:00:00.000Z",
+    "title": "Logitech’s new haptics-based gaming mouse is a little better and $20 more",
+    "text": "The X3 also comes in black. “Lunar eclipse” remains an option for the $179.99 X2. | Image: Logitech The G Pro Superstrike mouse is one of Logitech's most interesting products. Unlike other gaming mice, it has haptic actuators beneath its two main buttons instead of mechanical switches, which decreases latency and allows for a custom click feel (the click can be super subtle, more jolty, or turned off entirely). The tech debuted in the G Pro X2 Superstrike in February, and there's already a sequel. Well, it's more like a 1.5 rather than a true successor. The G Pro X3 Superstrike is out October 6th for $199.99, and comes in a bold pink (as pictured) or black color scheme. The X2 will remain available at $179.99. The notable improvements wit … Read the full story at The Verge."
+  },
+  {
+    "id": "r1cjm1",
+    "source": "rss",
+    "readerId": "R000",
+    "url": "https://www.theverge.com/news/999404/xbox-mythic-achievement-feature",
+    "author": "Tom Warren",
+    "publishedAt": "2026-09-23T15:45:11.000Z",
+    "title": "Xbox’s Mythic Achievements sound like PlayStation’s Platinum trophy",
+    "text": "Xbox appears to be ready to launch its own version of PlayStation's platinum trophies. A new update to the Xbox PC app has revealed Mythic Achievements, which according to data in the app will appear once a player completes all the Achievements in a game. Mythic Achievements appear on screen with a unique unlock sound, and players will reportedly be able to track them through the Xbox dashboard. Xbox players will also be able to display their Mythic count on their profiles. Some Xbox Insider testers have already started spotting references to Mythic Achievements in early versions of the Xbox dashboard. A new update for the Xbox PC App rev … Read the full story at The Verge."
   },
   {
     "id": "4ua66n",
@@ -497,7 +537,7 @@
     "author": "Stevie Bonifield",
     "publishedAt": "2026-09-23T15:01:16.000Z",
     "title": "This $199 GPS sports watch is repairable, modular, and open-source",
-    "text": "The Una Watch costs less than most Garmin watches now that its price has been lowered from the Kickstarter offer of $350 to $199, but its modular, repairable design grabbed my attention first. It features a 1.2-inch MIP LCD display and up to 10 days of battery life, similar to the Garmin Forerunner 70 or the Pebble Round 2 I pre-ordered earlier this year. Like Pebble's revamped watches, the Una Watch is also open-source, including its SDK, housing, and circuit boards, but it has more fitness features out of the box than Pebble's watches currently offer. Una is also encouraging users to build their own apps for it, including with vibe coding … Read the full story at The Verge."
+    "text": "The Una Watch costs less than most Garmin watches now that its price has been lowered from the Kickstarter offer of $350 to $199, but its modular, repairable design grabbed my attention first. It features a 1.2-inch MIP LCD display and up to 10 days of battery life, similar to the Garmin Forerunner 70 or the Pebble Round 2 I preordered earlier this year. Like Pebble's revamped watches, the Una Watch is also open-source, including its SDK, housing, and circuit boards, but it has more fitness features out of the box than Pebble's watches currently offer. Una is also encouraging users to build their own apps for it, including with vibe coding - … Read the full story at The Verge."
   },
   {
     "id": "1fo5b4a",
@@ -538,46 +578,6 @@
     "publishedAt": "2026-09-23T13:45:00.000Z",
     "title": "Nobody does it like Remedy",
     "text": "Video games have given us plenty of ways to traverse huge open worlds, but none have felt quite as oddly exhilarating as manipulating gravity in Control Resonant's twisted version of New York City. It's a game that lets you flip, twist, and fly through the air, while exploring settings that look ripped out of Inception. It's as if you mashed up the meta storytelling of House of Leaves with the inventive platforming of Super Mario Galaxy and somehow turned it into a coherent experience. That strange combination is just the latest example of developer Remedy making games like nobody else out there. Resonant is a sequel to 2019's Control - tho … Read the full story at The Verge."
-  },
-  {
-    "id": "1jat1ls",
-    "source": "rss",
-    "readerId": "R000",
-    "url": "https://www.theverge.com/tech/999253/xiaomi-18-pro-max-privacy-display-launch-china",
-    "author": "Dominic Preston",
-    "publishedAt": "2026-09-23T12:04:45.000Z",
-    "title": "Xiaomi’s new 18 Pro phones improve on Samsung’s privacy display",
-    "text": "Both 18 Pro phones feature rear displays, just like last year’s 17 Pro models. | Image: Xiaomi Xiaomi's new 18 Pro and 18 Pro Max launched in China today, and feature a more flexible take on the privacy display tech introduced this year on Samsung's Galaxy S26 Ultra. They combine it with returning rear screens, two 200-megapixel cameras, and both of Qualcomm's new Snapdragon 8 Elite Gen 6 chips. A global launch is confirmed for later this year - especially welcome since last year's 17 Pro phones skipped international markets. The two 18 Pro phones look similar to the 17 Pros, with similar compact displays built around the rear cameras, capable of displaying notifications, taking selfies, playing simple games, and more. The bigger … Read the full story at The Verge."
-  },
-  {
-    "id": "194v15m",
-    "source": "rss",
-    "readerId": "R000",
-    "url": "https://www.theverge.com/ai-artificial-intelligence/999249/openai-creators-patreon-execs-hire-sam-yam",
-    "author": "Jess Weatherbed",
-    "publishedAt": "2026-09-23T11:02:39.000Z",
-    "title": "OpenAI nabs key Patreon execs ahead of upcoming announcement",
-    "text": "Patreon cofounder Sam Yam is joining OpenAI to lead Creator Product. | Image: The Verge OpenAI has hired three former Patreon execs to anchor its product strategy for creators. After starting the creator subscription platform 13 years ago, cofounder and technology chief Sam Yam announced on X that he's joining OpenAI to lead Creator Product. He's also bringing Patreon's former product head Drew Rowny and engineering head Shannon Ma with him on the new venture, both of whom stepped down in the past few weeks. \"We're going to build together with Creators at OpenAI and share early access to a new set of tools that I think will be critically valuable to Creators and their communities,\" Yam said in his announcement. \"Pay attention … Read the full story at The Verge."
-  },
-  {
-    "id": "64cpfm",
-    "source": "rss",
-    "readerId": "R000",
-    "url": "https://www.theverge.com/tech/999018/eight-sleep-pod-6-intelligent-sleep-system-sensors-health-tracking",
-    "author": "Andrew Liszewski",
-    "publishedAt": "2026-09-23T11:00:00.000Z",
-    "title": "Eight Sleep’s new cooling hub is small enough to hide under your bed",
-    "text": "Eight Sleep announced the next version of its \"intelligent sleep system\" designed to regulate the temperature of your bed in response to tracked health and sleep metrics like breathing and heart rate. The company calls its new Pod 6 system its \"most significant hardware launch to date,\" and it's centered around a redesigned cooling hub that's now small enough to hide beneath most beds. The new system is cheaper than Eight Sleep's Pod 5 that launched in 2025, but is still by no means cheap. The Pod 6 is now available through Eight Sleep's online store. The Standard version ranges in price from $2,699 for a full-size mattress to $2,999 for ki … Read the full story at The Verge."
-  },
-  {
-    "id": "1nbcenh",
-    "source": "rss",
-    "readerId": "R000",
-    "url": "https://www.theverge.com/ai-artificial-intelligence/999167/openai-elite-mathematicians-panel",
-    "author": "Robert Hart",
-    "publishedAt": "2026-09-23T00:17:17.000Z",
-    "title": "OpenAI wants to consult elite mathematicians about how to not fumble again",
-    "text": "After turning a string of spectacular mathematical results into a reputational crisis, OpenAI is consulting human mathematicians to help it figure out a less disastrous path forward. On Monday, the company announced a new independent panel of mathematicians tasked with advising it and other AI companies on their interactions with mathematical research and the wider mathematics community, including how new results are presented and released. Its abrupt arrival caught many mathematicians by surprise. Researchers told The Verge the group is a good first step, but many said they were left with basic questions about what it will actually do, how … Read the full story at The Verge."
   },
   {
     "id": "cvrxob",

@@ -1,11 +1,12 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { PDFDocument } from "pdf-lib";
-import type { CheckResult, Edition, Reader, SourceItem } from "../types/index.js";
+import type { CheckResult, Edition, FactCheckStats, Reader, SourceItem } from "../types/index.js";
 import { SHARED_FEEDS } from "../ingest/config.js";
 import { ingestAll } from "../ingest/index.js";
 import { fetchAllFeeds } from "../ingest/rss.js";
 import { buildEdition, buildFallbackEdition } from "../editorial/index.js";
+import { buildAIEdition } from "../editorial/ai.js";
 import { renderEditionToPdf } from "../render/index.js";
 import { runChecks } from "../checks/index.js";
 
@@ -38,6 +39,12 @@ export interface PipelineOptions {
   // regenerate a genuinely past night's paper from that night's data. Real
   // regeneration-from-history is a Stage 2 item once nightly runs persist.
   date?: string;
+  // "mock" (default): Stage 1's deterministic, zero-cost editorial stage —
+  // never makes an API call. "ai": Stage 1.5's real Claude pipeline (select
+  // -> write -> fact-check), which DOES cost real money per run. Defaults
+  // to "mock" so a plain runPipelineForReader() call can never accidentally
+  // spend anything — the caller must explicitly opt in.
+  editorialMode?: "mock" | "ai";
 }
 
 function isCriticallyBroken(edition: Edition, pageCount: number): string | null {
@@ -89,14 +96,25 @@ export async function runPipelineForReader(
     items = await ingestSharedOnly(reader);
   }
 
+  const mode = options.editorialMode ?? "mock";
   let edition: Edition;
+  let factCheckStats: FactCheckStats | undefined;
   try {
     if (options.simulateFailure === "editorial") {
       throw new Error("simulated editorial-stage failure (test-only)");
     }
-    edition = usedFallback
-      ? await buildFallbackEdition(reader, items, options.date)
-      : await buildEdition(reader, items, options.date);
+    if (usedFallback) {
+      // Fallback always stays on the deterministic mock path, even in "ai"
+      // mode — if the AI path is what's failing (rate limit, bad key), the
+      // fallback must not depend on it too. See buildFallbackEdition's docs.
+      edition = await buildFallbackEdition(reader, items, options.date);
+    } else if (mode === "ai") {
+      const result = await buildAIEdition(reader, items, options.date);
+      edition = result.edition;
+      factCheckStats = result.factCheckStats;
+    } else {
+      edition = await buildEdition(reader, items, options.date);
+    }
   } catch (err) {
     console.warn(`pipeline(${reader.readerCode}): editorial stage failed (${String(err)}) — falling back`);
     usedFallback = true;
@@ -114,10 +132,11 @@ export async function runPipelineForReader(
     fallbackReason = brokenReason;
     edition = await buildFallbackEdition(reader, items, options.date);
     pageCount = await renderAndCount(edition, reader, items, pdfPath);
+    factCheckStats = undefined; // fallback never fact-checked
   }
 
   const itemsById = new Map(items.map((i) => [i.id, i]));
-  const checks = runChecks(edition, pageCount, itemsById);
+  const checks = runChecks(edition, pageCount, itemsById, factCheckStats);
 
   const editionPath = path.join(outDir, `${edition.date}-${reader.readerCode}-edition.json`);
   await writeFile(editionPath, JSON.stringify(edition, null, 2), "utf-8");

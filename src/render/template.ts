@@ -24,8 +24,12 @@ async function storyHtml(story: Story, opts: { qr?: string } = {}): Promise<stri
     </article>`;
 }
 
-function escapeHtml(s: string): string {
-  return s
+function escapeHtml(s: string | undefined | null): string {
+  // Defensive: Stage 1.5's AI-written stories aren't hard-guaranteed to
+  // match the Story type at runtime (validated upstream in editorial/ai.ts,
+  // but this is cheap insurance against any future source of malformed
+  // data reaching the renderer uncaught).
+  return (s ?? "")
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")

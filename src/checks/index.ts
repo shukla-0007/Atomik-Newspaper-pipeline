@@ -1,17 +1,22 @@
-import type { CheckResult, Edition, SourceItem, Story } from "../types/index.js";
+import type { CheckResult, Edition, FactCheckStats, SourceItem, Story } from "../types/index.js";
 import { SENSITIVE_PATTERNS } from "../lib/text.js";
 
 const HEADLINE_MAX_LEN = 120;
+const FACT_CHECK_REVISION_RATE_LIMIT = 0.3; // brief: "removed less than a set share of claims"
 
 // Stage 1 / Step 7: automated checks, per the brief's "Quality and evals"
 // section. These are what act as the editor since nobody can read hundreds
 // of papers a night. Any failure here is what Step 8's fallback logic will
-// react to. Deterministic/regex only — no LLM classifier yet (that's a
-// Stage 1.5+ item, same as the fact-check pass it's meant to pair with).
+// react to. Deterministic/regex only — no LLM classifier yet.
+//
+// Stage 1.5 / Step 10: factCheckStats becomes real once the AI editorial
+// path runs a fact-check pass (src/editorial/ai.ts); the mock path (Stage 1)
+// has nothing to fact-check, so that check stays explicitly skipped there.
 export function runChecks(
   edition: Edition,
   pageCount: number,
-  itemsById: Map<string, SourceItem>
+  itemsById: Map<string, SourceItem>,
+  factCheckStats?: FactCheckStats
 ): CheckResult[] {
   const results: CheckResult[] = [];
 
@@ -22,7 +27,7 @@ export function runChecks(
   results.push(...checkHeadlineLength(edition));
   results.push(...checkNoSensitiveContent(edition));
   results.push(...checkQrUrlsValid(edition, itemsById));
-  results.push(checkFactCheckRemovalRate());
+  results.push(checkFactCheckRemovalRate(factCheckStats));
 
   return results;
 }
@@ -148,16 +153,26 @@ function checkQrUrlsValid(edition: Edition, itemsById: Map<string, SourceItem>):
   });
 }
 
-function checkFactCheckRemovalRate(): CheckResult {
-  // No fact-check pass exists yet — Stage 1's mock editorial stage never
-  // invents anything (it only excerpts real source text), so there's
-  // nothing to fact-check against. This becomes a real check in Stage 1.5
-  // (Step 10) once cluster -> write -> fact-check is real. See
-  // Project_Status.md open question #1.
+function checkFactCheckRemovalRate(stats?: FactCheckStats): CheckResult {
+  if (!stats) {
+    // Mock editorial stage (Stage 1): never invents anything (only excerpts
+    // real source text), so there's genuinely nothing to fact-check.
+    return {
+      name: "fact-check-removal-rate",
+      passed: true,
+      skipped: true,
+      detail: "no fact-check pass yet (mock editorial stage only excerpts real source text, nothing to verify)",
+    };
+  }
+  // Story-level proxy for the brief's "share of claims removed": the
+  // fact-check pass revises a whole story body when it finds unsupported
+  // claims, rather than tracking individual claim counts. A high revision
+  // rate across stories is what the brief calls out for human review.
+  const rate = stats.totalStories === 0 ? 0 : stats.revisedStories / stats.totalStories;
+  const passed = rate <= FACT_CHECK_REVISION_RATE_LIMIT;
   return {
     name: "fact-check-removal-rate",
-    passed: true,
-    skipped: true,
-    detail: "no fact-check pass yet (Stage 1.5 item) — mock stage only excerpts real source text, nothing to verify",
+    passed,
+    detail: `${stats.revisedStories}/${stats.totalStories} stories needed a fact-check revision (${Math.round(rate * 100)}%, limit ${Math.round(FACT_CHECK_REVISION_RATE_LIMIT * 100)}%)`,
   };
 }
