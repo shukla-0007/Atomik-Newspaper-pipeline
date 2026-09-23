@@ -9,6 +9,12 @@ import type { Edition, Reader, SourceItem, Story } from "../types/index.js";
 // this stage never claims to produce real editorial quality. Stage 1.5
 // (Step 10) replaces this module's internals with cluster -> write ->
 // fact-check, keeping the same Edition output shape.
+//
+// Stage 1 / Step 8: buildFallbackEdition below — per the brief, a fallback
+// edition is generated whenever a reader's personal sources fail, so no
+// reader is ever skipped. It's restricted to shared/non-personal data only
+// (the SHARED_FEEDS RSS pool — never email, never the reader's own YouTube
+// subscriptions), same restriction the brief places on its Exa+X fallback.
 
 const WORD_BUDGETS = {
   lead: 350,
@@ -58,7 +64,15 @@ function rankByInterest(items: SourceItem[], interestKeywords: string[]): Source
   });
 }
 
-export async function buildEdition(reader: Reader, items: SourceItem[]): Promise<Edition> {
+interface AssembleOptions {
+  isFallback: boolean;
+  inboxFilter: (item: SourceItem) => boolean;
+  feedFilter: (item: SourceItem) => boolean;
+  worthWatchingFilter: (item: SourceItem) => boolean;
+  funFact: string;
+}
+
+function assembleEdition(reader: Reader, items: SourceItem[], opts: AssembleOptions): Edition {
   const skipKeywords = keywordsFrom(reader.topicsToSkip);
   const interestKeywords = keywordsFrom(reader.interests);
 
@@ -79,20 +93,20 @@ export async function buildEdition(reader: Reader, items: SourceItem[]): Promise
     return picked;
   }
 
-  const emailPool = ranked.filter((i) => i.source === "email");
-  const feedPool = ranked.filter((i) => i.source === "rss" || i.source === "youtube");
-  const youtubePool = ranked.filter((i) => i.source === "youtube");
+  const inboxPool = ranked.filter(opts.inboxFilter);
+  const feedPool = ranked.filter(opts.feedFilter);
+  const worthWatchingPool = ranked.filter(opts.worthWatchingFilter);
 
   const [leadItem] = take(ranked, 1);
   const briefItems = take(ranked, 2);
-  const inboxItems = take(emailPool, 5);
+  const inboxItems = take(inboxPool, 5);
   const feedItems = take(feedPool, 6);
   const [deepDiveItem] = take(ranked, 1);
-  const worthWatchingItems = take(youtubePool, 2);
+  const worthWatchingItems = take(worthWatchingPool, 2);
 
   const placeholderStory: Story = {
     section: "placeholder",
-    headline: "(no eligible item — Stage 1 pilot has too few sources for this slot)",
+    headline: "(no eligible item — too few sources for this slot)",
     body: "",
     sourceIds: [],
   };
@@ -120,8 +134,34 @@ export async function buildEdition(reader: Reader, items: SourceItem[]): Promise
         ? toStory(deepDiveItem, "deepDive", WORD_BUDGETS.deepDive)
         : placeholderStory,
       worthWatching: worthWatchingItems.map((i) => toStory(i, "worthWatching", WORD_BUDGETS.feedItem)),
-      funFact: "This edition was built by the Stage 1 mock editorial stage — no AI was used to select or write this content.",
+      funFact: opts.funFact,
     },
-    isFallback: false,
+    isFallback: opts.isFallback,
   };
+}
+
+export async function buildEdition(reader: Reader, items: SourceItem[]): Promise<Edition> {
+  return assembleEdition(reader, items, {
+    isFallback: false,
+    inboxFilter: (i) => i.source === "email",
+    feedFilter: (i) => i.source === "rss" || i.source === "youtube",
+    worthWatchingFilter: (i) => i.source === "youtube",
+    funFact:
+      "This edition was built by the Stage 1 mock editorial stage — no AI was used to select or write this content.",
+  });
+}
+
+export async function buildFallbackEdition(reader: Reader, items: SourceItem[]): Promise<Edition> {
+  // Restrict to shared/non-personal sources only — mirrors the brief's rule
+  // that the fallback edition uses only shared (Exa+X, here: shared RSS)
+  // data, never anything reader-specific that might be the thing that failed.
+  const sharedOnly = items.filter((i) => i.source === "rss");
+  return assembleEdition(reader, sharedOnly, {
+    isFallback: true,
+    inboxFilter: () => true,
+    feedFilter: () => true,
+    worthWatchingFilter: () => false, // no YouTube in the fallback pool
+    funFact:
+      "This is a fallback edition. Your personal sources were unavailable tonight, so this edition was built from general shared sources only — you're never skipped.",
+  });
 }

@@ -1,0 +1,156 @@
+{
+  "readerCode": "R000",
+  "date": "2026-09-23",
+  "page1": {
+    "lead": {
+      "section": "lead",
+      "headline": "Montreal adopts bylaw banning insults against police, municipal employees",
+      "dek": "[MOCK — unedited source excerpt, not written prose]",
+      "body": "Article URL: https://www.cbc.ca/news/canada/montreal/montreal-city-council-police-9.7352920 Comments URL: https://news.ycombinator.com/item?id=49816658 Points: 25 # Comments: 16",
+      "sourceIds": [
+        "1dz4nwp"
+      ]
+    },
+    "briefs": [
+      {
+        "section": "brief",
+        "headline": "Jev in practice: typed decisions, scoped authority",
+        "dek": "[MOCK — unedited source excerpt, not written prose]",
+        "body": "Article URL: https://tenuo.ai/blog/jev-scoped-authority Comments URL: https://news.ycombinator.com/item?id=49816487 Points: 11 # Comments: 3",
+        "sourceIds": [
+          "8oxmd7"
+        ]
+      },
+      {
+        "section": "brief",
+        "headline": "Stripe built its internal AI platform",
+        "dek": "[MOCK — unedited source excerpt, not written prose]",
+        "body": "Article URL: https://stripe.dev/blog/meet-stripes-knowledge-ai-platform Comments URL: https://news.ycombinator.com/item?id=49815982 Points: 31 # Comments: 17",
+        "sourceIds": [
+          "obni9t"
+        ]
+      }
+    ]
+  },
+  "page2": {
+    "inbox": [
+      {
+        "section": "inbox",
+        "headline": "Trump administration accuses banned media outlets of 'falsehoods' ahead of court hearing",
+        "dek": "[MOCK — unedited source excerpt, not written prose]",
+        "body": "The US Justice Department's response to a lawsuit filed by CNN, Politico and MS NOW also cites national security.",
+        "sourceIds": [
+          "1485j4r"
+        ]
+      },
+      {
+        "section": "inbox",
+        "headline": "The Price of Intelligence Is Falling Rapidly",
+        "dek": "[MOCK — unedited source excerpt, not written prose]",
+        "body": "Article URL: https://marginalrevolution.com/marginalrevolution/2026/09/the-price-of-intelligence-is-falling.html Comments URL: https://news.ycombinator.com/item?id=49815526 Points: 46 # Comments: 29",
+        "sourceIds": [
+          "t3rv2t"
+        ]
+      },
+      {
+        "section": "inbox",
+        "headline": "The GitHub wiki is an anti-pattern",
+        "dek": "[MOCK — unedited source excerpt, not written prose]",
+        "body": "Article URL: https://michaelheap.com/github-wiki-is-an-antipattern/ Comments URL: https://news.ycombinator.com/item?id=49815484 Points: 76 # Comments: 50",
+        "sourceIds": [
+          "110t7jk"
+        ]
+      },
+      {
+        "section": "inbox",
+        "headline": "I Don't Want the Details",
+        "dek": "[MOCK — unedited source excerpt, not written prose]",
+        "body": "Article URL: https://michaelheap.com/i-dont-want-the-details/ Comments URL: https://news.ycombinator.com/item?id=49815466 Points: 125 # Comments: 79",
+        "sourceIds": [
+          "tjlbid"
+        ]
+      },
+      {
+        "section": "inbox",
+        "headline": "Samsung accidentally freezes its smart fridges with a software update",
+        "dek": "[MOCK — unedited source excerpt, not written prose]",
+        "body": "Article URL: https://www.androidauthority.com/samsung-accidentally-freezes-its-smart-fridges-with-a-software-update-3714472/ Comments URL: https://news.ycombinator.com/item?id=49815381 Points: 134 # Comments: 123",
+        "sourceIds": [
+          "1j19g3c"
+        ]
+      }
+    ]
+  },
+  "page3": {
+    "feeds": [
+      {
+        "section": "feeds",
+        "headline": "Show HN: Ive Sent It – online courier for files, with signed proof of delivery",
+        "dek": "[MOCK — unedited source excerpt, not written prose]",
+        "body": "Article URL: https://ivesentit.com Comments URL: https://news.ycombinator.com/item?id=49815168 Points: 16 # Comments: 17",
+        "sourceIds": [
+          "vtizob"
+        ]
+      },
+      {
+        "section": "feeds",
+        "headline": "Claude Code reads AGENTS.md only when telemetry is on",
+        "dek": "[MOCK — unedited source excerpt, not written prose]",
+        "body": "Article URL: https://blog.szypowi.cz/p/claude-code-reads-agents.md-only-when-telemetry-is-on/ Comments URL: https://news.ycombinator.com/item?id=49814947 Points: 309 # Comments: 145",
+        "sourceIds": [
+          "1gt7map"
+        ]
+      },
+      {
+        "section": "feeds",
+        "headline": "Xiaomi’s new 18 Pro phones improve on Samsung’s privacy display",
+        "dek": "[MOCK — unedited source excerpt, not written prose]",
+        "body": "Both 18 Pro phones feature rear displays, just like last year’s 17 Pro models. | Image: Xiaomi Xiaomi's new 18 Pro and 18 Pro Max launched in China today, and feature a more flexible take on the privacy display tech introduced this year on Samsung's Galaxy S26 Ultra. They combine it with returning rear screens, two 200-megapixel cameras, and both of Qualcomm's new Snapdragon 8 Elite Gen 6 chips. A global launch is confirmed for later this year - especially…",
+        "sourceIds": [
+          "1jat1ls"
+        ]
+      },
+      {
+        "section": "feeds",
+        "headline": "QuestDB (YC S20) Is Hiring a Sales Engineer",
+        "dek": "[MOCK — unedited source excerpt, not written prose]",
+        "body": "Article URL: https://questdb.com/careers/pre-sales-engineer-north-america/ Comments URL: https://news.ycombinator.com/item?id=49814780 Points: 0 # Comments: 0",
+        "sourceIds": [
+          "1c13eyu"
+        ]
+      },
+      {
+        "section": "feeds",
+        "headline": "Two Git ignore files nobody told me about",
+        "dek": "[MOCK — unedited source excerpt, not written prose]",
+        "body": "Article URL: https://mihai.dinculescu.dev/posts/two-git-ignore-files-nobody-told-me-about/ Comments URL: https://news.ycombinator.com/item?id=49814432 Points: 53 # Comments: 37",
+        "sourceIds": [
+          "nr2k7i"
+        ]
+      },
+      {
+        "section": "feeds",
+        "headline": "Z80 REPL",
+        "dek": "[MOCK — unedited source excerpt, not written prose]",
+        "body": "Article URL: https://abagames.github.io/z80-repl/index.html Comments URL: https://news.ycombinator.com/item?id=49814236 Points: 81 # Comments: 10",
+        "sourceIds": [
+          "2ryvge"
+        ]
+      }
+    ]
+  },
+  "page4": {
+    "deepDive": {
+      "section": "deepDive",
+      "headline": "OpenAI nabs key Patreon execs ahead of upcoming announcement",
+      "dek": "[MOCK — unedited source excerpt, not written prose]",
+      "body": "Patreon cofounder Sam Yam is joining OpenAI to lead Creator Product. | Image: The Verge OpenAI has hired three former Patreon execs to anchor its product strategy for creators. After starting the creator subscription platform 13 years ago, cofounder and technology chief Sam Yam announced on X that he's joining OpenAI to lead Creator Product. He's also bringing Patreon's former product head Drew Rowny and engineering head Shannon Ma with him on the new venture, both of whom stepped down in the past few weeks. \"We're going to build together with Creators at OpenAI and share early access to a new set of tools that I think will be critically valuable to Creators and their communities,\" Yam said in his announcement. \"Pay attention … Read the full story at The Verge.",
+      "sourceIds": [
+        "194v15m"
+      ]
+    },
+    "worthWatching": [],
+    "funFact": "This is a fallback edition. Your personal sources were unavailable tonight, so this edition was built from general shared sources only — you're never skipped."
+  },
+  "isFallback": true
+}

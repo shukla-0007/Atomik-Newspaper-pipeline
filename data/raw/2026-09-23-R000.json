@@ -1,0 +1,750 @@
+[
+  {
+    "id": "1dz4nwp",
+    "source": "rss",
+    "readerId": "R000",
+    "url": "https://www.cbc.ca/news/canada/montreal/montreal-city-council-police-9.7352920",
+    "author": "MC995",
+    "publishedAt": "2026-09-23T14:22:54.000Z",
+    "title": "Montreal adopts bylaw banning insults against police, municipal employees",
+    "text": "Article URL: https://www.cbc.ca/news/canada/montreal/montreal-city-council-police-9.7352920 Comments URL: https://news.ycombinator.com/item?id=49816658 Points: 25 # Comments: 16"
+  },
+  {
+    "id": "8oxmd7",
+    "source": "rss",
+    "readerId": "R000",
+    "url": "https://tenuo.ai/blog/jev-scoped-authority",
+    "author": "niyikiza",
+    "publishedAt": "2026-09-23T14:11:14.000Z",
+    "title": "Jev in practice: typed decisions, scoped authority",
+    "text": "Article URL: https://tenuo.ai/blog/jev-scoped-authority Comments URL: https://news.ycombinator.com/item?id=49816487 Points: 11 # Comments: 3"
+  },
+  {
+    "id": "obni9t",
+    "source": "rss",
+    "readerId": "R000",
+    "url": "https://stripe.dev/blog/meet-stripes-knowledge-ai-platform",
+    "author": "ltononro",
+    "publishedAt": "2026-09-23T13:38:00.000Z",
+    "title": "Stripe built its internal AI platform",
+    "text": "Article URL: https://stripe.dev/blog/meet-stripes-knowledge-ai-platform Comments URL: https://news.ycombinator.com/item?id=49815982 Points: 31 # Comments: 17"
+  },
+  {
+    "id": "t3rv2t",
+    "source": "rss",
+    "readerId": "R000",
+    "url": "https://marginalrevolution.com/marginalrevolution/2026/09/the-price-of-intelligence-is-falling.html",
+    "author": "gotmedium",
+    "publishedAt": "2026-09-23T13:08:59.000Z",
+    "title": "The Price of Intelligence Is Falling Rapidly",
+    "text": "Article URL: https://marginalrevolution.com/marginalrevolution/2026/09/the-price-of-intelligence-is-falling.html Comments URL: https://news.ycombinator.com/item?id=49815526 Points: 46 # Comments: 29"
+  },
+  {
+    "id": "110t7jk",
+    "source": "rss",
+    "readerId": "R000",
+    "url": "https://michaelheap.com/github-wiki-is-an-antipattern/",
+    "author": "ibobev",
+    "publishedAt": "2026-09-23T13:05:49.000Z",
+    "title": "The GitHub wiki is an anti-pattern",
+    "text": "Article URL: https://michaelheap.com/github-wiki-is-an-antipattern/ Comments URL: https://news.ycombinator.com/item?id=49815484 Points: 76 # Comments: 50"
+  },
+  {
+    "id": "tjlbid",
+    "source": "rss",
+    "readerId": "R000",
+    "url": "https://michaelheap.com/i-dont-want-the-details/",
+    "author": "mooreds",
+    "publishedAt": "2026-09-23T13:04:44.000Z",
+    "title": "I Don't Want the Details",
+    "text": "Article URL: https://michaelheap.com/i-dont-want-the-details/ Comments URL: https://news.ycombinator.com/item?id=49815466 Points: 125 # Comments: 79"
+  },
+  {
+    "id": "1j19g3c",
+    "source": "rss",
+    "readerId": "R000",
+    "url": "https://www.androidauthority.com/samsung-accidentally-freezes-its-smart-fridges-with-a-software-update-3714472/",
+    "author": "Markoff",
+    "publishedAt": "2026-09-23T12:57:59.000Z",
+    "title": "Samsung accidentally freezes its smart fridges with a software update",
+    "text": "Article URL: https://www.androidauthority.com/samsung-accidentally-freezes-its-smart-fridges-with-a-software-update-3714472/ Comments URL: https://news.ycombinator.com/item?id=49815381 Points: 134 # Comments: 123"
+  },
+  {
+    "id": "vtizob",
+    "source": "rss",
+    "readerId": "R000",
+    "url": "https://ivesentit.com",
+    "author": "ivesentit",
+    "publishedAt": "2026-09-23T12:36:01.000Z",
+    "title": "Show HN: Ive Sent It – online courier for files, with signed proof of delivery",
+    "text": "Article URL: https://ivesentit.com Comments URL: https://news.ycombinator.com/item?id=49815168 Points: 16 # Comments: 17"
+  },
+  {
+    "id": "1gt7map",
+    "source": "rss",
+    "readerId": "R000",
+    "url": "https://blog.szypowi.cz/p/claude-code-reads-agents.md-only-when-telemetry-is-on/",
+    "author": "pszypowicz",
+    "publishedAt": "2026-09-23T12:15:33.000Z",
+    "title": "Claude Code reads AGENTS.md only when telemetry is on",
+    "text": "Article URL: https://blog.szypowi.cz/p/claude-code-reads-agents.md-only-when-telemetry-is-on/ Comments URL: https://news.ycombinator.com/item?id=49814947 Points: 309 # Comments: 145"
+  },
+  {
+    "id": "1c13eyu",
+    "source": "rss",
+    "readerId": "R000",
+    "url": "https://questdb.com/careers/pre-sales-engineer-north-america/",
+    "author": "nhourcard",
+    "publishedAt": "2026-09-23T12:01:04.000Z",
+    "title": "QuestDB (YC S20) Is Hiring a Sales Engineer",
+    "text": "Article URL: https://questdb.com/careers/pre-sales-engineer-north-america/ Comments URL: https://news.ycombinator.com/item?id=49814780 Points: 0 # Comments: 0"
+  },
+  {
+    "id": "nr2k7i",
+    "source": "rss",
+    "readerId": "R000",
+    "url": "https://mihai.dinculescu.dev/posts/two-git-ignore-files-nobody-told-me-about/",
+    "author": "faithraven",
+    "publishedAt": "2026-09-23T11:28:47.000Z",
+    "title": "Two Git ignore files nobody told me about",
+    "text": "Article URL: https://mihai.dinculescu.dev/posts/two-git-ignore-files-nobody-told-me-about/ Comments URL: https://news.ycombinator.com/item?id=49814432 Points: 53 # Comments: 37"
+  },
+  {
+    "id": "2ryvge",
+    "source": "rss",
+    "readerId": "R000",
+    "url": "https://abagames.github.io/z80-repl/index.html",
+    "author": "adunk",
+    "publishedAt": "2026-09-23T11:04:52.000Z",
+    "title": "Z80 REPL",
+    "text": "Article URL: https://abagames.github.io/z80-repl/index.html Comments URL: https://news.ycombinator.com/item?id=49814236 Points: 81 # Comments: 10"
+  },
+  {
+    "id": "14nh1yb",
+    "source": "rss",
+    "readerId": "R000",
+    "url": "https://jyn.dev/tokens-too-cheap-to-meter/",
+    "author": "teoruiz",
+    "publishedAt": "2026-09-23T09:21:17.000Z",
+    "title": "Tokens Too Cheap to Meter",
+    "text": "Article URL: https://jyn.dev/tokens-too-cheap-to-meter/ Comments URL: https://news.ycombinator.com/item?id=49813482 Points: 69 # Comments: 44"
+  },
+  {
+    "id": "skchyh",
+    "source": "rss",
+    "readerId": "R000",
+    "url": "https://www.nobodywho.ai/posts/jev-in-25-lines/",
+    "author": "bashbjorn",
+    "publishedAt": "2026-09-23T07:26:23.000Z",
+    "title": "Jev in 25 Lines of Python",
+    "text": "Article URL: https://www.nobodywho.ai/posts/jev-in-25-lines/ Comments URL: https://news.ycombinator.com/item?id=49812769 Points: 424 # Comments: 132"
+  },
+  {
+    "id": "13t4j6",
+    "source": "rss",
+    "readerId": "R000",
+    "url": "https://www.usenix.org/publications/loginonline/data-only-attacks-are-easier-you-think",
+    "author": "segfaultbuserr",
+    "publishedAt": "2026-09-23T03:49:28.000Z",
+    "title": "Data-only attacks are easier than you think (2024)",
+    "text": "Article URL: https://www.usenix.org/publications/loginonline/data-only-attacks-are-easier-you-think Comments URL: https://news.ycombinator.com/item?id=49811429 Points: 79 # Comments: 31"
+  },
+  {
+    "id": "1xdgonw",
+    "source": "rss",
+    "readerId": "R000",
+    "url": "https://waymo.com/blog/2026/09/transit-rewards/",
+    "author": "raybb",
+    "publishedAt": "2026-09-23T02:52:29.000Z",
+    "title": "Transit rewards",
+    "text": "Article URL: https://waymo.com/blog/2026/09/transit-rewards/ Comments URL: https://news.ycombinator.com/item?id=49811065 Points: 205 # Comments: 253"
+  },
+  {
+    "id": "1uj7hs3",
+    "source": "rss",
+    "readerId": "R000",
+    "url": "https://github.com/pkimpel/retro-1620",
+    "author": "abrax3141",
+    "publishedAt": "2026-09-23T00:06:25.000Z",
+    "title": "Web-based IBM 1620 emulator and IPL-V from 1963",
+    "text": "Article URL: https://github.com/pkimpel/retro-1620 Comments URL: https://news.ycombinator.com/item?id=49809935 Points: 10 # Comments: 2"
+  },
+  {
+    "id": "1h4k3ks",
+    "source": "rss",
+    "readerId": "R000",
+    "url": "https://foxscript.org/",
+    "author": "boredjohnny",
+    "publishedAt": "2026-09-22T21:00:30.000Z",
+    "title": "Microsoft killed FoxPro in 2007. Anyway, here's FoxPro revived",
+    "text": "Visual FoxPro stopped at version 9 in 2007. A surprising amount of it is still running, in 32 bits, because rewriting a 20-year-old business app is how you lose the business. A customer wanted to keep milking their app for the foreseeable future, so here it is: the same language on a new runtime (Rust, compiled to wasm, checked against the real vfp9.exe), tables no longer stopped at 2 GB, the old 32-bit .fll add-ins still loading, and lambdas, JSON and an HTTP server bolted on for good measure. Reports are not done and the builds are unsigned. MIT because why not? Comments URL: https://news.ycombinator.com/item?id=49808023 Points: 407 # Comments: 224"
+  },
+  {
+    "id": "ys0t8n",
+    "source": "rss",
+    "readerId": "R000",
+    "url": "https://www.bloomberg.com/graphics/2026-iran-school-attack/",
+    "author": "devonnull",
+    "publishedAt": "2026-09-22T19:03:38.000Z",
+    "title": "Pentagon says overreliance on AI contributed to missile strike on Iran school",
+    "text": "https://archive.ph/0V37g Comments URL: https://news.ycombinator.com/item?id=49806430 Points: 781 # Comments: 401"
+  },
+  {
+    "id": "1y2w6jf",
+    "source": "rss",
+    "readerId": "R000",
+    "url": "https://blog.trailofbits.com/2026/09/21/saml-a-fractal-of-bad-design/",
+    "author": "aray07",
+    "publishedAt": "2026-09-22T18:57:17.000Z",
+    "title": "SAML: A fractal of bad design",
+    "text": "Article URL: https://blog.trailofbits.com/2026/09/21/saml-a-fractal-of-bad-design/ Comments URL: https://news.ycombinator.com/item?id=49806335 Points: 296 # Comments: 156"
+  },
+  {
+    "id": "sccff7",
+    "source": "rss",
+    "readerId": "R000",
+    "url": "https://www.bbc.co.uk/news/articles/ck62m1631d7po?at_medium=RSS&at_campaign=rss",
+    "author": "BBC World News",
+    "publishedAt": "2026-09-23T06:12:56.000Z",
+    "title": "US and Iran hold first talks since June after Trump's 'annihilation' threat",
+    "text": "The talks are the first since a ceasefire collapsed in June, with the sides exchanging fire intermittently."
+  },
+  {
+    "id": "manzuj",
+    "source": "rss",
+    "readerId": "R000",
+    "url": "https://www.bbc.co.uk/news/articles/c94gm7dp40y0o?at_medium=RSS&at_campaign=rss",
+    "author": "BBC World News",
+    "publishedAt": "2026-09-23T05:02:26.000Z",
+    "title": "Reports of violence against women in Gaza surge, UN agency finds",
+    "text": "The UN Population Fund also says there has been a \"severe escalation\" in the number of early and forced marriages."
+  },
+  {
+    "id": "lbhkqr",
+    "source": "rss",
+    "readerId": "R000",
+    "url": "https://www.bbc.co.uk/news/articles/cry8zwwq21pxo?at_medium=RSS&at_campaign=rss",
+    "author": "BBC World News",
+    "publishedAt": "2026-09-23T14:55:51.000Z",
+    "title": "Ethiopia and Tigray accuse each of launching offensives, fuelling fears of new war",
+    "text": "The local authorities reportedly seize Tigray's airports following reports of recent drone strikes."
+  },
+  {
+    "id": "gqg0hq",
+    "source": "rss",
+    "readerId": "R000",
+    "url": "https://www.bbc.co.uk/news/articles/c6vgy55lm8z1o?at_medium=RSS&at_campaign=rss",
+    "author": "BBC World News",
+    "publishedAt": "2026-09-23T12:31:31.000Z",
+    "title": "Dramatic eviction of woman aged 87 highlights Spain's housing shortage",
+    "text": "The tenant of the flat in Madrid, Maricarmen, was unable to pay the rent set by the firm which recently bought it."
+  },
+  {
+    "id": "w4tmvc",
+    "source": "rss",
+    "readerId": "R000",
+    "url": "https://www.bbc.co.uk/news/articles/c670lydl5wg5o?at_medium=RSS&at_campaign=rss",
+    "author": "BBC World News",
+    "publishedAt": "2026-09-23T12:22:53.000Z",
+    "title": "Dolly Parton's manager accuses her nephew of 'threats and intimidation'",
+    "text": "Bryan Seaver, who announced Parton's death to the world, is accused of trying to extort her estate."
+  },
+  {
+    "id": "1485j4r",
+    "source": "rss",
+    "readerId": "R000",
+    "url": "https://www.bbc.co.uk/news/articles/c6790yrgzq25o?at_medium=RSS&at_campaign=rss",
+    "author": "BBC World News",
+    "publishedAt": "2026-09-23T13:34:25.000Z",
+    "title": "Trump administration accuses banned media outlets of 'falsehoods' ahead of court hearing",
+    "text": "The US Justice Department's response to a lawsuit filed by CNN, Politico and MS NOW also cites national security."
+  },
+  {
+    "id": "19ks74d",
+    "source": "rss",
+    "readerId": "R000",
+    "url": "https://www.bbc.co.uk/news/articles/crgjqxzl097eo?at_medium=RSS&at_campaign=rss",
+    "author": "BBC World News",
+    "publishedAt": "2026-09-23T14:02:55.000Z",
+    "title": "Eleven killed in mass shooting at house in South Africa",
+    "text": "One of those killed is believed to be a pregnant woman, police said."
+  },
+  {
+    "id": "n2wrpm",
+    "source": "rss",
+    "readerId": "R000",
+    "url": "https://www.bbc.co.uk/news/articles/cwp84rrrymd0o?at_medium=RSS&at_campaign=rss",
+    "author": "BBC World News",
+    "publishedAt": "2026-09-23T14:32:42.000Z",
+    "title": "Azerbaijan pardons Frenchman after EU lifts sanctions on Russian billionaire",
+    "text": "Martin Ryan is pardoned months after he was jailed on charges of spying, but a second Frenchman remains in prison."
+  },
+  {
+    "id": "f992ax",
+    "source": "rss",
+    "readerId": "R000",
+    "url": "https://www.bbc.co.uk/news/articles/c8750ykkglq1o?at_medium=RSS&at_campaign=rss",
+    "author": "BBC World News",
+    "publishedAt": "2026-09-23T11:16:25.000Z",
+    "title": "South Sudan's president dissolves government ahead of country's first elections",
+    "text": "South Sudan has not held elections since independence in 2011 - polls have twice been postponed."
+  },
+  {
+    "id": "1vvwwps",
+    "source": "rss",
+    "readerId": "R000",
+    "url": "https://www.bbc.co.uk/news/articles/cq62j13gnyrko?at_medium=RSS&at_campaign=rss",
+    "author": "BBC World News",
+    "publishedAt": "2026-09-23T04:20:12.000Z",
+    "title": "More than 170,000 respiratory cases recorded in haze-choked Indonesia",
+    "text": "More than 40,000 of the cases – which range from mild coughs to pneumonia – involve toddlers."
+  },
+  {
+    "id": "1yt7m3u",
+    "source": "rss",
+    "readerId": "R000",
+    "url": "https://www.bbc.co.uk/news/articles/ckddvlrlr5qeo?at_medium=RSS&at_campaign=rss",
+    "author": "BBC World News",
+    "publishedAt": "2026-09-23T12:24:02.000Z",
+    "title": "Hurricane Polo downgraded but remains 'very powerful' off coast of Mexico",
+    "text": "The large storm in the Pacific Ocean is being driven by warm waters caused by the El Niño weather phenomenon."
+  },
+  {
+    "id": "1g823pr",
+    "source": "rss",
+    "readerId": "R000",
+    "url": "https://www.bbc.co.uk/news/articles/cj207y30wp0lo?at_medium=RSS&at_campaign=rss",
+    "author": "BBC World News",
+    "publishedAt": "2026-09-23T09:48:50.000Z",
+    "title": "Trump meets US-backed Venezuelan president for first time since Maduro seized",
+    "text": "Rodriguez was handpicked by Trump as leader of Venezuela was arrested and taken to the US"
+  },
+  {
+    "id": "1sq8x31",
+    "source": "rss",
+    "readerId": "R000",
+    "url": "https://www.bbc.co.uk/news/articles/c90kly26d7pzo?at_medium=RSS&at_campaign=rss",
+    "author": "BBC World News",
+    "publishedAt": "2026-09-23T12:01:37.000Z",
+    "title": "OpenAI gives cyber defence tools to Ukraine",
+    "text": "Ukraine will get access to OpenAI's advanced GPT 5.6 Sol model under the deal - a rival to Anthropic's Mythos and Fable"
+  },
+  {
+    "id": "97ehh4",
+    "source": "rss",
+    "readerId": "R000",
+    "url": "https://www.bbc.co.uk/news/articles/cqn745px55nno?at_medium=RSS&at_campaign=rss",
+    "author": "BBC World News",
+    "publishedAt": "2026-09-23T13:20:19.000Z",
+    "title": "Angry Anderson, rock star who soundtracked Kylie's wedding in Neighbours, dies aged 79",
+    "text": "He fronted the rock band Rose Tattoo, but became best known for his solo hit Suddenly."
+  },
+  {
+    "id": "3t59pg",
+    "source": "rss",
+    "readerId": "R000",
+    "url": "https://www.bbc.co.uk/news/articles/c9dr74g32g8go?at_medium=RSS&at_campaign=rss",
+    "author": "BBC World News",
+    "publishedAt": "2026-09-22T21:36:55.000Z",
+    "title": "US to build two military bases in Greenland under new deal with Denmark",
+    "text": "The defence deal signed at the UN General Assembly also re-affirms Denmark's sovereignty over its semi-autonomous Arctic territory."
+  },
+  {
+    "id": "gb59cc",
+    "source": "rss",
+    "readerId": "R000",
+    "url": "https://www.bbc.co.uk/news/articles/c6dj4k98107do?at_medium=RSS&at_campaign=rss",
+    "author": "BBC World News",
+    "publishedAt": "2026-09-22T19:06:06.000Z",
+    "title": "Ukraine anger as EU removes Russian oligarchs from sanctions list",
+    "text": "Alisher Usmanov and Mikhail Fridman both have close ties to President Putin, and Kyiv said the move sent Moscow the wrong signals."
+  },
+  {
+    "id": "deqifk",
+    "source": "rss",
+    "readerId": "R000",
+    "url": "https://www.bbc.co.uk/weather/articles/cmvgy4nv9d62o?at_medium=RSS&at_campaign=rss",
+    "author": "BBC World News",
+    "publishedAt": "2026-09-22T12:54:14.000Z",
+    "title": "Developing El Niño becomes strongest on record weeks before expected peak",
+    "text": "Scientists say the developing El Niño is now the strongest on record with weather impacts already being felt around the world."
+  },
+  {
+    "id": "24viqm",
+    "source": "rss",
+    "readerId": "R000",
+    "url": "https://www.bbc.co.uk/news/articles/c8r4v7n6py97o?at_medium=RSS&at_campaign=rss",
+    "author": "BBC World News",
+    "publishedAt": "2026-09-22T20:59:00.000Z",
+    "title": "How Ceuta, football and Israel are shaping Morocco's election",
+    "text": "Young voters are being courted with football slogans, promises of jobs and anti-Israel rallying calls."
+  },
+  {
+    "id": "1vflhrf",
+    "source": "rss",
+    "readerId": "R000",
+    "url": "https://www.bbc.co.uk/news/articles/cm5ydz4kl65ro?at_medium=RSS&at_campaign=rss",
+    "author": "BBC World News",
+    "publishedAt": "2026-09-22T22:04:31.000Z",
+    "title": "Huge data centres rise at 'China speed' to power its AI ambitions",
+    "text": "The BBC visits Inner Mongolia, an unlikely frontier in Beijing's AI race with Washington."
+  },
+  {
+    "id": "1c088au",
+    "source": "rss",
+    "readerId": "R000",
+    "url": "https://www.bbc.co.uk/news/articles/c3kg80ve7x0no?at_medium=RSS&at_campaign=rss",
+    "author": "BBC World News",
+    "publishedAt": "2026-09-23T00:05:34.000Z",
+    "title": "Playing loud music on the bus? That will cost you hundreds of dollars in Singapore",
+    "text": "Authorities are cracking down on \"disruptive behaviours\" including eating onboard and putting feet on seats."
+  },
+  {
+    "id": "gsl06a",
+    "source": "rss",
+    "readerId": "R000",
+    "url": "https://www.bbc.co.uk/news/articles/cqm27jen9r23o?at_medium=RSS&at_campaign=rss",
+    "author": "BBC World News",
+    "publishedAt": "2026-09-22T16:42:23.000Z",
+    "title": "'I have never felt heat like that' - a survivor on watching 33 cellmates die in Nigeria",
+    "text": "The BBC goes inside the prison where prisoners were trapped in stifling, cramped conditions."
+  },
+  {
+    "id": "1nsuxv9",
+    "source": "rss",
+    "readerId": "R000",
+    "url": "https://www.bbc.co.uk/news/articles/ck5yw8npxzrlo?at_medium=RSS&at_campaign=rss",
+    "author": "BBC World News",
+    "publishedAt": "2026-09-22T13:49:22.000Z",
+    "title": "Lithuania ready to 'fight back' but has evacuation plans in face of Russia threats, PM tells BBC",
+    "text": "Sinkevičius told BBC Newsnight Lithuanians feel \"constantly threatened\" by Moscow, but the nation was prepared to \"fight back\" if attacked."
+  },
+  {
+    "id": "mxzgh4",
+    "source": "rss",
+    "readerId": "R000",
+    "url": "https://www.bbc.co.uk/sport/football/articles/ckz7z5w7ey2jo?at_medium=RSS&at_campaign=rss",
+    "author": "BBC World News",
+    "publishedAt": "2026-09-22T14:23:39.000Z",
+    "title": "Neutral venues and no 'away' fans - how Israel v Republic of Ireland became so contentious",
+    "text": "BBC Sport explores the backdrop to the Republic of Ireland's matches against Israel, amid fraught tensions between the nations."
+  },
+  {
+    "id": "cbtjc8",
+    "source": "rss",
+    "readerId": "R000",
+    "url": "https://www.bbc.co.uk/news/videos/c38xk275jd21o?at_medium=RSS&at_campaign=rss",
+    "author": "BBC World News",
+    "publishedAt": "2026-09-23T11:00:09.000Z",
+    "title": "Watch: Trump and Xi are meeting on US soil - what's at stake?",
+    "text": "The BBC’s China correspondent and US editor explain everything you need to know ahead of the Trump-Xi meeting in Washington DC."
+  },
+  {
+    "id": "11f3qxk",
+    "source": "rss",
+    "readerId": "R000",
+    "url": "https://www.bbc.co.uk/news/videos/cwe8ejvv0leno?at_medium=RSS&at_campaign=rss",
+    "author": "BBC World News",
+    "publishedAt": "2026-09-22T22:03:48.000Z",
+    "title": "Rare look at the remote engine rooms fuelling China's AI boom",
+    "text": "The BBC is in Inner Mongolia where dozen of Chinese data centres are being constructed, as the country aims to lead the world in artificial intelligence."
+  },
+  {
+    "id": "1q4l2i9",
+    "source": "rss",
+    "readerId": "R000",
+    "url": "https://www.bbc.co.uk/news/videos/cq5y4zpn655ko?at_medium=RSS&at_campaign=rss",
+    "author": "BBC World News",
+    "publishedAt": "2026-09-23T01:25:47.000Z",
+    "title": "Watch: Key moments from Andy Burnham's first UN speech",
+    "text": "In his first speech to the UN as UK prime minister, Burnham highlighted the risks posed by Russian disinformation."
+  },
+  {
+    "id": "qqovrg",
+    "source": "rss",
+    "readerId": "R000",
+    "url": "https://www.bbc.co.uk/news/videos/cqkgx8ynj8zko?at_medium=RSS&at_campaign=rss",
+    "author": "BBC World News",
+    "publishedAt": "2026-09-22T22:33:44.000Z",
+    "title": "Watch: Threats, deals and passionate speeches at UNGA event",
+    "text": "Delegations from across the world attended the United Nations General Assembly in New York."
+  },
+  {
+    "id": "18zd9p9",
+    "source": "rss",
+    "readerId": "R000",
+    "url": "https://www.bbc.co.uk/news/videos/cxly57mv4767o?at_medium=RSS&at_campaign=rss",
+    "author": "BBC World News",
+    "publishedAt": "2026-09-22T19:15:57.000Z",
+    "title": "Burnham 'gets it' says Trump, as the two leaders meet for first time",
+    "text": "Donald Trump says he can do business with Andy Burnham at their first face-to-face meeting in New York, but criticises the \"terrible\" Chagos deal."
+  },
+  {
+    "id": "1fo5b4a",
+    "source": "rss",
+    "readerId": "R000",
+    "url": "https://www.theverge.com/tech/999140/made-on-youtube-creator-tools-ai-thumbnails-tests",
+    "author": "Mia Sato",
+    "publishedAt": "2026-09-23T14:30:00.000Z",
+    "title": "YouTube is building AI creator tools that do almost everything for them",
+    "text": "Part of the job of a content creator is to figure out how to get their work in front of the most people. Cracking - or fighting - the algorithm has historically been a frustration for creators, but YouTube is increasingly simply telling creators what they should do. At the annual creator-focused Made on YouTube event, the company announced updates to the suite of AI-powered creator tools it unveiled in 2025. In its initial iteration, the dashboard of creator tools included things like A/B testing for video thumbnails and a chatbot interface to query how content was performing. This year's update adds AI tools for more complex tasks. Perhap … Read the full story at The Verge."
+  },
+  {
+    "id": "snp6i3",
+    "source": "rss",
+    "readerId": "R000",
+    "url": "https://www.theverge.com/tech/999305/discord-updated-age-assurance-global-rollout",
+    "author": "Jess Weatherbed",
+    "publishedAt": "2026-09-23T14:27:49.000Z",
+    "title": "Discord will now automatically estimate your age",
+    "text": "Discord is rolling out a new global age assurance system, seven months after pausing its previous verification measures following backlash from users. Starting today in every country except Australia and the UK, Discord will automatically assign users to an estimated age group based on \"multiple account signals,\" with account restrictions placed on users believed to be between 13 and 17. The updates follow Discord slamming the brakes on its earlier age verification rollout in February in response to data privacy concerns. Its previous system required adults to verify themselves via video selfies or ID documentation, and faced criticism afte … Read the full story at The Verge."
+  },
+  {
+    "id": "fbmya2",
+    "source": "rss",
+    "readerId": "R000",
+    "url": "https://www.theverge.com/tech/999295/mcdonalds-drive-thru-menu-ads",
+    "author": "Emma Roth",
+    "publishedAt": "2026-09-23T13:52:39.000Z",
+    "title": "McDonald’s is testing ads on its drive-thru menus",
+    "text": "McDonald's is putting ads on its drive-thru menu as part of a \"limited\" pilot at company-owned restaurants, according to a report from Bloomberg. Drive-thru locations included in the test will show ads from other brands on digital menu boards after a customer places their order, which they'll see while they wait for their meal. In a statement to Bloomberg, a McDonald's spokesperson says the test allows the company to explore \"ways to share post-purchase content that customers may find helpful, relevant, or interesting.\" As noted by Bloomberg, selling ads on McDonald's menu boards could open up another stream of revenue for the company, whi … Read the full story at The Verge."
+  },
+  {
+    "id": "zrx62g",
+    "source": "rss",
+    "readerId": "R000",
+    "url": "https://www.theverge.com/games/999268/control-resonant-review-ps5-xbox",
+    "author": "Andrew Webster",
+    "publishedAt": "2026-09-23T13:45:00.000Z",
+    "title": "Nobody does it like Remedy",
+    "text": "Video games have given us plenty of ways to traverse huge open worlds, but none have felt quite as oddly exhilarating as manipulating gravity in Control Resonant's twisted version of New York City. It's a game that lets you flip, twist, and fly through the air, while exploring settings that look ripped out of Inception. It's as if you mashed up the meta storytelling of House of Leaves with the inventive platforming of Super Mario Galaxy and somehow turned it into a coherent experience. That strange combination is just the latest example of developer Remedy making games like nobody else out there. Resonant is a sequel to 2019's Control - tho … Read the full story at The Verge."
+  },
+  {
+    "id": "1jat1ls",
+    "source": "rss",
+    "readerId": "R000",
+    "url": "https://www.theverge.com/tech/999253/xiaomi-18-pro-max-privacy-display-launch-china",
+    "author": "Dominic Preston",
+    "publishedAt": "2026-09-23T12:04:45.000Z",
+    "title": "Xiaomi’s new 18 Pro phones improve on Samsung’s privacy display",
+    "text": "Both 18 Pro phones feature rear displays, just like last year’s 17 Pro models. | Image: Xiaomi Xiaomi's new 18 Pro and 18 Pro Max launched in China today, and feature a more flexible take on the privacy display tech introduced this year on Samsung's Galaxy S26 Ultra. They combine it with returning rear screens, two 200-megapixel cameras, and both of Qualcomm's new Snapdragon 8 Elite Gen 6 chips. A global launch is confirmed for later this year - especially welcome since last year's 17 Pro phones skipped international markets. The two 18 Pro phones look similar to the 17 Pros, with similar compact displays built around the rear cameras, capable of displaying notifications, taking selfies, playing simple games, and more. The bigger … Read the full story at The Verge."
+  },
+  {
+    "id": "194v15m",
+    "source": "rss",
+    "readerId": "R000",
+    "url": "https://www.theverge.com/ai-artificial-intelligence/999249/openai-creators-patreon-execs-hire-sam-yam",
+    "author": "Jess Weatherbed",
+    "publishedAt": "2026-09-23T11:02:39.000Z",
+    "title": "OpenAI nabs key Patreon execs ahead of upcoming announcement",
+    "text": "Patreon cofounder Sam Yam is joining OpenAI to lead Creator Product. | Image: The Verge OpenAI has hired three former Patreon execs to anchor its product strategy for creators. After starting the creator subscription platform 13 years ago, cofounder and technology chief Sam Yam announced on X that he's joining OpenAI to lead Creator Product. He's also bringing Patreon's former product head Drew Rowny and engineering head Shannon Ma with him on the new venture, both of whom stepped down in the past few weeks. \"We're going to build together with Creators at OpenAI and share early access to a new set of tools that I think will be critically valuable to Creators and their communities,\" Yam said in his announcement. \"Pay attention … Read the full story at The Verge."
+  },
+  {
+    "id": "64cpfm",
+    "source": "rss",
+    "readerId": "R000",
+    "url": "https://www.theverge.com/tech/999018/eight-sleep-pod-6-intelligent-sleep-system-sensors-health-tracking",
+    "author": "Andrew Liszewski",
+    "publishedAt": "2026-09-23T11:00:00.000Z",
+    "title": "Eight Sleep’s new cooling hub is small enough to hide under your bed",
+    "text": "Eight Sleep announced the next version of its \"intelligent sleep system\" designed to regulate the temperature of your bed in response to tracked health and sleep metrics like breathing and heart rate. The company calls its new Pod 6 system its \"most significant hardware launch to date,\" and it's centered around a redesigned cooling hub that's now small enough to hide beneath most beds. The new system is cheaper than Eight Sleep's Pod 5 that launched in 2025, but is still by no means cheap. The Pod 6 is now available through Eight Sleep's online store. The Standard version ranges in price from $2,699 for a full-size mattress to $2,999 for ki … Read the full story at The Verge."
+  },
+  {
+    "id": "1nbcenh",
+    "source": "rss",
+    "readerId": "R000",
+    "url": "https://www.theverge.com/ai-artificial-intelligence/999167/openai-elite-mathematicians-panel",
+    "author": "Robert Hart",
+    "publishedAt": "2026-09-23T00:17:17.000Z",
+    "title": "OpenAI wants to consult elite mathematicians about how to not fumble again",
+    "text": "After turning a string of spectacular mathematical results into a reputational crisis, OpenAI is consulting human mathematicians to help it figure out a less disastrous path forward. On Monday, the company announced a new independent panel of mathematicians tasked with advising it and other AI companies on their interactions with mathematical research and the wider mathematics community, including how new results are presented and released. Its abrupt arrival caught many mathematicians by surprise. Researchers told The Verge the group is a good first step, but many said they were left with basic questions about what it will actually do, how … Read the full story at The Verge."
+  },
+  {
+    "id": "1s73dos",
+    "source": "rss",
+    "readerId": "R000",
+    "url": "https://www.theverge.com/entertainment/999056/paramount-warner-bros-discovery-merger-annual-film-quota-guardrails",
+    "author": "Charles Pulliam-Moore",
+    "publishedAt": "2026-09-22T22:26:07.000Z",
+    "title": "Paramount will need to release way more movies to make this merger work",
+    "text": "Now that Paramount has reached a settlement with the 12 states that were suing to block its $110 billion merger with Warner Bros. Discovery (WBD), the studio is even closer to becoming one of the world's biggest production houses. In addition to spending at least $300 million more on film and TV projects produced in the US, Paramount says that it will release a minimum of 30 movies annually after it absorbs WBD. On paper, these goals make it sound like Paramount is trying to ensure that the entertainment industry won't be harmed by its WBD acquisition. But when you look at the studios' recent output, it seems very much like Paramount CEO Dav … Read the full story at The Verge."
+  },
+  {
+    "id": "e4sfuh",
+    "source": "rss",
+    "readerId": "R000",
+    "url": "https://www.theverge.com/ai-artificial-intelligence/999094/rabbit-ai-agent-os3",
+    "author": "Emma Roth",
+    "publishedAt": "2026-09-22T20:52:40.000Z",
+    "title": "Rabbit’s new AI agent doesn’t need an R1 to run",
+    "text": "Rabbit, the company behind the underwhelming R1 device, is rolling out a standalone AI agent that you don't need its hardware to use, as reported earlier by Wired. The startup says its new OS3 \"agentic operating system\" runs in the cloud but operates locally across Windows, Mac, and Linux devices. According to Rabbit, you can add up to five devices to one account, along with your preferred AI models. OS3 will automatically determine the devices, files, apps, and AI models it needs to complete a task. You can also access OS3 through its dedicated desktop site, a paired messaging app like Telegram or iMessage, as well as on Rabbit's R1 device … Read the full story at The Verge."
+  },
+  {
+    "id": "cvrxob",
+    "source": "youtube",
+    "readerId": "R000",
+    "url": "https://www.youtube.com/watch?v=YDCB8Bk1OBE",
+    "author": "Google for Developers",
+    "publishedAt": "2026-09-22T23:00:10.000Z",
+    "title": "Gemma 4 12B: The Encoder-Free Model Explained",
+    "text": ""
+  },
+  {
+    "id": "1qcxpuh",
+    "source": "youtube",
+    "readerId": "R000",
+    "url": "https://www.youtube.com/watch?v=4oxA9o_OmWo",
+    "author": "Google for Developers",
+    "publishedAt": "2026-09-21T23:00:36.000Z",
+    "title": "Understand the Gemma 4 model family",
+    "text": ""
+  },
+  {
+    "id": "oip4rv",
+    "source": "youtube",
+    "readerId": "R000",
+    "url": "https://www.youtube.com/shorts/FVkp6tc2rNY",
+    "author": "Google for Developers",
+    "publishedAt": "2026-09-15T19:00:17.000Z",
+    "title": "🪄 Gemini Live API in action",
+    "text": ""
+  },
+  {
+    "id": "1i7zdnz",
+    "source": "youtube",
+    "readerId": "R000",
+    "url": "https://www.youtube.com/watch?v=3CyW24Pkz4o",
+    "author": "Google for Developers",
+    "publishedAt": "2026-09-15T17:04:04.000Z",
+    "title": "What's new in the Gemini Live API",
+    "text": ""
+  },
+  {
+    "id": "1vwop8m",
+    "source": "youtube",
+    "readerId": "R000",
+    "url": "https://www.youtube.com/shorts/M1q063UD-gw",
+    "author": "Google for Developers",
+    "publishedAt": "2026-09-11T19:30:14.000Z",
+    "title": "Manage your agents while you’re on the move with the Antigravity Remote Control",
+    "text": ""
+  },
+  {
+    "id": "12r0h5e",
+    "source": "youtube",
+    "readerId": "R000",
+    "url": "https://www.youtube.com/watch?v=CBzLIKfWpdg",
+    "author": "Google for Developers",
+    "publishedAt": "2026-09-04T19:00:35.000Z",
+    "title": "Celebrating one billion Gemma downloads",
+    "text": ""
+  },
+  {
+    "id": "1bagqdj",
+    "source": "youtube",
+    "readerId": "R000",
+    "url": "https://www.youtube.com/shorts/HyfhaGNVKUA",
+    "author": "Google for Developers",
+    "publishedAt": "2026-09-01T23:00:14.000Z",
+    "title": "Agentic approaches to processing long videos with Gemini",
+    "text": ""
+  },
+  {
+    "id": "19s86ik",
+    "source": "youtube",
+    "readerId": "R000",
+    "url": "https://www.youtube.com/watch?v=ytjgy30Cono",
+    "author": "Google for Developers",
+    "publishedAt": "2026-09-01T17:00:12.000Z",
+    "title": "Agentic video understanding in Gemini",
+    "text": ""
+  },
+  {
+    "id": "10vid2a",
+    "source": "youtube",
+    "readerId": "R000",
+    "url": "https://www.youtube.com/watch?v=Rrr2gdbvNFU",
+    "author": "Google for Developers",
+    "publishedAt": "2026-09-01T15:00:31.000Z",
+    "title": "Koray Kavukcuoglu on frontier models, coding agents, and building AGI",
+    "text": ""
+  },
+  {
+    "id": "ihgf30",
+    "source": "youtube",
+    "readerId": "R000",
+    "url": "https://www.youtube.com/shorts/qzLrKKjdsPU",
+    "author": "Google for Developers",
+    "publishedAt": "2026-08-27T01:00:08.000Z",
+    "title": "Build voice-first apps with Gemini 3.5 Transcribe",
+    "text": ""
+  },
+  {
+    "id": "9y5h6k",
+    "source": "youtube",
+    "readerId": "R000",
+    "url": "https://www.youtube.com/watch?v=PWPsZssgfDo",
+    "author": "Google for Developers",
+    "publishedAt": "2026-08-26T21:26:41.000Z",
+    "title": "How to build with Gemini 3.5 Transcribe",
+    "text": ""
+  },
+  {
+    "id": "1jhvnbw",
+    "source": "youtube",
+    "readerId": "R000",
+    "url": "https://www.youtube.com/shorts/Z8ycfJosB-o",
+    "author": "Google for Developers",
+    "publishedAt": "2026-08-18T16:00:07.000Z",
+    "title": "Build a live translation broadcast app with the Gemini Live API and LiveKit",
+    "text": ""
+  },
+  {
+    "id": "1sszgjh",
+    "source": "youtube",
+    "readerId": "R000",
+    "url": "https://www.youtube.com/watch?v=kN_iMEAi1dw",
+    "author": "Google for Developers",
+    "publishedAt": "2026-08-17T23:00:36.000Z",
+    "title": "Build a live translation broadcast app with the Gemini Live API and LiveKit",
+    "text": ""
+  },
+  {
+    "id": "tgd2lv",
+    "source": "youtube",
+    "readerId": "R000",
+    "url": "https://www.youtube.com/watch?v=kacf2bib-X0",
+    "author": "Google for Developers",
+    "publishedAt": "2026-08-17T18:40:25.000Z",
+    "title": "Hands on with Gemini 3.7 Flash",
+    "text": ""
+  },
+  {
+    "id": "mfa7cg",
+    "source": "youtube",
+    "readerId": "R000",
+    "url": "https://www.youtube.com/shorts/sStb4mjP7RY",
+    "author": "Google for Developers",
+    "publishedAt": "2026-08-13T23:00:16.000Z",
+    "title": "What is Gemini 3.7 Flash?",
+    "text": ""
+  },
+  {
+    "id": "8pih4p",
+    "source": "email",
+    "readerId": "R000",
+    "author": "\"Ayush Shukla\" <ayushshukla1369@gmail.com>",
+    "publishedAt": "2026-09-22T02:44:00.000Z",
+    "title": "Fwd: Weekly Dev Digest — Sept 22",
+    "text": "Forwarding this, thought it was a good read.\n\n---------- Forwarded message ---------\nFrom: Dev Digest <hello@devdigest.example>\nSubject: Weekly Dev Digest — Sept 22\n\nThis week: three teams shipped major changes to their build pipelines\nby moving CI off shared runners onto dedicated per-repo queues, cutting\naverage build time by 40%. Full writeup and benchmarks inside.\n\nRead more: https://devdigest.example/issues/142"
+  },
+  {
+    "id": "1dwor17",
+    "source": "email",
+    "readerId": "R000",
+    "author": "\"Ayush Shukla\" <ayushshukla1369@gmail.com>",
+    "publishedAt": "2026-09-22T03:32:00.000Z",
+    "title": "Fwd: this article on print media comeback",
+    "text": "Worth including in tomorrow's paper if there's space — relevant to what\nwe're building."
+  }
+]
