@@ -1,5 +1,6 @@
 import type { Edition, Reader, SourceItem, Story } from "../types/index.js";
 import { keywordsFrom, matchesAny, truncateWords } from "../lib/text.js";
+import { WORD_BUDGETS } from "../lib/wordBudgets.js";
 
 // Stage 1 / Step 5: mock editorial stage. Deterministic selection + fixed
 // templated text — NO LLM call. Purpose: prove the data contract between
@@ -16,14 +17,6 @@ import { keywordsFrom, matchesAny, truncateWords } from "../lib/text.js";
 // reader is ever skipped. It's restricted to shared/non-personal data only
 // (the SHARED_FEEDS RSS pool — never email, never the reader's own YouTube
 // subscriptions), same restriction the brief places on its Exa+X fallback.
-
-const WORD_BUDGETS = {
-  lead: 350,
-  brief: 80,
-  inboxItem: 90,
-  feedItem: 80,
-  deepDive: 450,
-} as const;
 
 function toStory(item: SourceItem, section: string, wordBudget: number): Story {
   return {

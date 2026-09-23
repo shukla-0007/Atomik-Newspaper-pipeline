@@ -1,211 +1,11 @@
 [
   {
-    "id": "up86ys",
-    "source": "rss",
-    "readerId": "R000",
-    "url": "https://unlisted.careers/ghost-jobs/report/2026-09",
-    "author": "rubatrejo",
-    "publishedAt": "2026-09-23T16:35:34.000Z",
-    "title": "28% of job postings on company career sites have been open over 90 days",
-    "text": "Article URL: https://unlisted.careers/ghost-jobs/report/2026-09 Comments URL: https://news.ycombinator.com/item?id=49818698 Points: 23 # Comments: 19"
-  },
-  {
-    "id": "19hx8dd",
-    "source": "rss",
-    "readerId": "R000",
-    "url": "https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-3-8-text-to-speech/",
-    "author": "swolpers",
-    "publishedAt": "2026-09-23T15:29:23.000Z",
-    "title": "Gemini 3.8 text-to-speech",
-    "text": "Article URL: https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-3-8-text-to-speech/ Comments URL: https://news.ycombinator.com/item?id=49817615 Points: 78 # Comments: 39"
-  },
-  {
-    "id": "t4m07f",
-    "source": "rss",
-    "readerId": "R000",
-    "url": "https://radicle.dev/2026/09/23/disclosure-of-vulnerability-in-network-protocol",
-    "author": "lostmsu",
-    "publishedAt": "2026-09-23T15:23:05.000Z",
-    "title": "Radicle: Disclosure of Vulnerability in the Network Protocol",
-    "text": "Article URL: https://radicle.dev/2026/09/23/disclosure-of-vulnerability-in-network-protocol Comments URL: https://news.ycombinator.com/item?id=49817524 Points: 33 # Comments: 11"
-  },
-  {
-    "id": "1uyjn0p",
-    "source": "rss",
-    "readerId": "R000",
-    "url": "https://pointinthecloud.com/2026-04-11-211700.html",
-    "author": "avidly",
-    "publishedAt": "2026-09-23T15:18:53.000Z",
-    "title": "Fixing the Portobello Police Station Clock",
-    "text": "Article URL: https://pointinthecloud.com/2026-04-11-211700.html Comments URL: https://news.ycombinator.com/item?id=49817469 Points: 148 # Comments: 32"
-  },
-  {
-    "id": "1p70d5e",
-    "source": "rss",
-    "readerId": "R000",
-    "url": "https://drivingbench.com/",
-    "author": "plurby",
-    "publishedAt": "2026-09-23T15:14:22.000Z",
-    "title": "GPT-6 Astra has gained the ability to drive a car",
-    "text": "Article URL: https://drivingbench.com/ Comments URL: https://news.ycombinator.com/item?id=49817404 Points: 160 # Comments: 127"
-  },
-  {
-    "id": "qifzaz",
-    "source": "rss",
-    "readerId": "R000",
-    "url": "https://strandsagents.com/blog/introducing-strands-harness/",
-    "author": "zuckerborg0101",
-    "publishedAt": "2026-09-23T15:05:46.000Z",
-    "title": "Strands Harness",
-    "text": "Article URL: https://strandsagents.com/blog/introducing-strands-harness/ Comments URL: https://news.ycombinator.com/item?id=49817289 Points: 81 # Comments: 54"
-  },
-  {
-    "id": "1lsxsji",
-    "source": "rss",
-    "readerId": "R000",
-    "url": "https://advocacy.consumerreports.org/press_release/seattle-city-council-votes-to-ban-surveillance-pricing-in-sale-of-groceries/",
-    "author": "ortusdux",
-    "publishedAt": "2026-09-23T14:04:34.000Z",
-    "title": "Seattle City Council votes to ban surveillance pricing in sale of groceries",
-    "text": "Article URL: https://advocacy.consumerreports.org/press_release/seattle-city-council-votes-to-ban-surveillance-pricing-in-sale-of-groceries/ Comments URL: https://news.ycombinator.com/item?id=49816374 Points: 83 # Comments: 18"
-  },
-  {
-    "id": "obni9t",
-    "source": "rss",
-    "readerId": "R000",
-    "url": "https://stripe.dev/blog/meet-stripes-knowledge-ai-platform",
-    "author": "ltononro",
-    "publishedAt": "2026-09-23T13:38:00.000Z",
-    "title": "Stripe's Knowledge AI Platform",
-    "text": "Article URL: https://stripe.dev/blog/meet-stripes-knowledge-ai-platform Comments URL: https://news.ycombinator.com/item?id=49815982 Points: 106 # Comments: 60"
-  },
-  {
-    "id": "110t7jk",
-    "source": "rss",
-    "readerId": "R000",
-    "url": "https://michaelheap.com/github-wiki-is-an-antipattern/",
-    "author": "ibobev",
-    "publishedAt": "2026-09-23T13:05:49.000Z",
-    "title": "The GitHub wiki is an anti-pattern (2022)",
-    "text": "Article URL: https://michaelheap.com/github-wiki-is-an-antipattern/ Comments URL: https://news.ycombinator.com/item?id=49815484 Points: 122 # Comments: 71"
-  },
-  {
-    "id": "tjlbid",
-    "source": "rss",
-    "readerId": "R000",
-    "url": "https://michaelheap.com/i-dont-want-the-details/",
-    "author": "mooreds",
-    "publishedAt": "2026-09-23T13:04:44.000Z",
-    "title": "I don't want the details",
-    "text": "Article URL: https://michaelheap.com/i-dont-want-the-details/ Comments URL: https://news.ycombinator.com/item?id=49815466 Points: 201 # Comments: 123"
-  },
-  {
-    "id": "1gt7map",
-    "source": "rss",
-    "readerId": "R000",
-    "url": "https://blog.szypowi.cz/p/claude-code-reads-agents.md-only-when-telemetry-is-on/",
-    "author": "pszypowicz",
-    "publishedAt": "2026-09-23T12:15:33.000Z",
-    "title": "Claude Code reads AGENTS.md only when telemetry is on [fixed]",
-    "text": "Article URL: https://blog.szypowi.cz/p/claude-code-reads-agents.md-only-when-telemetry-is-on/ Comments URL: https://news.ycombinator.com/item?id=49814947 Points: 360 # Comments: 200"
-  },
-  {
-    "id": "1c13eyu",
-    "source": "rss",
-    "readerId": "R000",
-    "url": "https://questdb.com/careers/pre-sales-engineer-north-america/",
-    "author": "nhourcard",
-    "publishedAt": "2026-09-23T12:01:04.000Z",
-    "title": "QuestDB (YC S20) Is Hiring a Sales Engineer",
-    "text": "Article URL: https://questdb.com/careers/pre-sales-engineer-north-america/ Comments URL: https://news.ycombinator.com/item?id=49814780 Points: 0 # Comments: 0"
-  },
-  {
-    "id": "2ryvge",
-    "source": "rss",
-    "readerId": "R000",
-    "url": "https://abagames.github.io/z80-repl/index.html",
-    "author": "adunk",
-    "publishedAt": "2026-09-23T11:04:52.000Z",
-    "title": "Z80 REPL (2018)",
-    "text": "Article URL: https://abagames.github.io/z80-repl/index.html Comments URL: https://news.ycombinator.com/item?id=49814236 Points: 108 # Comments: 14"
-  },
-  {
-    "id": "14nh1yb",
-    "source": "rss",
-    "readerId": "R000",
-    "url": "https://jyn.dev/tokens-too-cheap-to-meter/",
-    "author": "teoruiz",
-    "publishedAt": "2026-09-23T09:21:17.000Z",
-    "title": "Tokens Too Cheap to Meter",
-    "text": "Article URL: https://jyn.dev/tokens-too-cheap-to-meter/ Comments URL: https://news.ycombinator.com/item?id=49813482 Points: 128 # Comments: 90"
-  },
-  {
-    "id": "skchyh",
-    "source": "rss",
-    "readerId": "R000",
-    "url": "https://www.nobodywho.ai/posts/jev-in-25-lines/",
-    "author": "bashbjorn",
-    "publishedAt": "2026-09-23T07:26:23.000Z",
-    "title": "Jev in 25 Lines of Python",
-    "text": "Article URL: https://www.nobodywho.ai/posts/jev-in-25-lines/ Comments URL: https://news.ycombinator.com/item?id=49812769 Points: 491 # Comments: 151"
-  },
-  {
-    "id": "13t4j6",
-    "source": "rss",
-    "readerId": "R000",
-    "url": "https://www.usenix.org/publications/loginonline/data-only-attacks-are-easier-you-think",
-    "author": "segfaultbuserr",
-    "publishedAt": "2026-09-23T03:49:28.000Z",
-    "title": "Data-only attacks are easier than you think (2024)",
-    "text": "Article URL: https://www.usenix.org/publications/loginonline/data-only-attacks-are-easier-you-think Comments URL: https://news.ycombinator.com/item?id=49811429 Points: 87 # Comments: 33"
-  },
-  {
-    "id": "1xdgonw",
-    "source": "rss",
-    "readerId": "R000",
-    "url": "https://waymo.com/blog/2026/09/transit-rewards/",
-    "author": "raybb",
-    "publishedAt": "2026-09-23T02:52:29.000Z",
-    "title": "Transit rewards",
-    "text": "Article URL: https://waymo.com/blog/2026/09/transit-rewards/ Comments URL: https://news.ycombinator.com/item?id=49811065 Points: 220 # Comments: 275"
-  },
-  {
-    "id": "1uj7hs3",
-    "source": "rss",
-    "readerId": "R000",
-    "url": "https://github.com/pkimpel/retro-1620",
-    "author": "abrax3141",
-    "publishedAt": "2026-09-23T00:06:25.000Z",
-    "title": "Web-based IBM 1620 emulator and IPL-V from 1963",
-    "text": "Article URL: https://github.com/pkimpel/retro-1620 Comments URL: https://news.ycombinator.com/item?id=49809935 Points: 17 # Comments: 3"
-  },
-  {
-    "id": "1h4k3ks",
-    "source": "rss",
-    "readerId": "R000",
-    "url": "https://foxscript.org/",
-    "author": "boredjohnny",
-    "publishedAt": "2026-09-22T21:00:30.000Z",
-    "title": "Microsoft killed FoxPro in 2007. Anyway, here's FoxPro revived",
-    "text": "Visual FoxPro stopped at version 9 in 2007. A surprising amount of it is still running, in 32 bits, because rewriting a 20-year-old business app is how you lose the business. A customer wanted to keep milking their app for the foreseeable future, so here it is: the same language on a new runtime (Rust, compiled to wasm, checked against the real vfp9.exe), tables no longer stopped at 2 GB, the old 32-bit .fll add-ins still loading, and lambdas, JSON and an HTTP server bolted on for good measure. Reports are not done and the builds are unsigned. MIT because why not? Comments URL: https://news.ycombinator.com/item?id=49808023 Points: 427 # Comments: 236"
-  },
-  {
-    "id": "ys0t8n",
-    "source": "rss",
-    "readerId": "R000",
-    "url": "https://www.bloomberg.com/graphics/2026-iran-school-attack/",
-    "author": "devonnull",
-    "publishedAt": "2026-09-22T19:03:38.000Z",
-    "title": "Pentagon says overreliance on AI contributed to missile strike on Iran school",
-    "text": "https://archive.ph/0V37g Comments URL: https://news.ycombinator.com/item?id=49806430 Points: 835 # Comments: 446"
-  },
-  {
-    "id": "1xy50fv",
+    "id": "1avnkep",
     "source": "rss",
     "readerId": "R000",
     "url": "https://www.bbc.co.uk/news/articles/cqvgyjy23ggjo?at_medium=RSS&at_campaign=rss",
     "author": "BBC World News",
-    "publishedAt": "2026-09-23T15:58:13.000Z",
+    "publishedAt": "2026-09-23T17:34:44.000Z",
     "title": "Iran's president tells Trump it will never 'bend the knee'",
     "text": "Masoud Pezeshkian's defiant speech to the UN comes after the US president threatened to \"annihilate\" Iran if a peace deal is not agreed soon."
   },
@@ -250,12 +50,12 @@
     "text": "Bryan Seaver, who announced Parton's death to the world, is accused of trying to extort her estate."
   },
   {
-    "id": "1situh3",
+    "id": "av0p6o",
     "source": "rss",
     "readerId": "R000",
     "url": "https://www.bbc.co.uk/news/articles/cm98626n260yo?at_medium=RSS&at_campaign=rss",
     "author": "BBC World News",
-    "publishedAt": "2026-09-23T16:40:19.000Z",
+    "publishedAt": "2026-09-23T18:03:35.000Z",
     "title": "Harvey Weinstein sentenced to 15 years in prison for sexual assault",
     "text": "In court, Miriam Haley said the assault had a \"devastating effect on my life and sense of security that may never go away\"."
   },
@@ -290,12 +90,12 @@
     "text": "One of those killed is believed to be a pregnant woman, police said."
   },
   {
-    "id": "1485j4r",
+    "id": "1t5uohj",
     "source": "rss",
     "readerId": "R000",
     "url": "https://www.bbc.co.uk/news/articles/c6790yrgzq25o?at_medium=RSS&at_campaign=rss",
     "author": "BBC World News",
-    "publishedAt": "2026-09-23T13:34:25.000Z",
+    "publishedAt": "2026-09-23T17:40:59.000Z",
     "title": "Trump administration accuses banned media outlets of 'falsehoods' ahead of court hearing",
     "text": "The US Justice Department's response to a lawsuit filed by CNN, Politico and MS NOW also cites national security."
   },
@@ -330,12 +130,12 @@
     "text": "South Sudan has not held elections since independence in 2011 - polls have twice been postponed."
   },
   {
-    "id": "1yt7m3u",
+    "id": "1ei3y1a",
     "source": "rss",
     "readerId": "R000",
     "url": "https://www.bbc.co.uk/news/articles/ckddvlrlr5qeo?at_medium=RSS&at_campaign=rss",
     "author": "BBC World News",
-    "publishedAt": "2026-09-23T12:24:02.000Z",
+    "publishedAt": "2026-09-23T17:58:19.000Z",
     "title": "Hurricane Polo downgraded but remains 'very powerful' off coast of Mexico",
     "text": "The large storm in the Pacific Ocean is being driven by warm waters caused by the El Niño weather phenomenon."
   },
@@ -480,6 +280,16 @@
     "text": "Delegations from across the world attended the United Nations General Assembly in New York."
   },
   {
+    "id": "vy4veq",
+    "source": "rss",
+    "readerId": "R000",
+    "url": "https://www.theverge.com/ai-artificial-intelligence/999470/anthropic-biolab-claude-crispr",
+    "author": "Robert Hart",
+    "publishedAt": "2026-09-23T18:00:00.000Z",
+    "title": "Anthropic&#8217;s biolab made a discovery it&#8217;s comparing to Crispr",
+    "text": "Anthropic says its AI Claude has \"autonomously discovered\" a new enzyme system similar to machinery behind the powerful gene-editing tool Crispr. It's the first result from Anthropic's newly-launched wet lab and an early test of Claude's usefulness for science as the company prepares to go public. The company says Claude found the enzyme system after searching through a massive database of DNA sequences, adding that its scientists' involvement was limited to the initial prompt and lab work. Over 21 hours, Anthropic said nearly 950 Claude agents worked through 210 million tokens before one spotted an unusual repeating pattern in the datas … Read the full story at The Verge."
+  },
+  {
     "id": "rd39ns",
     "source": "rss",
     "readerId": "R000",
@@ -568,16 +378,6 @@
     "publishedAt": "2026-09-23T13:52:39.000Z",
     "title": "McDonald’s is testing ads on its drive-thru menus",
     "text": "McDonald's is putting ads on its drive-thru menu as part of a \"limited\" pilot at company-owned restaurants, according to a report from Bloomberg. Drive-thru locations included in the test will show ads from other brands on digital menu boards after a customer places their order, which they'll see while they wait for their meal. In a statement to Bloomberg, a McDonald's spokesperson says the test allows the company to explore \"ways to share post-purchase content that customers may find helpful, relevant, or interesting.\" As noted by Bloomberg, selling ads on McDonald's menu boards could open up another stream of revenue for the company, whi … Read the full story at The Verge."
-  },
-  {
-    "id": "zrx62g",
-    "source": "rss",
-    "readerId": "R000",
-    "url": "https://www.theverge.com/games/999268/control-resonant-review-ps5-xbox",
-    "author": "Andrew Webster",
-    "publishedAt": "2026-09-23T13:45:00.000Z",
-    "title": "Nobody does it like Remedy",
-    "text": "Video games have given us plenty of ways to traverse huge open worlds, but none have felt quite as oddly exhilarating as manipulating gravity in Control Resonant's twisted version of New York City. It's a game that lets you flip, twist, and fly through the air, while exploring settings that look ripped out of Inception. It's as if you mashed up the meta storytelling of House of Leaves with the inventive platforming of Super Mario Galaxy and somehow turned it into a coherent experience. That strange combination is just the latest example of developer Remedy making games like nobody else out there. Resonant is a sequel to 2019's Control - tho … Read the full story at The Verge."
   },
   {
     "id": "cvrxob",

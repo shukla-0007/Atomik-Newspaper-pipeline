@@ -1,8 +1,10 @@
 import type { CheckResult, Edition, FactCheckStats, SourceItem, Story } from "../types/index.js";
 import { SENSITIVE_PATTERNS } from "../lib/text.js";
+import { countWords, WORD_BUDGETS } from "../lib/wordBudgets.js";
 
 const HEADLINE_MAX_LEN = 120;
 const FACT_CHECK_REVISION_RATE_LIMIT = 0.3; // brief: "removed less than a set share of claims"
+const WORD_BUDGET_TOLERANCE = 1.2; // 20% over the soft target before it's flagged
 
 // Stage 1 / Step 7: automated checks, per the brief's "Quality and evals"
 // section. These are what act as the editor since nobody can read hundreds
@@ -27,6 +29,7 @@ export function runChecks(
   results.push(...checkHeadlineLength(edition));
   results.push(...checkNoSensitiveContent(edition));
   results.push(...checkQrUrlsValid(edition, itemsById));
+  results.push(...checkWordBudgets(edition));
   results.push(checkFactCheckRemovalRate(factCheckStats));
 
   return results;
@@ -150,6 +153,36 @@ function checkQrUrlsValid(edition: Edition, itemsById: Map<string, SourceItem>):
         detail: valid ? undefined : `story "${story.headline.slice(0, 40)}" has an invalid QR URL: ${url}`,
       };
     });
+  });
+}
+
+function checkWordBudgets(edition: Edition): CheckResult[] {
+  // Code-level enforcement, per the brief: "word budgets in the schema do
+  // most of the work" — the mock stage hard-truncates so this always
+  // trivially passes there; the AI path only gets a PROMPT-level budget, so
+  // this is the actual code-level backstop for it. Positional (by schema
+  // slot), not by the model's free-text "section" label.
+  const slots: { story: Story; budget: number; path: string }[] = [
+    { story: edition.page1.lead, budget: WORD_BUDGETS.lead, path: "page1.lead" },
+    { story: edition.page1.briefs[0], budget: WORD_BUDGETS.brief, path: "page1.briefs.0" },
+    { story: edition.page1.briefs[1], budget: WORD_BUDGETS.brief, path: "page1.briefs.1" },
+    ...edition.page2.inbox.map((s, i) => ({ story: s, budget: WORD_BUDGETS.inboxItem, path: `page2.inbox.${i}` })),
+    ...edition.page3.feeds.map((s, i) => ({ story: s, budget: WORD_BUDGETS.feedItem, path: `page3.feeds.${i}` })),
+    { story: edition.page4.deepDive, budget: WORD_BUDGETS.deepDive, path: "page4.deepDive" },
+    ...edition.page4.worthWatching.map((s, i) => ({ story: s, budget: WORD_BUDGETS.feedItem, path: `page4.worthWatching.${i}` })),
+  ];
+
+  return slots.map(({ story, budget, path }) => {
+    const words = countWords(story.body);
+    const limit = Math.round(budget * WORD_BUDGET_TOLERANCE);
+    const passed = words <= limit;
+    return {
+      name: `word-budget:${path}`,
+      passed,
+      detail: passed
+        ? undefined
+        : `${words} words, budget ~${budget} (tolerance ${limit}): "${story.headline.slice(0, 40)}"`,
+    };
   });
 }
 

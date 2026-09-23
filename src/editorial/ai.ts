@@ -1,6 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import type { Edition, FactCheckStats, Reader, SourceItem, Story } from "../types/index.js";
 import { keywordsFrom, matchesAny, truncateWords } from "../lib/text.js";
+import { WORD_BUDGETS } from "../lib/wordBudgets.js";
 
 // Stage 1.5 / Step 10: real Claude editorial pipeline, per the brief's
 // 3-stage design (Filter is already done upstream at ingestion/Step 3):
@@ -16,14 +17,6 @@ import { keywordsFrom, matchesAny, truncateWords } from "../lib/text.js";
 
 const MODEL_HAIKU = "claude-haiku-4-5-20251001";
 const MODEL_SONNET = "claude-sonnet-5";
-
-const WORD_BUDGETS = {
-  lead: 350,
-  brief: 80,
-  inboxItem: 90,
-  feedItem: 80,
-  deepDive: 450,
-} as const;
 
 let _client: Anthropic | undefined;
 function client(): Anthropic {
@@ -237,7 +230,17 @@ function validateEdition(edition: Edition): Edition {
 
 // --- Stage 3: Fact-check ---
 
-async function factCheckStory(story: Story, itemsById: Map<string, SourceItem>): Promise<{ story: Story; revised: boolean }> {
+export interface FactCheckRevision {
+  path: string;
+  headline: string;
+  before: string;
+  after: string;
+}
+
+async function factCheckStory(
+  story: Story,
+  itemsById: Map<string, SourceItem>
+): Promise<{ story: Story; revised: boolean; before?: string }> {
   const sources = story.sourceIds.map((id) => itemsById.get(id)).filter((i): i is SourceItem => Boolean(i));
   if (sources.length === 0) return { story, revised: false }; // nothing to check against
 
@@ -281,10 +284,13 @@ async function factCheckStory(story: Story, itemsById: Map<string, SourceItem>):
 
   const result = toolUse.input as { fullySupported: boolean; revisedBody: string };
   if (result.fullySupported) return { story, revised: false };
-  return { story: { ...story, body: result.revisedBody }, revised: true };
+  return { story: { ...story, body: result.revisedBody }, revised: true, before: story.body };
 }
 
-async function factCheckEdition(edition: Edition, itemsById: Map<string, SourceItem>): Promise<{ edition: Edition; stats: FactCheckStats }> {
+async function factCheckEdition(
+  edition: Edition,
+  itemsById: Map<string, SourceItem>
+): Promise<{ edition: Edition; stats: FactCheckStats; revisions: FactCheckRevision[] }> {
   const allStories: { path: string; story: Story }[] = [
     { path: "page1.lead", story: edition.page1.lead },
     { path: "page1.briefs.0", story: edition.page1.briefs[0] },
@@ -296,7 +302,15 @@ async function factCheckEdition(edition: Edition, itemsById: Map<string, SourceI
   ];
 
   const results = await Promise.all(allStories.map((s) => factCheckStory(s.story, itemsById)));
-  const revisedCount = results.filter((r) => r.revised).length;
+
+  // Audit trail: WHAT changed, not just how many — so a high revision rate
+  // can actually be inspected instead of just trusted as a number.
+  const revisions: FactCheckRevision[] = [];
+  results.forEach((r, i) => {
+    if (r.revised && r.before !== undefined) {
+      revisions.push({ path: allStories[i].path, headline: allStories[i].story.headline, before: r.before, after: r.story.body });
+    }
+  });
 
   const byPath = new Map(allStories.map((s, i) => [s.path, results[i].story]));
   const revised: Edition = {
@@ -311,7 +325,7 @@ async function factCheckEdition(edition: Edition, itemsById: Map<string, SourceI
     },
   };
 
-  return { edition: revised, stats: { totalStories: allStories.length, revisedStories: revisedCount } };
+  return { edition: revised, stats: { totalStories: allStories.length, revisedStories: revisions.length }, revisions };
 }
 
 // --- Orchestrator ---
@@ -320,11 +334,11 @@ export async function buildAIEdition(
   reader: Reader,
   items: SourceItem[],
   date?: string
-): Promise<{ edition: Edition; factCheckStats: FactCheckStats }> {
+): Promise<{ edition: Edition; factCheckStats: FactCheckStats; factCheckRevisions: FactCheckRevision[] }> {
   const resolvedDate = date ?? new Date().toISOString().slice(0, 10);
   const selected = await selectItems(reader, items);
   const written = await writeEdition(reader, selected, resolvedDate);
   const itemsById = new Map(items.map((i) => [i.id, i]));
-  const { edition, stats } = await factCheckEdition(written, itemsById);
-  return { edition, factCheckStats: stats };
+  const { edition, stats, revisions } = await factCheckEdition(written, itemsById);
+  return { edition, factCheckStats: stats, factCheckRevisions: revisions };
 }

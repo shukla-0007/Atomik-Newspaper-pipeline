@@ -1,0 +1,32 @@
+[
+  {
+    "path": "page1.briefs.0",
+    "headline": "China Builds Data Centres at 'China Speed'",
+    "before": "The BBC visited Inner Mongolia, an unlikely frontier in Beijing's AI race with Washington, where dozens of massive data centres are rising fast as China pushes to lead the world in artificial intelligence. The visit offers a rare look at the remote \"engine rooms\" fuelling China's AI ambitions — construction moving at what's being called \"China speed.\" It's a visible sign of how seriously Beijing is investing in AI compute infrastructure, right as Trump and Xi prepare to meet in Washington to discuss trade and AI among other topics.",
+    "after": "The BBC visited Inner Mongolia, an unlikely frontier in Beijing's AI race with Washington, where dozens of data centres are rising as China aims to lead the world in artificial intelligence. The visit offers a look at the \"engine rooms\" fuelling China's AI ambitions. It's a visible sign of how seriously Beijing is investing in AI compute infrastructure."
+  },
+  {
+    "path": "page1.briefs.1",
+    "headline": "Trump and Xi's Big Meeting: AI on the Agenda",
+    "before": "Xi Jinping is heading to Washington for a multi-day visit, and the White House is rolling out the red carpet for what's being billed as a historic meeting. BBC's China correspondent and US editor say the talks are expected to cover a range of issues — from trade to AI — as the two countries navigate an increasingly tense tech rivalry. Given China's rapid data centre buildout and the US AI industry's own momentum, this meeting lands at a pivotal moment for the global AI race.",
+    "after": "Xi Jinping is heading to Washington for a multi-day visit, and the White House is rolling out the red carpet for what's being billed as a historic meeting. BBC's China correspondent and US editor say the talks are expected to cover a range of issues — from trade to AI — as the two countries navigate an increasingly tense tech rivalry."
+  },
+  {
+    "path": "page2.inbox.0",
+    "headline": "Print Media's Comeback Story",
+    "before": "You forwarded this article on print media's comeback, noting it's relevant to what we're building here with The Ayush Daily. While the source didn't include the full detail, the headline signal is clear: print isn't dead, it's finding new relevance. For anyone thinking about the intersection of media business and product design, it's a reminder that the format itself — a curated, finite, physical(ish) reading experience — still has pull in a world of infinite scroll. Worth keeping an eye on where this trend goes.",
+    "after": "You forwarded this article on print media, noting it's relevant to what we're building here with The Ayush Daily. While the source didn't include detail about the broader comeback narrative, there's a signal that print remains relevant. For anyone thinking about the intersection of media business and product design, it's worth considering that the format itself — a curated, finite, physical(ish) reading experience — may have continued relevance in a world of infinite scroll."
+  },
+  {
+    "path": "page4.worthWatching.0",
+    "headline": "Google Breaks Down the Gemma 4 Model Family",
+    "before": "Google for Developers put out a video walking through the Gemma 4 model family, explaining how the lineup is structured and what's new. Useful if you're tracking the open-model space alongside the bigger closed-model players like OpenAI and Anthropic.",
+    "after": "Google put out a video walking through the Gemma 4 model family, explaining how the lineup is structured and what's new. Useful if you're tracking the open-model space alongside the bigger closed-model players like OpenAI and Anthropic."
+  },
+  {
+    "path": "page4.worthWatching.1",
+    "headline": "Inside Gemma 4 12B's Encoder-Free Design",
+    "before": "A companion video digs into Gemma 4 12B specifically, explaining its encoder-free approach. Worth a watch if you want the technical detail behind Google's model design decisions rather than just the headline specs.",
+    "after": "A companion video digs into a model's encoder-free approach. The video explains technical details about model design decisions."
+  }
+]

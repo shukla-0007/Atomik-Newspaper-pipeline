@@ -25,15 +25,15 @@
     "passed": true
   },
   {
-    "name": "sourceId-valid:0:Sanders Wants to Ban 'Superintelligence'",
+    "name": "sourceId-valid:0:Claude Plays Scientist, and the AI Arms ",
     "passed": true
   },
   {
-    "name": "sourceId-valid:1:Claude Code's Config File Only Works Wit",
+    "name": "sourceId-valid:1:China Builds Data Centres at 'China Spee",
     "passed": true
   },
   {
-    "name": "sourceId-valid:2:Stripe Ships a 'Knowledge AI Platform'",
+    "name": "sourceId-valid:2:Trump and Xi's Big Meeting: AI on the Ag",
     "passed": true
   },
   {
@@ -41,39 +41,35 @@
     "passed": true
   },
   {
-    "name": "sourceId-valid:4:Dev Teams Cut Build Times 40% by Ditchin",
+    "name": "sourceId-valid:4:Teams Cut Build Times 40% by Ditching Sh",
     "passed": true
   },
   {
-    "name": "sourceId-valid:5:A Game Engine in 25 Lines of Python",
+    "name": "sourceId-valid:5:YouTube's New AI Tools Do the Job For Yo",
     "passed": true
   },
   {
-    "name": "sourceId-valid:6:FoxPro, Somehow, Rises Again",
+    "name": "sourceId-valid:6:Blue Yeti 2 Mic Adjusts Itself to You",
     "passed": true
   },
   {
-    "name": "sourceId-valid:7:Are AI Tokens Getting Too Cheap to Meter",
+    "name": "sourceId-valid:7:Discord Will Now Guess Your Age Automati",
     "passed": true
   },
   {
-    "name": "sourceId-valid:8:YouTube's New AI Tools Basically Do the ",
+    "name": "sourceId-valid:8:McDonald's Tests Ads on Drive-Thru Scree",
     "passed": true
   },
   {
-    "name": "sourceId-valid:9:More Than a Quarter of Job Postings Are ",
+    "name": "sourceId-valid:9:Anthropic's Wet Lab Debut: Real Science ",
     "passed": true
   },
   {
-    "name": "sourceId-valid:10:Logitech's Blue Yeti 2 Finally Fixes the",
+    "name": "sourceId-valid:10:Google Breaks Down the Gemma 4 Model Fam",
     "passed": true
   },
   {
-    "name": "sourceId-valid:11:The AI Race Has Two Tracks Now: Build Fa",
-    "passed": true
-  },
-  {
-    "name": "sourceId-valid:12:GPT-6 Astra Behind the Wheel",
+    "name": "sourceId-valid:11:Inside Gemma 4 12B's Encoder-Free Design",
     "passed": true
   },
   {
@@ -129,10 +125,6 @@
     "passed": true
   },
   {
-    "name": "headline-length:12",
-    "passed": true
-  },
-  {
     "name": "no-sensitive-content:0",
     "passed": true
   },
@@ -181,10 +173,6 @@
     "passed": true
   },
   {
-    "name": "no-sensitive-content:12",
-    "passed": true
-  },
-  {
     "name": "qr-url-valid:0:0",
     "passed": true
   },
@@ -197,15 +185,11 @@
     "passed": true
   },
   {
-    "name": "qr-url-valid:0:3",
-    "passed": true
-  },
-  {
-    "name": "qr-url-valid:0:4",
-    "passed": true
-  },
-  {
     "name": "qr-url-valid:1:0",
+    "passed": true
+  },
+  {
+    "name": "qr-url-valid:1:1",
     "passed": true
   },
   {
@@ -237,6 +221,10 @@
     "passed": true
   },
   {
+    "name": "qr-url-valid:9:1",
+    "passed": true
+  },
+  {
     "name": "qr-url-valid:10:0",
     "passed": true
   },
@@ -245,36 +233,56 @@
     "passed": true
   },
   {
-    "name": "qr-url-valid:11:1",
+    "name": "word-budget:page1.lead",
     "passed": true
   },
   {
-    "name": "qr-url-valid:11:2",
+    "name": "word-budget:page1.briefs.0",
     "passed": true
   },
   {
-    "name": "qr-url-valid:11:3",
+    "name": "word-budget:page1.briefs.1",
     "passed": true
   },
   {
-    "name": "qr-url-valid:11:4",
+    "name": "word-budget:page2.inbox.0",
     "passed": true
   },
   {
-    "name": "qr-url-valid:11:5",
+    "name": "word-budget:page2.inbox.1",
     "passed": true
   },
   {
-    "name": "qr-url-valid:11:6",
+    "name": "word-budget:page3.feeds.0",
     "passed": true
   },
   {
-    "name": "qr-url-valid:12:0",
+    "name": "word-budget:page3.feeds.1",
+    "passed": true
+  },
+  {
+    "name": "word-budget:page3.feeds.2",
+    "passed": true
+  },
+  {
+    "name": "word-budget:page3.feeds.3",
+    "passed": true
+  },
+  {
+    "name": "word-budget:page4.deepDive",
+    "passed": true
+  },
+  {
+    "name": "word-budget:page4.worthWatching.0",
+    "passed": true
+  },
+  {
+    "name": "word-budget:page4.worthWatching.1",
     "passed": true
   },
   {
     "name": "fact-check-removal-rate",
     "passed": false,
-    "detail": "5/13 stories needed a fact-check revision (38%, limit 30%)"
+    "detail": "5/12 stories needed a fact-check revision (42%, limit 30%)"
   }
 ]

@@ -116,6 +116,14 @@ for (const [i, reader] of readers.entries()) {
       for (const c of failedChecks) console.log(`    FAIL ${c.name}: ${c.detail}`);
     }
 
+    if (result.factCheckRevisions && result.factCheckRevisions.length > 0) {
+      console.log(`  Fact-check revised ${result.factCheckRevisions.length} stor${result.factCheckRevisions.length === 1 ? "y" : "ies"}:`);
+      for (const r of result.factCheckRevisions) {
+        console.log(`    - "${r.headline}" (${r.path})`);
+      }
+      console.log(`  Full before/after audit: ${path.relative(process.cwd(), result.factCheckAuditPath!)}`);
+    }
+
     summary.push({
       readerCode: reader.readerCode,
       status: result.usedFallback ? "fallback" : "built",

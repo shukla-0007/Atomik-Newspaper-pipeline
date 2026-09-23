@@ -6,7 +6,7 @@ import { SHARED_FEEDS } from "../ingest/config.js";
 import { ingestAll } from "../ingest/index.js";
 import { fetchAllFeeds } from "../ingest/rss.js";
 import { buildEdition, buildFallbackEdition } from "../editorial/index.js";
-import { buildAIEdition } from "../editorial/ai.js";
+import { buildAIEdition, type FactCheckRevision } from "../editorial/ai.js";
 import { renderEditionToPdf } from "../render/index.js";
 import { runChecks } from "../checks/index.js";
 
@@ -26,6 +26,8 @@ export interface PipelineResult {
   checksPath: string;
   usedFallback: boolean;
   fallbackReason?: string;
+  factCheckRevisions?: FactCheckRevision[];
+  factCheckAuditPath?: string;
 }
 
 export interface PipelineOptions {
@@ -99,6 +101,7 @@ export async function runPipelineForReader(
   const mode = options.editorialMode ?? "mock";
   let edition: Edition;
   let factCheckStats: FactCheckStats | undefined;
+  let factCheckRevisions: FactCheckRevision[] | undefined;
   try {
     if (options.simulateFailure === "editorial") {
       throw new Error("simulated editorial-stage failure (test-only)");
@@ -112,6 +115,7 @@ export async function runPipelineForReader(
       const result = await buildAIEdition(reader, items, options.date);
       edition = result.edition;
       factCheckStats = result.factCheckStats;
+      factCheckRevisions = result.factCheckRevisions;
     } else {
       edition = await buildEdition(reader, items, options.date);
     }
@@ -133,6 +137,7 @@ export async function runPipelineForReader(
     edition = await buildFallbackEdition(reader, items, options.date);
     pageCount = await renderAndCount(edition, reader, items, pdfPath);
     factCheckStats = undefined; // fallback never fact-checked
+    factCheckRevisions = undefined;
   }
 
   const itemsById = new Map(items.map((i) => [i.id, i]));
@@ -142,6 +147,15 @@ export async function runPipelineForReader(
   await writeFile(editionPath, JSON.stringify(edition, null, 2), "utf-8");
   const checksPath = path.join(outDir, `${edition.date}-${reader.readerCode}-checks.json`);
   await writeFile(checksPath, JSON.stringify(checks, null, 2), "utf-8");
+
+  let factCheckAuditPath: string | undefined;
+  if (factCheckRevisions) {
+    // Audit trail (fix requested after the first successful AI run only
+    // reported a revision COUNT): what fact-check actually changed, per
+    // story, so a high removal rate can be inspected, not just trusted.
+    factCheckAuditPath = path.join(outDir, `${edition.date}-${reader.readerCode}-factcheck-audit.json`);
+    await writeFile(factCheckAuditPath, JSON.stringify(factCheckRevisions, null, 2), "utf-8");
+  }
 
   return {
     reader,
@@ -154,5 +168,7 @@ export async function runPipelineForReader(
     checksPath,
     usedFallback,
     fallbackReason,
+    factCheckRevisions,
+    factCheckAuditPath,
   };
 }

@@ -1,36 +1,35 @@
 {
   "page1": {
     "lead": {
-      "section": "AI & Policy",
-      "headline": "Sanders Wants to Ban 'Superintelligence' — With Prison Time Attached",
-      "dek": "A new bill from Sanders and Casar would criminalize building superintelligent AI, just as the industry races to ship ever-bigger models.",
-      "body": "Sen. Bernie Sanders and Rep. Greg Casar have dropped legislation that would make developing artificial superintelligence a crime — up to 20 years in prison for violators. The Ban Artificial Superintelligence Act defines the target technology as something capable of the \"destruction or disempowerment of humanity,\" including scenarios where it could overthrow the government. It's not just aimed at the far-off superintelligence threshold either — the bill would also pause development of advanced AI systems more broadly.\n\nThe timing is pointed: \"superintelligence\" is also the term President Trump has said the US will now use in official documents instead of \"AI,\" so this reads as a direct shot across the bow of the administration's framing as much as it is aimed at labs like OpenAI and Anthropic.\n\nIt lands in a week where the gap between \"we should slow down\" and \"actually let's go faster\" has never been wider. On the same news cycle, capability demos, state-level deployments (Ukraine's cyber defense), and international infrastructure buildouts (China's data centers) all accelerate in parallel. Meanwhile the BBC's dispatch from Inner Mongolia shows data centers going up at what it calls \"China speed\" to fuel Beijing's own AI ambitions.\n\nSo you've got a US senator trying to legislate a hard stop on the scariest end of the technology, while capability demos, state-level deployments, and international infrastructure buildouts all accelerate in parallel. Whether the bill has any realistic path to passage is a separate question — but it's a signal that the political temperature around frontier AI is rising just as fast as the models are shipping. Worth watching whether this becomes a genuine legislative fight or just a marker in the sand.",
+      "section": "AI & Geopolitics",
+      "headline": "Claude Plays Scientist, and the AI Arms Race Gets Real",
+      "dek": "Anthropic says its AI autonomously found a Crispr-like enzyme system, while OpenAI arms Ukraine with cyber tools and Bernie Sanders wants superintelligence banned outright.",
+      "body": "It's been a week where AI stopped being just a chatbot story and started looking like geopolitics, biology, and criminal law all at once.\n\nAnthropic says its Claude model \"autonomously discovered\" a new enzyme system similar to the molecular machinery behind Crispr, the gene-editing tool that reshaped biology. It's the first result out of Anthropic's newly-launched wet lab, and notably arrives as the company preps to go public. Anthropic says human scientists only handled the initial prompt and the physical lab work — nearly 950 Claude agents chewed through 210 million tokens over 21 hours before one flagged an unusual repeating pattern in a massive DNA sequence database. If it holds up, it's a real signal that AI can do original science, not just summarize it.\n\nMeanwhile the AI story is getting geopolitical fast. OpenAI is giving Ukraine access to its advanced GPT 5.6 Sol model as part of a cyber defence deal — a model OpenAI is positioning against Anthropic's own Mythos and Fable systems. It's a reminder that AI companies are now picking sides in actual wars, not just competing for consumer market share.\n\nAnd in Washington, Sen. Bernie Sanders and Rep. Greg Casar just introduced the Ban Artificial Superintelligence Act, which would criminalize development of AI systems capable of \"destruction or disempowerment of humanity\" — including, per the bill's language, overthrowing the government. Violators could face up to 20 years in prison. The bill would also pause development of advanced AI systems generally. Notably, it takes direct aim at the term \"superintelligence\" itself, which President Trump has said should replace \"AI\" in official government documents — so this is as much a political fight over framing as it is about safety.\n\nZoom out and the pattern is clear: AI is no longer confined to product launches. It's showing up in war rooms, in Congress, and now in the wet lab. Whether Claude's enzyme discovery is a genuine scientific leap or a well-marketed press release ahead of an IPO, and whether Sanders' bill goes anywhere, the throughline is the same — the industry's center of gravity is shifting from \"what can this model write\" to \"what can this model do,\" and lawmakers are scrambling to keep up.",
       "sourceIds": [
-        "rd39ns",
-        "1p70d5e",
-        "19hx8dd",
+        "vy4veq",
         "1sq8x31",
-        "1vflhrf"
+        "rd39ns"
       ]
     },
     "briefs": [
       {
-        "section": "Dev Tools",
-        "headline": "Claude Code's Config File Only Works With Telemetry On (Now Fixed)",
-        "dek": "A quirky bug meant Claude Code silently ignored its own AGENTS.md config unless you'd opted into telemetry.",
-        "body": "A blog post that racked up 360 points and 200 comments on HN flagged a strange behavior in Claude Code: it would only read the AGENTS.md configuration file if telemetry was enabled. The issue has reportedly been fixed, per the post's title, but it's a good reminder that opt-in data collection settings can end up wired into functionality in ways users don't expect — and don't find out about until someone goes digging.",
+        "section": "AI & Geopolitics",
+        "headline": "China Builds Data Centres at 'China Speed'",
+        "dek": "The BBC gets rare access to Inner Mongolia's AI infrastructure boom.",
+        "body": "The BBC visited Inner Mongolia, an unlikely frontier in Beijing's AI race with Washington, where dozens of data centres are rising as China aims to lead the world in artificial intelligence. The visit offers a look at the \"engine rooms\" fuelling China's AI ambitions. It's a visible sign of how seriously Beijing is investing in AI compute infrastructure.",
         "sourceIds": [
-          "1gt7map"
+          "1vflhrf",
+          "11f3qxk"
         ]
       },
       {
-        "section": "Enterprise AI",
-        "headline": "Stripe Ships a 'Knowledge AI Platform'",
-        "dek": "Plus a new agent-building framework called Strands Harness enters the ring.",
-        "body": "Stripe published details on its new Knowledge AI Platform, pulling 106 points on HN. Same week, a separate project called Strands Harness launched as a framework for building agent systems, picking up 81 points of its own. Both are part of the steady drumbeat of infrastructure companies racing to give developers scaffolding for building AI agents on top of foundation models — the plumbing layer nobody sees but everyone will depend on.",
+        "section": "Diplomacy",
+        "headline": "Trump and Xi's Big Meeting: AI on the Agenda",
+        "dek": "The historic Washington visit could touch trade, tech, and more.",
+        "body": "Xi Jinping is heading to Washington for a multi-day visit, and the White House is rolling out the red carpet for what's being billed as a historic meeting. BBC's China correspondent and US editor say the talks are expected to cover a range of issues — from trade to AI — as the two countries navigate an increasingly tense tech rivalry.",
         "sourceIds": [
-          "obni9t",
-          "qifzaz"
+          "cbtjc8",
+          "1puc5jv"
         ]
       }
     ]
@@ -38,19 +37,19 @@
   "page2": {
     "inbox": [
       {
-        "section": "From Your Inbox",
+        "section": "Print & Media",
         "headline": "Print Media's Comeback Story",
-        "dek": "You flagged this one yourself — said it's relevant to what we're building.",
-        "body": "You forwarded along an article on the print media comeback. No further detail came through in the forward, but the instinct tracks: in a week dominated by AI models that write and speak, there's something notable about a countertrend toward print. Worth digging into the full piece when there's time — and worth noting that betting on print in 2026 is its own kind of contrarian startup thesis.",
+        "dek": "You flagged this one yourself — worth a read for anyone building in media.",
+        "body": "You forwarded this article on print media, noting it's relevant to what we're building here with The Ayush Daily. While the source didn't include detail about the broader comeback narrative, there's a signal that print remains relevant. For anyone thinking about the intersection of media business and product design, it's worth considering that the format itself — a curated, finite, physical(ish) reading experience — may have continued relevance in a world of infinite scroll.",
         "sourceIds": [
           "1dwor17"
         ]
       },
       {
-        "section": "From Your Inbox",
-        "headline": "Dev Teams Cut Build Times 40% by Ditching Shared CI Runners",
-        "dek": "This week's Dev Digest: per-repo queues beat shared infrastructure.",
-        "body": "You forwarded this week's Dev Digest, and the headline finding is a good one: three teams that moved their CI off shared runners and onto dedicated per-repo queues saw average build times drop by 40%. It's an infrastructure change — trading shared resource contention for isolated, dedicated queues — but the payoff is the kind of win that compounds. Full benchmarks are in the linked writeup if you want the numbers behind the number.",
+        "section": "Dev Tools",
+        "headline": "Teams Cut Build Times 40% by Ditching Shared CI Runners",
+        "dek": "Weekly Dev Digest highlights a pipeline trend worth stealing.",
+        "body": "This week's Dev Digest flagged three teams that shipped major build pipeline changes — moving continuous integration off shared runners and onto dedicated per-repo queues. The result: average build times dropped 40%. It's a simple infrastructure change with an outsized payoff, and the kind of practical engineering win that's easy to overlook. If you're running CI on shared infrastructure and hitting bottlenecks, this is the kind of change worth benchmarking yourself. Full writeup and benchmarks are in the linked issue.",
         "sourceIds": [
           "8pih4p"
         ]
@@ -60,57 +59,39 @@
   "page3": {
     "feeds": [
       {
-        "section": "Hacker News",
-        "headline": "A Game Engine in 25 Lines of Python",
-        "dek": "Jev proves you don't need much code to get something running — 491 points worth of HN agreeing.",
-        "body": "\"Jev in 25 Lines of Python\" is exactly what it sounds like, and it topped the charts this week with 491 points and 151 comments — the most engagement of anything in today's roundup. There's a real appetite right now for posts that strip a concept down to its bare essentials, and a minimal implementation of Jev clearly resonated with the audience.",
-        "sourceIds": [
-          "skchyh"
-        ]
-      },
-      {
-        "section": "Hacker News",
-        "headline": "FoxPro, Somehow, Rises Again",
-        "dek": "Microsoft killed it in 2007. Someone rebuilt it on Rust and WASM anyway.",
-        "body": "Visual FoxPro stopped at version 9 back in 2007, but a lot of it is still quietly running 32-bit business apps because rewriting a 20-year-old app is a great way to lose the business. Now someone's ported the same language to a new runtime — Rust compiled to WASM, checked against the real vfp9.exe — with tables no longer capped at 2GB and old .fll add-ins still loading. It picked up 427 points and 236 comments. MIT licensed, because why not.",
-        "sourceIds": [
-          "1h4k3ks"
-        ]
-      },
-      {
-        "section": "Hacker News",
-        "headline": "Are AI Tokens Getting Too Cheap to Meter?",
-        "dek": "A look at where model pricing is headed as inference costs keep dropping.",
-        "body": "\"Tokens Too Cheap to Meter\" made the rounds with 128 points and 90 comments, tackling the increasingly plausible idea that inference pricing could fall so far that metering it stops making sense — echoing the old \"too cheap to meter\" utopian pitch once made about nuclear power. Worth a read if you're trying to model out where AI unit economics are actually headed.",
-        "sourceIds": [
-          "14nh1yb"
-        ]
-      },
-      {
-        "section": "The Verge",
-        "headline": "YouTube's New AI Tools Basically Do the Job For Creators",
-        "dek": "From thumbnail A/B testing to full-on task automation, announced at Made on YouTube.",
-        "body": "At its annual Made on YouTube event, the company rolled out the next wave of its AI creator dashboard, first introduced in 2025. The original toolkit had thumbnail A/B testing and a chatbot to query performance stats; this year's update adds AI tools tackling more complex creative tasks. The throughline: YouTube isn't just letting creators guess at the algorithm anymore, it's increasingly just telling — and now doing — the work for them.",
+        "section": "Creator Tools",
+        "headline": "YouTube's New AI Tools Do the Job For You",
+        "dek": "Made on YouTube event unveils bigger, bossier AI creator tools.",
+        "body": "YouTube used its annual Made on YouTube event to roll out updates to its AI-powered creator dashboard, first launched in 2025. The original toolkit had thumbnail A/B testing and a chatbot for performance queries; this year's update adds AI tools for more complex tasks, essentially telling creators what to do rather than leaving them to crack the algorithm themselves. It's part of a broader shift where the platform increasingly directs creator strategy instead of just supplying data. Good or bad for creative independence, it's clearly the direction YouTube is heading.",
         "sourceIds": [
           "1fo5b4a"
         ]
       },
       {
-        "section": "Labor Market",
-        "headline": "More Than a Quarter of Job Postings Are Basically Ghosts",
-        "dek": "28% of listings on company career sites have sat open for over 90 days.",
-        "body": "A new report found that 28% of job postings on company career sites have been open for more than 90 days — a pretty strong indicator of \"ghost jobs\" that companies aren't actively trying to fill. It pulled a modest 23 points and 19 comments on HN, but the stat itself is a useful gut check next time a job board looks more promising than the market actually is.",
+        "section": "Hardware",
+        "headline": "Blue Yeti 2 Mic Adjusts Itself to You",
+        "dek": "Logitech's podcasting classic gets an AI-powered reboot.",
+        "body": "The original Blue Yeti has been a go-to USB mic for creators since 2009, and now Logitech G has launched its successor. The Blue Yeti 2 adds an interactive LED display, AI de-noising, and a proximity-based voice sensor that fixes a longstanding flaw in the original's design. At $159.99 in black or white, it undercuts Shure's popular MV7 series, which starts at $299 and is the current podcaster favorite. A solid, cheaper AI-assisted challenger just entered the mic market.",
         "sourceIds": [
-          "up86ys"
+          "10u3fxf"
         ]
       },
       {
-        "section": "Hardware",
-        "headline": "Logitech's Blue Yeti 2 Finally Fixes the Original's Flaws",
-        "dek": "AI de-noising, a proximity sensor, and an LED display — for $159.99.",
-        "body": "The Blue Yeti has been the default USB mic for content creators since 2009, and it's finally getting a real successor under the Logitech G brand. The Blue Yeti 2 adds an interactive LED display, AI-powered de-noising, and a proximity-based voice sensor that fixes a longstanding design flaw. At $159.99 in black or white, it undercuts Shure's MV7 line, which starts at $299 and has become the podcaster favorite in recent years.",
+        "section": "Platforms",
+        "headline": "Discord Will Now Guess Your Age Automatically",
+        "dek": "New global system replaces the ID-verification approach users hated.",
+        "body": "Discord is rolling out an automatic age-assurance system worldwide (except Australia and the UK), seven months after pausing its earlier verification rollout amid backlash. Instead of requiring video selfies or ID documents, the new system assigns users an estimated age group based on \"multiple account signals,\" with restrictions applied to accounts believed to belong to 13-to-17-year-olds. It's Discord's second attempt at solving the age-verification problem after privacy concerns torched the first one in February.",
         "sourceIds": [
-          "10u3fxf"
+          "snp6i3"
+        ]
+      },
+      {
+        "section": "Business",
+        "headline": "McDonald's Tests Ads on Drive-Thru Screens",
+        "dek": "Your order confirmation screen might soon come with a sponsor.",
+        "body": "McDonald's is piloting ads on drive-thru menu boards at company-owned restaurants, per a Bloomberg report. After you place an order, the digital screen will show ads from other brands while you wait for your food. McDonald's says the test explores ways to share \"post-purchase content\" customers might find useful or interesting — but as Bloomberg notes, it's really a potential new revenue stream for a company already thinking hard about ad inventory in unexpected places.",
+        "sourceIds": [
+          "fbmya2"
         ]
       }
     ]
@@ -118,27 +99,31 @@
   "page4": {
     "deepDive": {
       "section": "Deep Dive",
-      "headline": "The AI Race Has Two Tracks Now: Build Faster, or Stop It Entirely",
-      "dek": "This week's news makes the split unusually literal — a bill to criminalize superintelligence lands the same week AI learns to drive and China builds data centers at record speed.",
-      "body": "Pull back far enough and this week's AI news splits cleanly into two camps that barely seem to be reading the same headlines.\n\nCamp one is building as fast as possible. There were reports of new AI capabilities including autonomous driving abilities. Google shipped Gemini 3.8's new text-to-speech model the same week. Stripe published its Knowledge AI Platform. A new agent-building framework, Strands Harness, launched to build the scaffolding for autonomous AI systems. And OpenAI struck a deal to give Ukraine cyber-defense tools powered by its advanced AI models — explicitly framed as competing with Anthropic's Mythos and Fable models. Zoom out further and the BBC's report from Inner Mongolia shows data centers rising at what it calls \"China speed,\" hardware infrastructure racing to keep pace with Beijing's AI ambitions in direct competition with Washington.\n\nCamp two wants to slam the brakes. Sen. Bernie Sanders and Rep. Greg Casar introduced the Ban Artificial Superintelligence Act this week, which would make developing superintelligence — defined as technology capable of the \"destruction or disempowerment of humanity,\" including overthrowing the government — a crime punishable by up to 20 years in prison. The bill wouldn't just target the far-future superintelligence threshold; it would also pause development of advanced AI systems more broadly, a much more immediate ask.\n\nThere's a pointed subtext here too: \"superintelligence\" is the term President Trump has said the US government will now use instead of \"AI\" in official documents. So Sanders and Casar aren't just legislating against a hypothetical future technology — they're directly contesting the administration's preferred vocabulary and framing for the entire field.\n\nRealistically, this bill faces long odds. Bans on emerging technology categories rarely survive contact with an industry this well-funded and this geopolitically entangled — especially with China visibly racing ahead on infrastructure and the US government actively deploying AI tools in conflicts like Ukraine's cyber defense. But it's a real marker of how far the Overton window has shifted: a sitting senator is now proposing prison time for AI developers, not just fines or disclosure requirements.\n\nThe more interesting question for people building in this space isn't whether the bill passes — it probably won't. It's whether legislative attempts like this one start showing up more often as capability demos (cars! voice! agents!) keep outpacing whatever guardrails Washington, Brussels, or anyone else can put together. Right now, the capability side is winning that race by a wide margin. Whether that changes depends less on any single piece of legislation and more on whether a real safety incident forces the issue before another bill like this one gets taken seriously.",
+      "headline": "Anthropic's Wet Lab Debut: Real Science or Good Marketing?",
+      "dek": "Claude's first autonomous discovery lands right before Anthropic's IPO push — here's what actually happened.",
+      "body": "Anthropic just made a claim that, if it holds up, is a genuinely big deal: its Claude AI model \"autonomously discovered\" a new enzyme system with similarities to the molecular machinery behind Crispr — the gene-editing technology that's already reshaped medicine and biology research.\n\nThe result is the first output from Anthropic's newly-launched wet lab, an actual physical laboratory the company set up to test whether Claude can do more than write code and essays — whether it can do original scientific work. According to Anthropic, the process worked like this: the company's scientists set an initial prompt, then stepped back. Nearly 950 separate Claude agents went to work searching through a massive database of DNA sequences, collectively burning through 210 million tokens over 21 hours. Somewhere in that search, one of the agents spotted an unusual repeating pattern in the data — a pattern that pointed toward a previously unknown enzyme system with Crispr-like properties.\n\nThe human scientists' role, per Anthropic's own account, was limited to setting up the initial prompt and then handling the physical lab work needed to verify the finding once the AI flagged it. That's a notable framing: the discovery itself — the pattern recognition, the search through the DNA database — was done by the AI agents, not humans directing a search.\n\nWhy does the timing matter? Anthropic is preparing to go public, and a splashy scientific discovery is exactly the kind of story that builds a valuation narrative: not just \"our chatbot writes good essays\" but \"our AI does groundbreaking science.\" That doesn't mean the discovery isn't real — but it's fair to view the announcement with the understanding that it's landing at a strategically useful moment for the company.\n\nIt also raises the stakes on questions being asked elsewhere this week. Sen. Bernie Sanders and Rep. Greg Casar just introduced legislation that would ban development of AI \"superintelligence\" entirely, with prison time for violators. Their bill's core worry is that advanced AI systems could become powerful enough to act autonomously in ways humans can't control or reverse. Anthropic's own story — hundreds of AI agents independently searching, pattern-matching, and discovering something no human had specifically pointed them toward — is a small-scale version of exactly the kind of autonomous capability that's fueling those anxieties in Washington.\n\nThe honest takeaway: this is either a legitimately exciting proof-of-concept for AI-driven science, a case study in autonomous AI capability that regulators should be watching closely, or both. What's clear is that the line between \"AI as a tool scientists use\" and \"AI as the scientist\" is getting blurrier, fast — and companies racing to go public have every incentive to blur it further.",
       "sourceIds": [
-        "rd39ns",
-        "1p70d5e",
-        "19hx8dd",
-        "1sq8x31",
-        "1vflhrf",
-        "obni9t",
-        "qifzaz"
+        "vy4veq",
+        "rd39ns"
       ]
     },
     "worthWatching": [
       {
         "section": "Worth Watching",
-        "headline": "GPT-6 Astra Behind the Wheel",
-        "dek": "DrivingBench's demo of an AI model driving a car is the kind of capability jump that's easy to undersell.",
-        "body": "The DrivingBench writeup on GPT-6 Astra's driving ability topped 160 points and 127 comments on Hacker News this week — a strong signal that people see this as more than a novelty demo. Worth keeping an eye on how this capability gets productized next.",
+        "headline": "Google Breaks Down the Gemma 4 Model Family",
+        "dek": "A closer look at Google's latest open model lineup.",
+        "body": "Google put out a video walking through the Gemma 4 model family, explaining how the lineup is structured and what's new. Useful if you're tracking the open-model space alongside the bigger closed-model players like OpenAI and Anthropic.",
         "sourceIds": [
-          "1p70d5e"
+          "1qcxpuh"
+        ]
+      },
+      {
+        "section": "Worth Watching",
+        "headline": "Inside Gemma 4 12B's Encoder-Free Design",
+        "dek": "A technical explainer on Google's newest architecture choice.",
+        "body": "A companion video digs into a model's encoder-free approach. The video explains technical details about model design decisions.",
+        "sourceIds": [
+          "cvrxob"
         ]
       }
     ],
