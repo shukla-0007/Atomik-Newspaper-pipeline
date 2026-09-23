@@ -2,34 +2,35 @@
   "page1": {
     "lead": {
       "section": "AI & Geopolitics",
-      "headline": "Claude Plays Scientist, and the AI Arms Race Gets Real",
-      "dek": "Anthropic says its AI autonomously found a Crispr-like enzyme system, while OpenAI arms Ukraine with cyber tools and Bernie Sanders wants superintelligence banned outright.",
-      "body": "It's been a week where AI stopped being just a chatbot story and started looking like geopolitics, biology, and criminal law all at once.\n\nAnthropic says its Claude model \"autonomously discovered\" a new enzyme system similar to the molecular machinery behind Crispr, the gene-editing tool that reshaped biology. It's the first result out of Anthropic's newly-launched wet lab, and notably arrives as the company preps to go public. Anthropic says human scientists only handled the initial prompt and the physical lab work — nearly 950 Claude agents chewed through 210 million tokens over 21 hours before one flagged an unusual repeating pattern in a massive DNA sequence database. If it holds up, it's a real signal that AI can do original science, not just summarize it.\n\nMeanwhile the AI story is getting geopolitical fast. OpenAI is giving Ukraine access to its advanced GPT 5.6 Sol model as part of a cyber defence deal — a model OpenAI is positioning against Anthropic's own Mythos and Fable systems. It's a reminder that AI companies are now picking sides in actual wars, not just competing for consumer market share.\n\nAnd in Washington, Sen. Bernie Sanders and Rep. Greg Casar just introduced the Ban Artificial Superintelligence Act, which would criminalize development of AI systems capable of \"destruction or disempowerment of humanity\" — including, per the bill's language, overthrowing the government. Violators could face up to 20 years in prison. The bill would also pause development of advanced AI systems generally. Notably, it takes direct aim at the term \"superintelligence\" itself, which President Trump has said should replace \"AI\" in official government documents — so this is as much a political fight over framing as it is about safety.\n\nZoom out and the pattern is clear: AI is no longer confined to product launches. It's showing up in war rooms, in Congress, and now in the wet lab. Whether Claude's enzyme discovery is a genuine scientific leap or a well-marketed press release ahead of an IPO, and whether Sanders' bill goes anywhere, the throughline is the same — the industry's center of gravity is shifting from \"what can this model write\" to \"what can this model do,\" and lawmakers are scrambling to keep up.",
+      "headline": "AI Race Goes Full Geopolitical: Ukraine, China, and a Ban Bill",
+      "dek": "OpenAI arms Ukraine's cyber defenses, China races to build data centers at breakneck speed, and a US senator wants to jail AI leaders who go too far.",
+      "body": "The AI arms race just got a lot more literal. OpenAI is giving Ukraine access to its GPT 5.6 Sol model — a rival to Anthropic's Mythos and Fable — as part of a deal focused on cyber defense tools.\n\nMeanwhile in Inner Mongolia, the BBC got a rare look inside China's AI infrastructure push, where dozens of massive data centers are going up. The region has become an unlikely frontier in Beijing's AI competition with Washington, with the country pushing hard to lead the world in artificial intelligence buildout.\n\nThat competition is also on the diplomatic agenda: Trump and Xi are expected to discuss a range of issues from trade to AI during Xi's multi-day stay in Washington.\n\nBack in the US, the politics of AI took a sharper turn. Sen. Bernie Sanders (I-VT) and Rep. Greg Casar (D-TX) introduced the Ban Artificial Superintelligence Act, which would criminalize development of what the bill calls superintelligence — technology capable of \"destruction or disempowerment of humanity,\" including overthrowing the government. Violators could face up to 20 years in prison. The bill would also pause development of advanced AI systems more broadly. Notably, it takes aim at a term Trump has said the US will now use in official documents in place of \"AI.\"\n\nTogether, these stories capture an AI landscape moving on every front at once — deployed in active conflict zones, built out at massive industrial scale in China, debated at the highest levels of US-China diplomacy, and now facing serious legislative pushback at home.",
       "sourceIds": [
-        "vy4veq",
         "1sq8x31",
-        "rd39ns"
+        "1vflhrf",
+        "11f3qxk",
+        "rd39ns",
+        "1puc5jv"
       ]
     },
     "briefs": [
       {
-        "section": "AI & Geopolitics",
-        "headline": "China Builds Data Centres at 'China Speed'",
-        "dek": "The BBC gets rare access to Inner Mongolia's AI infrastructure boom.",
-        "body": "The BBC visited Inner Mongolia, an unlikely frontier in Beijing's AI race with Washington, where dozens of data centres are rising as China aims to lead the world in artificial intelligence. The visit offers a look at the \"engine rooms\" fuelling China's AI ambitions. It's a visible sign of how seriously Beijing is investing in AI compute infrastructure.",
-        "sourceIds": [
-          "1vflhrf",
-          "11f3qxk"
-        ]
-      },
-      {
         "section": "Diplomacy",
-        "headline": "Trump and Xi's Big Meeting: AI on the Agenda",
-        "dek": "The historic Washington visit could touch trade, tech, and more.",
-        "body": "Xi Jinping is heading to Washington for a multi-day visit, and the White House is rolling out the red carpet for what's being billed as a historic meeting. BBC's China correspondent and US editor say the talks are expected to cover a range of issues — from trade to AI — as the two countries navigate an increasingly tense tech rivalry.",
+        "headline": "Trump-Xi Meeting: What's at Stake",
+        "dek": "BBC breaks down the high-stakes Washington summit.",
+        "body": "Ahead of the Trump-Xi meeting in Washington DC, the BBC's China correspondent and US editor laid out what to watch. The multi-day visit is expected to cover trade and AI, among other issues.",
         "sourceIds": [
           "cbtjc8",
           "1puc5jv"
+        ]
+      },
+      {
+        "section": "Creator Tools",
+        "headline": "YouTube's AI Now Does the Algorithm-Chasing For You",
+        "dek": "New Made on YouTube tools go beyond thumbnails and chatbots.",
+        "body": "At its annual Made on YouTube event, the company unveiled updates to its AI-powered creator dashboard. The original 2025 toolset offered thumbnail A/B testing and a chatbot for performance queries. This year's update pushes further into AI tools handling more complex creator tasks — continuing a shift where YouTube increasingly tells creators what to do rather than leaving them to reverse-engineer the algorithm themselves.",
+        "sourceIds": [
+          "1fo5b4a"
         ]
       }
     ]
@@ -37,19 +38,19 @@
   "page2": {
     "inbox": [
       {
-        "section": "Print & Media",
-        "headline": "Print Media's Comeback Story",
-        "dek": "You flagged this one yourself — worth a read for anyone building in media.",
-        "body": "You forwarded this article on print media, noting it's relevant to what we're building here with The Ayush Daily. While the source didn't include detail about the broader comeback narrative, there's a signal that print remains relevant. For anyone thinking about the intersection of media business and product design, it's worth considering that the format itself — a curated, finite, physical(ish) reading experience — may have continued relevance in a world of infinite scroll.",
+        "section": "From Your Inbox",
+        "headline": "Print Media's Comeback, Flagged for the Paper",
+        "dek": "You sent this one over yourself, Ayush.",
+        "body": "You forwarded an article on the print media comeback, noting it was \"worth including in tomorrow's paper if there's space\" and relevant to what we're building here. No further detail was included in the forward itself — but consider it noted, and fittingly, it's running in the very paper it inspired.",
         "sourceIds": [
           "1dwor17"
         ]
       },
       {
-        "section": "Dev Tools",
-        "headline": "Teams Cut Build Times 40% by Ditching Shared CI Runners",
-        "dek": "Weekly Dev Digest highlights a pipeline trend worth stealing.",
-        "body": "This week's Dev Digest flagged three teams that shipped major build pipeline changes — moving continuous integration off shared runners and onto dedicated per-repo queues. The result: average build times dropped 40%. It's a simple infrastructure change with an outsized payoff, and the kind of practical engineering win that's easy to overlook. If you're running CI on shared infrastructure and hitting bottlenecks, this is the kind of change worth benchmarking yourself. Full writeup and benchmarks are in the linked issue.",
+        "section": "From Your Inbox",
+        "headline": "Dev Digest: Teams Ditch Shared CI Runners, Cut Build Times 40%",
+        "dek": "Three teams moved to per-repo queues with big speed gains.",
+        "body": "This week's Dev Digest highlights three teams that overhauled their build pipelines by moving continuous integration off shared runners and onto dedicated per-repo queues. The result: average build times dropped by 40%. Full benchmarks and writeup are available at the link you forwarded — worth a look if you're thinking about CI infrastructure changes.",
         "sourceIds": [
           "8pih4p"
         ]
@@ -59,69 +60,60 @@
   "page3": {
     "feeds": [
       {
-        "section": "Creator Tools",
-        "headline": "YouTube's New AI Tools Do the Job For You",
-        "dek": "Made on YouTube event unveils bigger, bossier AI creator tools.",
-        "body": "YouTube used its annual Made on YouTube event to roll out updates to its AI-powered creator dashboard, first launched in 2025. The original toolkit had thumbnail A/B testing and a chatbot for performance queries; this year's update adds AI tools for more complex tasks, essentially telling creators what to do rather than leaving them to crack the algorithm themselves. It's part of a broader shift where the platform increasingly directs creator strategy instead of just supplying data. Good or bad for creative independence, it's clearly the direction YouTube is heading.",
-        "sourceIds": [
-          "1fo5b4a"
-        ]
-      },
-      {
         "section": "Hardware",
-        "headline": "Blue Yeti 2 Mic Adjusts Itself to You",
-        "dek": "Logitech's podcasting classic gets an AI-powered reboot.",
-        "body": "The original Blue Yeti has been a go-to USB mic for creators since 2009, and now Logitech G has launched its successor. The Blue Yeti 2 adds an interactive LED display, AI de-noising, and a proximity-based voice sensor that fixes a longstanding flaw in the original's design. At $159.99 in black or white, it undercuts Shure's popular MV7 series, which starts at $299 and is the current podcaster favorite. A solid, cheaper AI-assisted challenger just entered the mic market.",
+        "headline": "Blue Yeti 2 Finally Fixes the Original's Big Flaw",
+        "dek": "Logitech G's new mic adds AI de-noising and a proximity sensor.",
+        "body": "The Blue Yeti, a staple USB mic for content creators since 2009, has a successor. The Blue Yeti 2 launches under Logitech G with an interactive LED display, AI de-noising, and a proximity-based voice sensor that resolves a longstanding design flaw in the original. It comes in black or white for $159.99 — notably cheaper than Shure's MV7 series, the current podcaster favorite, which starts at $299.",
         "sourceIds": [
           "10u3fxf"
         ]
       },
       {
-        "section": "Platforms",
-        "headline": "Discord Will Now Guess Your Age Automatically",
-        "dek": "New global system replaces the ID-verification approach users hated.",
-        "body": "Discord is rolling out an automatic age-assurance system worldwide (except Australia and the UK), seven months after pausing its earlier verification rollout amid backlash. Instead of requiring video selfies or ID documents, the new system assigns users an estimated age group based on \"multiple account signals,\" with restrictions applied to accounts believed to belong to 13-to-17-year-olds. It's Discord's second attempt at solving the age-verification problem after privacy concerns torched the first one in February.",
+        "section": "Advertising",
+        "headline": "McDonald's Tests Ads on Drive-Thru Screens",
+        "dek": "A 'limited' pilot could open a new revenue stream.",
+        "body": "McDonald's is piloting ads on drive-thru menu boards at company-owned restaurants, per a Bloomberg report. After customers place an order, digital screens will show ads from other brands while they wait for food. McDonald's says the test explores ways to share \"post-purchase content\" customers might find useful or interesting — but it could also mean a new ad revenue stream for the chain.",
         "sourceIds": [
-          "snp6i3"
+          "fbmya2"
         ]
       },
       {
-        "section": "Business",
-        "headline": "McDonald's Tests Ads on Drive-Thru Screens",
-        "dek": "Your order confirmation screen might soon come with a sponsor.",
-        "body": "McDonald's is piloting ads on drive-thru menu boards at company-owned restaurants, per a Bloomberg report. After you place an order, the digital screen will show ads from other brands while you wait for your food. McDonald's says the test explores ways to share \"post-purchase content\" customers might find useful or interesting — but as Bloomberg notes, it's really a potential new revenue stream for a company already thinking hard about ad inventory in unexpected places.",
+        "section": "Platforms",
+        "headline": "Discord Will Now Guess Your Age Automatically",
+        "dek": "New global system follows a scrapped verification effort.",
+        "body": "Discord is rolling out an automatic age-estimation system worldwide, except in Australia and the UK, seven months after pausing an earlier verification push amid privacy backlash. The new system assigns users to an estimated age group using \"multiple account signals,\" with restrictions applied to accounts believed to belong to 13-to-17-year-olds. The earlier system had required adults to verify via video selfies or ID uploads.",
         "sourceIds": [
-          "fbmya2"
+          "snp6i3"
         ]
       }
     ]
   },
   "page4": {
     "deepDive": {
-      "section": "Deep Dive",
-      "headline": "Anthropic's Wet Lab Debut: Real Science or Good Marketing?",
-      "dek": "Claude's first autonomous discovery lands right before Anthropic's IPO push — here's what actually happened.",
-      "body": "Anthropic just made a claim that, if it holds up, is a genuinely big deal: its Claude AI model \"autonomously discovered\" a new enzyme system with similarities to the molecular machinery behind Crispr — the gene-editing technology that's already reshaped medicine and biology research.\n\nThe result is the first output from Anthropic's newly-launched wet lab, an actual physical laboratory the company set up to test whether Claude can do more than write code and essays — whether it can do original scientific work. According to Anthropic, the process worked like this: the company's scientists set an initial prompt, then stepped back. Nearly 950 separate Claude agents went to work searching through a massive database of DNA sequences, collectively burning through 210 million tokens over 21 hours. Somewhere in that search, one of the agents spotted an unusual repeating pattern in the data — a pattern that pointed toward a previously unknown enzyme system with Crispr-like properties.\n\nThe human scientists' role, per Anthropic's own account, was limited to setting up the initial prompt and then handling the physical lab work needed to verify the finding once the AI flagged it. That's a notable framing: the discovery itself — the pattern recognition, the search through the DNA database — was done by the AI agents, not humans directing a search.\n\nWhy does the timing matter? Anthropic is preparing to go public, and a splashy scientific discovery is exactly the kind of story that builds a valuation narrative: not just \"our chatbot writes good essays\" but \"our AI does groundbreaking science.\" That doesn't mean the discovery isn't real — but it's fair to view the announcement with the understanding that it's landing at a strategically useful moment for the company.\n\nIt also raises the stakes on questions being asked elsewhere this week. Sen. Bernie Sanders and Rep. Greg Casar just introduced legislation that would ban development of AI \"superintelligence\" entirely, with prison time for violators. Their bill's core worry is that advanced AI systems could become powerful enough to act autonomously in ways humans can't control or reverse. Anthropic's own story — hundreds of AI agents independently searching, pattern-matching, and discovering something no human had specifically pointed them toward — is a small-scale version of exactly the kind of autonomous capability that's fueling those anxieties in Washington.\n\nThe honest takeaway: this is either a legitimately exciting proof-of-concept for AI-driven science, a case study in autonomous AI capability that regulators should be watching closely, or both. What's clear is that the line between \"AI as a tool scientists use\" and \"AI as the scientist\" is getting blurrier, fast — and companies racing to go public have every incentive to blur it further.",
+      "section": "Deep Dive: Google's Gemma 4",
+      "headline": "Inside Gemma 4: Google's Latest Open Model Family",
+      "dek": "Two new Google for Developers videos break down what's different this generation.",
+      "body": "Google for Developers put out explainer content on its latest open model family, Gemma 4, giving a look at both the big-picture lineup and one of its technical choices.\n\nThe content includes an overview of the overall family of models Google is releasing under the Gemma 4 name — positioning it as the latest step in Google's open model efforts.\n\nThe content also zooms into a specific variant: \"Gemma 4 12B: The Encoder-Free Model Explained.\" As described, this entry in the family departs from traditional encoder-based architecture, and the content is dedicated to explaining what that design choice means and how it works.\n\nBoth materials come from Google for Developers, positioning them as close-to-source explainers rather than third-party analysis — useful if you want the company's own framing on how Gemma 4 fits into the broader open-model landscape and what makes the encoder-free 12B variant notable within that family.\n\nFor anyone tracking the open-weight model space, Gemma 4 represents Google's continued push in that arena. The materials together offer both the forest (the full model family) and one particularly interesting tree (the encoder-free 12B approach).",
       "sourceIds": [
-        "vy4veq",
-        "rd39ns"
+        "cvrxob",
+        "1qcxpuh"
       ]
     },
     "worthWatching": [
       {
         "section": "Worth Watching",
-        "headline": "Google Breaks Down the Gemma 4 Model Family",
-        "dek": "A closer look at Google's latest open model lineup.",
-        "body": "Google put out a video walking through the Gemma 4 model family, explaining how the lineup is structured and what's new. Useful if you're tracking the open-model space alongside the bigger closed-model players like OpenAI and Anthropic.",
+        "headline": "Gemma 4 Family, Explained",
+        "dek": "Google's own rundown of its newest open model lineup.",
+        "body": "An explainer covering the Gemma model family — a good starting point if you want information before diving into specific variants.",
         "sourceIds": [
           "1qcxpuh"
         ]
       },
       {
         "section": "Worth Watching",
-        "headline": "Inside Gemma 4 12B's Encoder-Free Design",
-        "dek": "A technical explainer on Google's newest architecture choice.",
-        "body": "A companion video digs into a model's encoder-free approach. The video explains technical details about model design decisions.",
+        "headline": "The Encoder-Free 12B Model, Explained",
+        "dek": "A deeper technical look at Gemma 4's unconventional architecture.",
+        "body": "This one gets into the weeds on a 12B model variant that skips the traditional encoder setup. Worth a watch if you want the technical reasoning behind the design choice.",
         "sourceIds": [
           "cvrxob"
         ]

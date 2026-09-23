@@ -6,9 +6,10 @@ import { SHARED_FEEDS } from "../ingest/config.js";
 import { ingestAll } from "../ingest/index.js";
 import { fetchAllFeeds } from "../ingest/rss.js";
 import { buildEdition, buildFallbackEdition } from "../editorial/index.js";
-import { buildAIEdition, type FactCheckRevision } from "../editorial/ai.js";
+import { buildAIEdition, EditorialStageError, type FactCheckRevision } from "../editorial/ai.js";
 import { renderEditionToPdf } from "../render/index.js";
 import { runChecks } from "../checks/index.js";
+import { summarizeUsage, type ApiCallUsage, type UsageSummary } from "./usage.js";
 
 // Stage 1 / Step 8: orchestrates one reader end to end, with fallback logic
 // so "no reader is ever skipped" (the brief's guarantee) actually holds —
@@ -28,6 +29,8 @@ export interface PipelineResult {
   fallbackReason?: string;
   factCheckRevisions?: FactCheckRevision[];
   factCheckAuditPath?: string;
+  usage?: UsageSummary;
+  usagePath?: string;
 }
 
 export interface PipelineOptions {
@@ -102,6 +105,7 @@ export async function runPipelineForReader(
   let edition: Edition;
   let factCheckStats: FactCheckStats | undefined;
   let factCheckRevisions: FactCheckRevision[] | undefined;
+  let apiUsage: ApiCallUsage[] | undefined;
   try {
     if (options.simulateFailure === "editorial") {
       throw new Error("simulated editorial-stage failure (test-only)");
@@ -116,6 +120,7 @@ export async function runPipelineForReader(
       edition = result.edition;
       factCheckStats = result.factCheckStats;
       factCheckRevisions = result.factCheckRevisions;
+      apiUsage = result.usage;
     } else {
       edition = await buildEdition(reader, items, options.date);
     }
@@ -123,6 +128,11 @@ export async function runPipelineForReader(
     console.warn(`pipeline(${reader.readerCode}): editorial stage failed (${String(err)}) — falling back`);
     usedFallback = true;
     fallbackReason = fallbackReason ?? `editorial stage failed: ${String(err)}`;
+    // A real run confirmed this matters: the editorial stage can throw
+    // AFTER already making billed API calls (e.g. select succeeds, write
+    // fails validation) — EditorialStageError carries that already-spent
+    // usage so it's still reported, instead of silently reading as $0.
+    if (err instanceof EditorialStageError) apiUsage = err.partialUsage;
     edition = await buildFallbackEdition(reader, items, options.date);
   }
 
@@ -157,6 +167,18 @@ export async function runPipelineForReader(
     await writeFile(factCheckAuditPath, JSON.stringify(factCheckRevisions, null, 2), "utf-8");
   }
 
+  let usage: UsageSummary | undefined;
+  let usagePath: string | undefined;
+  if (apiUsage) {
+    // Real measured cost (fix requested after every prior run just said
+    // "check your Anthropic console"): summed from response.usage on every
+    // actual API call this run made, priced with verified current rates
+    // (src/lib/usage.ts) — not estimated.
+    usage = summarizeUsage(apiUsage);
+    usagePath = path.join(outDir, `${edition.date}-${reader.readerCode}-usage.json`);
+    await writeFile(usagePath, JSON.stringify(usage, null, 2), "utf-8");
+  }
+
   return {
     reader,
     edition,
@@ -170,5 +192,7 @@ export async function runPipelineForReader(
     fallbackReason,
     factCheckRevisions,
     factCheckAuditPath,
+    usage,
+    usagePath,
   };
 }

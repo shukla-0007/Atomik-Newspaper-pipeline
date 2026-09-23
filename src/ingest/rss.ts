@@ -5,11 +5,39 @@ import type { FeedConfig } from "./config.js";
 
 const parser = new Parser({ timeout: 10_000 });
 
+// The HN feed (hnrss.org, a free third-party proxy, not the official HN
+// API) has hit a real 429 rate limit multiple times across this project's
+// actual runs — observed in logs, not hypothetical. A transient-error retry
+// costs nothing (RSS is free) and directly fixes a failure mode we've
+// repeatedly seen firsthand rather than a speculative one.
+const RETRYABLE_STATUS = /status code (429|5\d\d)/i;
+
+async function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function parseWithRetry(url: string, maxAttempts = 3): Promise<Awaited<ReturnType<typeof parser.parseURL>>> {
+  let lastErr: unknown;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      return await parser.parseURL(url);
+    } catch (err) {
+      lastErr = err;
+      const retryable = RETRYABLE_STATUS.test(String(err));
+      if (!retryable || attempt === maxAttempts) throw err;
+      const delayMs = 500 * 2 ** (attempt - 1); // 500ms, 1000ms, ...
+      console.warn(`ingest(rss): ${url} failed (attempt ${attempt}/${maxAttempts}, ${String(err)}) — retrying in ${delayMs}ms`);
+      await sleep(delayMs);
+    }
+  }
+  throw lastErr;
+}
+
 export async function fetchFeed(
   feed: FeedConfig,
   readerId: string
 ): Promise<SourceItem[]> {
-  const parsed = await parser.parseURL(feed.url);
+  const parsed = await parseWithRetry(feed.url);
   const source: SourceType = feed.source === "youtube" ? "youtube" : "rss";
 
   return (parsed.items ?? []).map((item) => {

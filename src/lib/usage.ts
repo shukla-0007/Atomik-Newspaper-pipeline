@@ -1,0 +1,79 @@
+// Real usage/cost tracking — the brief requires "Log usage for every call
+// into the Issues table (cost per paper)." Until now every run just printed
+// "check your Anthropic console" instead of actually measuring. This
+// replaces that guess with real numbers captured from response.usage.
+//
+// Pricing verified 2026-06-24 via the claude-api skill's authoritative
+// pricing table (Anthropic first-party API rates) — NOT assumed:
+//   Claude Sonnet 5 (claude-sonnet-5):  $2.00 / $10.00 per 1M input/output
+//   Claude Haiku 4.5 (claude-haiku-4-5): $1.00 / $5.00 per 1M input/output
+// Cache write/read are documented as approximate multipliers on the base
+// input rate (~1.25x for a cache write, ~0.1x for a cache read) rather than
+// separately published per-model rates — flagged as approximate, not exact.
+
+export interface ApiCallUsage {
+  stage: string; // e.g. "select", "write", "factcheck:page3.feeds.2"
+  model: string;
+  inputTokens: number;
+  outputTokens: number;
+  cacheCreationInputTokens: number;
+  cacheReadInputTokens: number;
+}
+
+interface ModelPricing {
+  input: number; // $ per 1M input tokens
+  output: number; // $ per 1M output tokens
+}
+
+const PRICING: Record<string, ModelPricing> = {
+  "claude-sonnet-5": { input: 2.0, output: 10.0 },
+  "claude-haiku-4-5": { input: 1.0, output: 5.0 },
+};
+
+const CACHE_WRITE_MULTIPLIER = 1.25; // documented as approximate
+const CACHE_READ_MULTIPLIER = 0.1; // documented as approximate
+
+export function costForCall(u: ApiCallUsage): number {
+  const p = PRICING[u.model];
+  if (!p) {
+    throw new Error(`usage: no pricing entry for model "${u.model}" — add it to PRICING in src/lib/usage.ts`);
+  }
+  const inputCost = (u.inputTokens / 1_000_000) * p.input;
+  const outputCost = (u.outputTokens / 1_000_000) * p.output;
+  const cacheWriteCost = (u.cacheCreationInputTokens / 1_000_000) * p.input * CACHE_WRITE_MULTIPLIER;
+  const cacheReadCost = (u.cacheReadInputTokens / 1_000_000) * p.input * CACHE_READ_MULTIPLIER;
+  return inputCost + outputCost + cacheWriteCost + cacheReadCost;
+}
+
+export interface UsageSummary {
+  calls: ApiCallUsage[];
+  totalCostUsd: number;
+  totalInputTokens: number;
+  totalOutputTokens: number;
+  totalCacheCreationTokens: number;
+  totalCacheReadTokens: number;
+  byModel: Record<string, { calls: number; costUsd: number }>;
+}
+
+export function summarizeUsage(calls: ApiCallUsage[]): UsageSummary {
+  const byModel: Record<string, { calls: number; costUsd: number }> = {};
+  let totalCostUsd = 0;
+  let totalInputTokens = 0;
+  let totalOutputTokens = 0;
+  let totalCacheCreationTokens = 0;
+  let totalCacheReadTokens = 0;
+
+  for (const call of calls) {
+    const cost = costForCall(call);
+    totalCostUsd += cost;
+    totalInputTokens += call.inputTokens;
+    totalOutputTokens += call.outputTokens;
+    totalCacheCreationTokens += call.cacheCreationInputTokens;
+    totalCacheReadTokens += call.cacheReadInputTokens;
+    byModel[call.model] ??= { calls: 0, costUsd: 0 };
+    byModel[call.model].calls += 1;
+    byModel[call.model].costUsd += cost;
+  }
+
+  return { calls, totalCostUsd, totalInputTokens, totalOutputTokens, totalCacheCreationTokens, totalCacheReadTokens, byModel };
+}

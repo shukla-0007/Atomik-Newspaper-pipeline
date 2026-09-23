@@ -2,6 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import type { Edition, FactCheckStats, Reader, SourceItem, Story } from "../types/index.js";
 import { keywordsFrom, matchesAny, truncateWords } from "../lib/text.js";
 import { WORD_BUDGETS } from "../lib/wordBudgets.js";
+import type { ApiCallUsage } from "../lib/usage.js";
 
 // Stage 1.5 / Step 10: real Claude editorial pipeline, per the brief's
 // 3-stage design (Filter is already done upstream at ingestion/Step 3):
@@ -15,7 +16,11 @@ import { WORD_BUDGETS } from "../lib/wordBudgets.js";
 // JSON), pipeline.ts's existing try/catch falls back to the deterministic
 // mock path, same safety net Step 8 built, now covering AI failures too.
 
-const MODEL_HAIKU = "claude-haiku-4-5-20251001";
+// Model IDs verified against the claude-api skill's authoritative pricing
+// table (2026-06-24), not assumed: bare current IDs, no date suffix. The
+// prior version of this file used "claude-haiku-4-5-20251001" — it worked
+// (evidently a valid alias) but isn't the documented current ID.
+const MODEL_HAIKU = "claude-haiku-4-5";
 const MODEL_SONNET = "claude-sonnet-5";
 
 let _client: Anthropic | undefined;
@@ -26,6 +31,33 @@ function client(): Anthropic {
   // read the env var too early and fail.
   if (!_client) _client = new Anthropic();
   return _client;
+}
+
+function usageFrom(stage: string, model: string, response: Anthropic.Message): ApiCallUsage {
+  return {
+    stage,
+    model,
+    inputTokens: response.usage.input_tokens,
+    outputTokens: response.usage.output_tokens,
+    cacheCreationInputTokens: response.usage.cache_creation_input_tokens ?? 0,
+    cacheReadInputTokens: response.usage.cache_read_input_tokens ?? 0,
+  };
+}
+
+// A real run confirmed this matters: a story missing sourceIds made
+// writeEdition throw during validation, AFTER the Sonnet call had already
+// succeeded and been billed — and the usage for that already-paid-for call
+// was silently discarded because it was never returned before the throw.
+// Every throw point below now captures usage first, then throws this error
+// carrying whatever usage was collected so far, so pipeline.ts can still
+// report real spend even when the edition itself falls back.
+export class EditorialStageError extends Error {
+  partialUsage: ApiCallUsage[];
+  constructor(message: string, partialUsage: ApiCallUsage[]) {
+    super(message);
+    this.name = "EditorialStageError";
+    this.partialUsage = partialUsage;
+  }
 }
 
 function itemSummaryForSelection(item: SourceItem): string {
@@ -49,14 +81,20 @@ const STORY_SCHEMA = {
 };
 
 // --- Stage 1: Select ---
+// System prompt here is already fully generic (no reader-specific text),
+// so it's a stable, shareable cache prefix across every reader — correct
+// as-is, unlike writeEdition below (fixed in this pass).
 
-async function selectItems(reader: Reader, items: SourceItem[]): Promise<SourceItem[]> {
+const SELECT_SYSTEM = `You are the selection editor for a personalized print newspaper. Given a reader's profile and a pool of candidate items (emails they forwarded, RSS articles, YouTube videos), pick the items most relevant to THIS reader. Prefer variety across sources. Never pick anything related to the reader's skip topics — those have already been filtered, but double-check. Call the select_items tool with your answer, nothing else.`;
+
+async function selectItems(
+  reader: Reader,
+  items: SourceItem[]
+): Promise<{ selected: SourceItem[]; usage: ApiCallUsage }> {
   const skipKeywords = keywordsFrom(reader.topicsToSkip);
   const candidates = items.filter(
     (item) => !matchesAny(`${item.title ?? ""} ${item.text}`, skipKeywords)
   );
-
-  const system = `You are the selection editor for a personalized print newspaper. Given a reader's profile and a pool of candidate items (emails they forwarded, RSS articles, YouTube videos), pick the items most relevant to THIS reader. Prefer variety across sources. Never pick anything related to the reader's skip topics — those have already been filtered, but double-check. Call the select_items tool with your answer, nothing else.`;
 
   const userText = [
     `Reader: ${reader.name}`,
@@ -72,7 +110,7 @@ async function selectItems(reader: Reader, items: SourceItem[]): Promise<SourceI
   const response = await client().messages.create({
     model: MODEL_HAIKU,
     max_tokens: 1024,
-    system: [{ type: "text", text: system, cache_control: { type: "ephemeral" } }],
+    system: [{ type: "text", text: SELECT_SYSTEM, cache_control: { type: "ephemeral" } }],
     messages: [{ role: "user", content: userText }],
     tools: [
       {
@@ -94,37 +132,66 @@ async function selectItems(reader: Reader, items: SourceItem[]): Promise<SourceI
     tool_choice: { type: "tool", name: "select_items" },
   });
 
+  // Capture usage as soon as we have a response — before anything that
+  // could throw — so a real, already-billed call is never silently lost.
+  const usage = usageFrom("select", MODEL_HAIKU, response);
+
   if (response.stop_reason !== "tool_use") {
-    throw new Error(`selectItems: unexpected stop_reason "${response.stop_reason}"`);
+    throw new EditorialStageError(`selectItems: unexpected stop_reason "${response.stop_reason}"`, [usage]);
   }
   const toolUse = response.content.find((b) => b.type === "tool_use");
-  if (!toolUse || toolUse.type !== "tool_use") throw new Error("selectItems: no tool_use block in response");
+  if (!toolUse || toolUse.type !== "tool_use") throw new EditorialStageError("selectItems: no tool_use block in response", [usage]);
 
   const input = toolUse.input as { selectedItemIds: string[] };
   const byId = new Map(candidates.map((i) => [i.id, i]));
   const selected = input.selectedItemIds.map((id) => byId.get(id)).filter((i): i is SourceItem => Boolean(i));
 
-  if (selected.length === 0) throw new Error("selectItems: model selected zero valid item IDs");
-  return selected;
+  if (selected.length === 0) throw new EditorialStageError("selectItems: model selected zero valid item IDs", [usage]);
+  return { selected, usage };
 }
 
 // --- Stage 2: Write ---
+//
+// System prompt is now reader-agnostic (name/tone moved to the per-request
+// user message) so the cached prefix is identical across every reader,
+// matching the brief's caching design ("Editor's Brief... identical for all
+// readers... reader's items after it"). The prior version embedded
+// reader.name/reader.tone directly in the cached system text, which meant
+// every reader would have gotten a DIFFERENT cache entry — no cross-reader
+// cache sharing at all. Only matters once there's more than one reader
+// (Stage 2), but it was a real latent bug, not just a style nit.
+//
+// Rules 4 and 5 below were added after reading two runs' worth of
+// fact-check audit trails (data/output/*-factcheck-audit.json): the model
+// reliably (a) implied connections between separate source items that no
+// single source stated, and (b) invented substantive content when a source
+// was thin (e.g. a bare email forward with no article body). Both were
+// concrete, repeated, named failure modes — not a guess at what might help.
 
-async function writeEdition(reader: Reader, selected: SourceItem[], date: string): Promise<Edition> {
-  const system = `You are the writer for a personalized print newspaper called "The ${reader.name.split(" ")[0]} Daily". Write in this reader's tone: "${reader.tone}". You will be given selected source items and must fill an exact 4-page schema.
+const WRITE_SYSTEM = `You are the writer for a personalized print newspaper. You will be given a reader's name and tone, plus selected source items, and must fill an exact 4-page schema.
 
 Rules:
-- Every fact in every story MUST come from the provided source text. Never invent facts, numbers, quotes, or events not present in the sources. If a source is thin, write a shorter story rather than padding with invented detail.
-- Every story's sourceIds must list the item ID(s) it draws from.
-- Word budgets (soft targets, stay close): lead ~${WORD_BUDGETS.lead}w, each brief ~${WORD_BUDGETS.brief}w, each inbox item ~${WORD_BUDGETS.inboxItem}w, each feed item ~${WORD_BUDGETS.feedItem}w, deep dive ~${WORD_BUDGETS.deepDive}w.
-- Prefer putting items with source=email into page2 (inbox), source=rss/youtube into page3 (feeds), and a source=youtube item into worthWatching if one fits well — but use editorial judgment on final placement and importance, not a rigid rule.
-- page2.inbox: up to 5 stories. page3.feeds: up to 6 stories. page4.worthWatching: up to 2 short items.
-- funFact: one short interesting line unrelated to the main stories, but it must ALSO be grounded in one of the provided sources (cite it in spirit even though funFact has no sourceIds field) — do not invent it either.
-- Write real headlines and original prose, not copied source text verbatim.
+1. Every fact in every story MUST come from the provided source text. Never invent facts, numbers, quotes, or events not present in the sources. If a source is thin, write a shorter story rather than padding with invented detail.
+2. Every story's sourceIds must list the item ID(s) it draws from.
+3. Word budgets (soft targets, stay close): lead ~${WORD_BUDGETS.lead}w, each brief ~${WORD_BUDGETS.brief}w, each inbox item ~${WORD_BUDGETS.inboxItem}w, each feed item ~${WORD_BUDGETS.feedItem}w, deep dive ~${WORD_BUDGETS.deepDive}w.
+4. Do NOT state or imply any causal, temporal, or thematic connection between two separate source items (e.g. "just as X happens, Y also happens", "this comes right as Z") unless a SINGLE source item explicitly states that connection itself. Treat each source item as independent unless its own text says otherwise. This applies even in the deep-dive story, which may cover multiple items — synthesize their individual content, but do not invent a narrative link between them that none of them actually states.
+5. If a source item's text is short, vague, or has little real content (for example: a forwarded email with no article body, just a one-line note), write a SHORT, HONEST item that states only what is literally known. Do not invent interpretive claims, "trend" framing, or narrative substance beyond what the text actually contains. A two-sentence honest item is correct; a padded paragraph of invented insight is not.
+6. Prefer putting items with source=email into page2 (inbox), source=rss/youtube into page3 (feeds), and a source=youtube item into worthWatching if one fits well — but use editorial judgment on final placement and importance, not a rigid rule.
+7. page2.inbox: up to 5 stories. page3.feeds: up to 6 stories. page4.worthWatching: up to 2 short items.
+8. funFact: one short interesting line unrelated to the main stories, but it must ALSO be grounded in one of the provided sources — do not invent it either.
+9. Write real headlines and original prose, not copied source text verbatim.
 
 Call the write_edition tool with the complete result, nothing else.`;
 
+async function writeEdition(
+  reader: Reader,
+  selected: SourceItem[],
+  date: string
+): Promise<{ edition: Edition; usage: ApiCallUsage }> {
   const userText = [
+    `Reader name: ${reader.name}`,
+    `Newspaper title: "The ${reader.name.split(" ")[0]} Daily"`,
+    `Reader tone: ${reader.tone}`,
     `Reader interests: ${reader.interests.join(", ")}`,
     `Selected source items:`,
     ``,
@@ -139,7 +206,7 @@ Call the write_edition tool with the complete result, nothing else.`;
     // max_tokens is a ceiling, not a cost — raising it doesn't charge for
     // tokens the model doesn't actually generate.
     max_tokens: 8192,
-    system: [{ type: "text", text: system, cache_control: { type: "ephemeral" } }],
+    system: [{ type: "text", text: WRITE_SYSTEM, cache_control: { type: "ephemeral" } }],
     messages: [{ role: "user", content: userText }],
     tools: [
       {
@@ -180,15 +247,27 @@ Call the write_edition tool with the complete result, nothing else.`;
     tool_choice: { type: "tool", name: "write_edition" },
   });
 
+  // Same fix as selectItems: capture usage before anything that could throw.
+  // This is the exact case a real run hit — validateEdition threw on a
+  // missing sourceIds field, and this already-billed Sonnet call's usage
+  // was silently lost because it was computed inline in the old return
+  // statement, after validateEdition (which never got to run).
+  const usage = usageFrom("write", MODEL_SONNET, response);
+
   if (response.stop_reason !== "tool_use") {
-    throw new Error(`writeEdition: unexpected stop_reason "${response.stop_reason}"`);
+    throw new EditorialStageError(`writeEdition: unexpected stop_reason "${response.stop_reason}"`, [usage]);
   }
   const toolUse = response.content.find((b) => b.type === "tool_use");
-  if (!toolUse || toolUse.type !== "tool_use") throw new Error("writeEdition: no tool_use block in response");
+  if (!toolUse || toolUse.type !== "tool_use") throw new EditorialStageError("writeEdition: no tool_use block in response", [usage]);
 
   const draft = toolUse.input as Omit<Edition, "readerCode" | "date" | "isFallback">;
   const edition: Edition = { ...draft, readerCode: reader.readerCode, date, isFallback: false };
-  return validateEdition(edition); // tool_choice forcing doesn't guarantee 100% schema compliance
+  try {
+    return { edition: validateEdition(edition), usage };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    throw new EditorialStageError(message, [usage]);
+  }
 }
 
 // Claude's tool-use output isn't hard-guaranteed to satisfy every "required"
@@ -237,14 +316,14 @@ export interface FactCheckRevision {
   after: string;
 }
 
+const FACTCHECK_SYSTEM = `You are a fact-checker. Given a written story and its cited source text, verify every claim in the story is supported by the source. If everything is supported, return the body unchanged. If anything is unsupported (invented facts, numbers, quotes not in the source), return a revised body with those parts removed or softened to only what's supported. Call the fact_check tool, nothing else.`;
+
 async function factCheckStory(
   story: Story,
   itemsById: Map<string, SourceItem>
-): Promise<{ story: Story; revised: boolean; before?: string }> {
+): Promise<{ story: Story; revised: boolean; before?: string; usage?: ApiCallUsage }> {
   const sources = story.sourceIds.map((id) => itemsById.get(id)).filter((i): i is SourceItem => Boolean(i));
-  if (sources.length === 0) return { story, revised: false }; // nothing to check against
-
-  const system = `You are a fact-checker. Given a written story and its cited source text, verify every claim in the story is supported by the source. If everything is supported, return the body unchanged. If anything is unsupported (invented facts, numbers, quotes not in the source), return a revised body with those parts removed or softened to only what's supported. Call the fact_check tool, nothing else.`;
+  if (sources.length === 0) return { story, revised: false }; // nothing to check against, no API call made
 
   const userText = [
     `Story headline: ${story.headline}`,
@@ -257,7 +336,7 @@ async function factCheckStory(
   const response = await client().messages.create({
     model: MODEL_HAIKU,
     max_tokens: 1024,
-    system: [{ type: "text", text: system, cache_control: { type: "ephemeral" } }],
+    system: [{ type: "text", text: FACTCHECK_SYSTEM, cache_control: { type: "ephemeral" } }],
     messages: [{ role: "user", content: userText }],
     tools: [
       {
@@ -276,21 +355,23 @@ async function factCheckStory(
     tool_choice: { type: "tool", name: "fact_check" },
   });
 
+  const usage = usageFrom("factcheck", MODEL_HAIKU, response); // capture before any throw, same fix as select/write
+
   if (response.stop_reason !== "tool_use") {
-    throw new Error(`factCheckStory: unexpected stop_reason "${response.stop_reason}"`);
+    throw new EditorialStageError(`factCheckStory: unexpected stop_reason "${response.stop_reason}"`, [usage]);
   }
   const toolUse = response.content.find((b) => b.type === "tool_use");
-  if (!toolUse || toolUse.type !== "tool_use") throw new Error("factCheckStory: no tool_use block in response");
+  if (!toolUse || toolUse.type !== "tool_use") throw new EditorialStageError("factCheckStory: no tool_use block in response", [usage]);
 
   const result = toolUse.input as { fullySupported: boolean; revisedBody: string };
-  if (result.fullySupported) return { story, revised: false };
-  return { story: { ...story, body: result.revisedBody }, revised: true, before: story.body };
+  if (result.fullySupported) return { story, revised: false, usage };
+  return { story: { ...story, body: result.revisedBody }, revised: true, before: story.body, usage };
 }
 
 async function factCheckEdition(
   edition: Edition,
   itemsById: Map<string, SourceItem>
-): Promise<{ edition: Edition; stats: FactCheckStats; revisions: FactCheckRevision[] }> {
+): Promise<{ edition: Edition; stats: FactCheckStats; revisions: FactCheckRevision[]; usage: ApiCallUsage[] }> {
   const allStories: { path: string; story: Story }[] = [
     { path: "page1.lead", story: edition.page1.lead },
     { path: "page1.briefs.0", story: edition.page1.briefs[0] },
@@ -301,18 +382,31 @@ async function factCheckEdition(
     ...edition.page4.worthWatching.map((s, i) => ({ path: `page4.worthWatching.${i}`, story: s })),
   ];
 
-  const results = await Promise.all(allStories.map((s) => factCheckStory(s.story, itemsById)));
+  // allSettled (not all): one story's fact-check call failing must not
+  // discard the whole edition (and the write stage's real, already-billed
+  // cost with it) — fall back to that single story's unrevised original
+  // instead, same "no reader skipped" philosophy applied at sub-stage level.
+  const settled = await Promise.allSettled(allStories.map((s) => factCheckStory(s.story, itemsById)));
 
   // Audit trail: WHAT changed, not just how many — so a high revision rate
   // can actually be inspected instead of just trusted as a number.
   const revisions: FactCheckRevision[] = [];
-  results.forEach((r, i) => {
+  const usage: ApiCallUsage[] = [];
+  const resultStories: Story[] = settled.map((s, i) => {
+    if (s.status === "rejected") {
+      const err = s.reason;
+      if (err instanceof EditorialStageError) usage.push(...err.partialUsage.map((u) => ({ ...u, stage: `factcheck:${allStories[i].path}` })));
+      console.warn(`factCheckEdition: fact-check failed for ${allStories[i].path} (${String(err)}) — keeping the unrevised original`);
+      return allStories[i].story;
+    }
+    const r = s.value;
+    if (r.usage) usage.push({ ...r.usage, stage: `factcheck:${allStories[i].path}` });
     if (r.revised && r.before !== undefined) {
       revisions.push({ path: allStories[i].path, headline: allStories[i].story.headline, before: r.before, after: r.story.body });
     }
+    return r.story;
   });
-
-  const byPath = new Map(allStories.map((s, i) => [s.path, results[i].story]));
+  const byPath = new Map(allStories.map((s, i) => [s.path, resultStories[i]]));
   const revised: Edition = {
     ...edition,
     page1: { lead: byPath.get("page1.lead")!, briefs: [byPath.get("page1.briefs.0")!, byPath.get("page1.briefs.1")!] },
@@ -325,7 +419,7 @@ async function factCheckEdition(
     },
   };
 
-  return { edition: revised, stats: { totalStories: allStories.length, revisedStories: revisions.length }, revisions };
+  return { edition: revised, stats: { totalStories: allStories.length, revisedStories: revisions.length }, revisions, usage };
 }
 
 // --- Orchestrator ---
@@ -334,11 +428,31 @@ export async function buildAIEdition(
   reader: Reader,
   items: SourceItem[],
   date?: string
-): Promise<{ edition: Edition; factCheckStats: FactCheckStats; factCheckRevisions: FactCheckRevision[] }> {
+): Promise<{
+  edition: Edition;
+  factCheckStats: FactCheckStats;
+  factCheckRevisions: FactCheckRevision[];
+  usage: ApiCallUsage[];
+}> {
   const resolvedDate = date ?? new Date().toISOString().slice(0, 10);
-  const selected = await selectItems(reader, items);
-  const written = await writeEdition(reader, selected, resolvedDate);
-  const itemsById = new Map(items.map((i) => [i.id, i]));
-  const { edition, stats, revisions } = await factCheckEdition(written, itemsById);
-  return { edition, factCheckStats: stats, factCheckRevisions: revisions };
+  const usageAcc: ApiCallUsage[] = [];
+  try {
+    const { selected, usage: selectUsage } = await selectItems(reader, items);
+    usageAcc.push(selectUsage);
+    const { edition: written, usage: writeUsage } = await writeEdition(reader, selected, resolvedDate);
+    usageAcc.push(writeUsage);
+    const itemsById = new Map(items.map((i) => [i.id, i]));
+    // factCheckEdition never throws (Promise.allSettled internally) — its
+    // usage is already complete regardless of individual story failures.
+    const { edition, stats, revisions, usage: factCheckUsage } = await factCheckEdition(written, itemsById);
+    usageAcc.push(...factCheckUsage);
+    return { edition, factCheckStats: stats, factCheckRevisions: revisions, usage: usageAcc };
+  } catch (err) {
+    // selectItems/writeEdition throw EditorialStageError carrying the usage
+    // from their OWN (failed) call — merge it with whatever earlier stages
+    // already succeeded and billed, so nothing gets silently lost.
+    if (err instanceof EditorialStageError) usageAcc.push(...err.partialUsage);
+    const message = err instanceof Error ? err.message : String(err);
+    throw new EditorialStageError(message, usageAcc);
+  }
 }

@@ -25,31 +25,31 @@
     "passed": true
   },
   {
-    "name": "sourceId-valid:0:Claude Plays Scientist, and the AI Arms ",
+    "name": "sourceId-valid:0:AI Race Goes Full Geopolitical: Ukraine,",
     "passed": true
   },
   {
-    "name": "sourceId-valid:1:China Builds Data Centres at 'China Spee",
+    "name": "sourceId-valid:1:Trump-Xi Meeting: What's at Stake",
     "passed": true
   },
   {
-    "name": "sourceId-valid:2:Trump and Xi's Big Meeting: AI on the Ag",
+    "name": "sourceId-valid:2:YouTube's AI Now Does the Algorithm-Chas",
     "passed": true
   },
   {
-    "name": "sourceId-valid:3:Print Media's Comeback Story",
+    "name": "sourceId-valid:3:Print Media's Comeback, Flagged for the ",
     "passed": true
   },
   {
-    "name": "sourceId-valid:4:Teams Cut Build Times 40% by Ditching Sh",
+    "name": "sourceId-valid:4:Dev Digest: Teams Ditch Shared CI Runner",
     "passed": true
   },
   {
-    "name": "sourceId-valid:5:YouTube's New AI Tools Do the Job For Yo",
+    "name": "sourceId-valid:5:Blue Yeti 2 Finally Fixes the Original's",
     "passed": true
   },
   {
-    "name": "sourceId-valid:6:Blue Yeti 2 Mic Adjusts Itself to You",
+    "name": "sourceId-valid:6:McDonald's Tests Ads on Drive-Thru Scree",
     "passed": true
   },
   {
@@ -57,19 +57,15 @@
     "passed": true
   },
   {
-    "name": "sourceId-valid:8:McDonald's Tests Ads on Drive-Thru Scree",
+    "name": "sourceId-valid:8:Inside Gemma 4: Google's Latest Open Mod",
     "passed": true
   },
   {
-    "name": "sourceId-valid:9:Anthropic's Wet Lab Debut: Real Science ",
+    "name": "sourceId-valid:9:Gemma 4 Family, Explained",
     "passed": true
   },
   {
-    "name": "sourceId-valid:10:Google Breaks Down the Gemma 4 Model Fam",
-    "passed": true
-  },
-  {
-    "name": "sourceId-valid:11:Inside Gemma 4 12B's Encoder-Free Design",
+    "name": "sourceId-valid:10:The Encoder-Free 12B Model, Explained",
     "passed": true
   },
   {
@@ -121,10 +117,6 @@
     "passed": true
   },
   {
-    "name": "headline-length:11",
-    "passed": true
-  },
-  {
     "name": "no-sensitive-content:0",
     "passed": true
   },
@@ -169,10 +161,6 @@
     "passed": true
   },
   {
-    "name": "no-sensitive-content:11",
-    "passed": true
-  },
-  {
     "name": "qr-url-valid:0:0",
     "passed": true
   },
@@ -185,6 +173,14 @@
     "passed": true
   },
   {
+    "name": "qr-url-valid:0:3",
+    "passed": true
+  },
+  {
+    "name": "qr-url-valid:0:4",
+    "passed": true
+  },
+  {
     "name": "qr-url-valid:1:0",
     "passed": true
   },
@@ -194,10 +190,6 @@
   },
   {
     "name": "qr-url-valid:2:0",
-    "passed": true
-  },
-  {
-    "name": "qr-url-valid:2:1",
     "passed": true
   },
   {
@@ -217,19 +209,15 @@
     "passed": true
   },
   {
+    "name": "qr-url-valid:8:1",
+    "passed": true
+  },
+  {
     "name": "qr-url-valid:9:0",
     "passed": true
   },
   {
-    "name": "qr-url-valid:9:1",
-    "passed": true
-  },
-  {
     "name": "qr-url-valid:10:0",
-    "passed": true
-  },
-  {
-    "name": "qr-url-valid:11:0",
     "passed": true
   },
   {
@@ -265,10 +253,6 @@
     "passed": true
   },
   {
-    "name": "word-budget:page3.feeds.3",
-    "passed": true
-  },
-  {
     "name": "word-budget:page4.deepDive",
     "passed": true
   },
@@ -283,6 +267,6 @@
   {
     "name": "fact-check-removal-rate",
     "passed": false,
-    "detail": "5/12 stories needed a fact-check revision (42%, limit 30%)"
+    "detail": "5/11 stories needed a fact-check revision (45%, limit 30%)"
   }
 ]

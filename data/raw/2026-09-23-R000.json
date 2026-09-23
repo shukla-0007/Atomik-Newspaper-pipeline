@@ -1,11 +1,11 @@
 [
   {
-    "id": "1avnkep",
+    "id": "tbusrj",
     "source": "rss",
     "readerId": "R000",
     "url": "https://www.bbc.co.uk/news/articles/cqvgyjy23ggjo?at_medium=RSS&at_campaign=rss",
     "author": "BBC World News",
-    "publishedAt": "2026-09-23T17:34:44.000Z",
+    "publishedAt": "2026-09-23T18:15:31.000Z",
     "title": "Iran's president tells Trump it will never 'bend the knee'",
     "text": "Masoud Pezeshkian's defiant speech to the UN comes after the US president threatened to \"annihilate\" Iran if a peace deal is not agreed soon."
   },
@@ -50,12 +50,12 @@
     "text": "Bryan Seaver, who announced Parton's death to the world, is accused of trying to extort her estate."
   },
   {
-    "id": "av0p6o",
+    "id": "14iaclc",
     "source": "rss",
     "readerId": "R000",
     "url": "https://www.bbc.co.uk/news/articles/cm98626n260yo?at_medium=RSS&at_campaign=rss",
     "author": "BBC World News",
-    "publishedAt": "2026-09-23T18:03:35.000Z",
+    "publishedAt": "2026-09-23T18:13:52.000Z",
     "title": "Harvey Weinstein sentenced to 15 years in prison for sexual assault",
     "text": "In court, Miriam Haley said the assault had a \"devastating effect on my life and sense of security that may never go away\"."
   },
@@ -280,16 +280,6 @@
     "text": "Delegations from across the world attended the United Nations General Assembly in New York."
   },
   {
-    "id": "vy4veq",
-    "source": "rss",
-    "readerId": "R000",
-    "url": "https://www.theverge.com/ai-artificial-intelligence/999470/anthropic-biolab-claude-crispr",
-    "author": "Robert Hart",
-    "publishedAt": "2026-09-23T18:00:00.000Z",
-    "title": "Anthropic&#8217;s biolab made a discovery it&#8217;s comparing to Crispr",
-    "text": "Anthropic says its AI Claude has \"autonomously discovered\" a new enzyme system similar to machinery behind the powerful gene-editing tool Crispr. It's the first result from Anthropic's newly-launched wet lab and an early test of Claude's usefulness for science as the company prepares to go public. The company says Claude found the enzyme system after searching through a massive database of DNA sequences, adding that its scientists' involvement was limited to the initial prompt and lab work. Over 21 hours, Anthropic said nearly 950 Claude agents worked through 210 million tokens before one spotted an unusual repeating pattern in the datas … Read the full story at The Verge."
-  },
-  {
     "id": "rd39ns",
     "source": "rss",
     "readerId": "R000",
@@ -378,6 +368,16 @@
     "publishedAt": "2026-09-23T13:52:39.000Z",
     "title": "McDonald’s is testing ads on its drive-thru menus",
     "text": "McDonald's is putting ads on its drive-thru menu as part of a \"limited\" pilot at company-owned restaurants, according to a report from Bloomberg. Drive-thru locations included in the test will show ads from other brands on digital menu boards after a customer places their order, which they'll see while they wait for their meal. In a statement to Bloomberg, a McDonald's spokesperson says the test allows the company to explore \"ways to share post-purchase content that customers may find helpful, relevant, or interesting.\" As noted by Bloomberg, selling ads on McDonald's menu boards could open up another stream of revenue for the company, whi … Read the full story at The Verge."
+  },
+  {
+    "id": "zrx62g",
+    "source": "rss",
+    "readerId": "R000",
+    "url": "https://www.theverge.com/games/999268/control-resonant-review-ps5-xbox",
+    "author": "Andrew Webster",
+    "publishedAt": "2026-09-23T13:45:00.000Z",
+    "title": "Nobody does it like Remedy",
+    "text": "Video games have given us plenty of ways to traverse huge open worlds, but none have felt quite as oddly exhilarating as manipulating gravity in Control Resonant's twisted version of New York City. It's a game that lets you flip, twist, and fly through the air while exploring settings that look ripped out of Inception. It's as if you mashed up the meta storytelling of House of Leaves with the inventive platforming of Super Mario Galaxy and somehow turned it into a coherent experience. That strange combination is just the latest example of developer Remedy making games like nobody else out there. Resonant is a sequel to 2019's Control - thou … Read the full story at The Verge."
   },
   {
     "id": "cvrxob",

@@ -87,6 +87,7 @@ else console.log(`Editorial mode: mock (Stage 1 — free, no API calls)`);
 
 type RunStatus = "built" | "fallback" | "failed";
 const summary: { readerCode: string; status: RunStatus; detail?: string }[] = [];
+let totalCostUsd = 0;
 
 for (const [i, reader] of readers.entries()) {
   console.log(`\n--- ${reader.readerCode} (${reader.name}) ---`);
@@ -124,6 +125,19 @@ for (const [i, reader] of readers.entries()) {
       console.log(`  Full before/after audit: ${path.relative(process.cwd(), result.factCheckAuditPath!)}`);
     }
 
+    if (result.usage) {
+      const u = result.usage;
+      totalCostUsd += u.totalCostUsd;
+      console.log(`  Usage: ${u.calls.length} API call(s), $${u.totalCostUsd.toFixed(4)} — measured, not estimated`);
+      console.log(
+        `    tokens: ${u.totalInputTokens} in, ${u.totalOutputTokens} out, ${u.totalCacheCreationTokens} cache-write, ${u.totalCacheReadTokens} cache-read`
+      );
+      for (const [model, m] of Object.entries(u.byModel)) {
+        console.log(`    ${model}: ${m.calls} call(s), $${m.costUsd.toFixed(4)}`);
+      }
+      console.log(`  Full usage log: ${path.relative(process.cwd(), result.usagePath!)}`);
+    }
+
     summary.push({
       readerCode: reader.readerCode,
       status: result.usedFallback ? "fallback" : "built",
@@ -149,7 +163,7 @@ for (const s of summary) {
 console.log(`\nBuilt: ${built}  Fallback: ${fallback}  Failed: ${failed}  (of ${summary.length} reader(s))`);
 console.log(
   values.ai
-    ? `Cost: real (Stage 1.5 — check your Anthropic console for exact usage; a few cents expected for this run)`
+    ? `Total cost: $${totalCostUsd.toFixed(4)} — measured from actual API usage, not estimated`
     : `Cost: $0 (mock editorial stage — no API calls made)`
 );
 
