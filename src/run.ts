@@ -1,71 +1,121 @@
-// Manual run entry point (Stage 1 / Step 9 will flesh this out into the real CLI).
-// Currently exercises whatever stages are implemented so far and reports status
-// for the rest.
+// Stage 1 / Step 9: the manual run entry point, per the brief's
+// `run --date --readers R007,R012` pattern for regenerating specific papers.
+// Loops over every active reader by default (or just the ones named via
+// --readers), runs the full pipeline for each with fallback protection
+// (Step 8), and prints a brief/fallback/failed summary — the Stage 1
+// equivalent of the brief's operator alert (no cost line yet: no LLM spend
+// exists until Stage 1.5).
 //
-// SIMULATE_FAILURE=ingest|editorial env var forces that stage to throw, to
-// prove the Step 8 fallback path actually triggers rather than just trusting
-// it would. Never set this outside manual testing.
+// SIMULATE_FAILURE=ingest|editorial env var forces that stage to throw for
+// the FIRST reader in the run, to verify the fallback path still triggers.
+// Documented test-only hook — never set outside manual testing.
 
-import { loadReader } from "./lib/readers.js";
-import { runPipelineForReader } from "./lib/pipeline.js";
+import { parseArgs } from "node:util";
 import path from "node:path";
+import { loadAllReaders, loadActiveReaders } from "./lib/readers.js";
+import { runPipelineForReader } from "./lib/pipeline.js";
+import type { Reader } from "./types/index.js";
 
-const TEST_READER_CODE = "R000";
+const HELP = `Usage: npm run run -- [--readers R000,R007] [--date YYYY-MM-DD]
 
-const steps = [
-  { n: 1, name: "Project scaffold", done: true },
-  { n: 2, name: "RSS ingestion module", done: true },
-  { n: 3, name: "Local email intake stub", done: true },
-  { n: 4, name: "Local reader record", done: true },
-  { n: 5, name: "Mock editorial stage", done: true },
-  { n: 6, name: "Rendering pipeline (Playwright PDF)", done: true },
-  { n: 7, name: "Automated checks", done: true },
-  { n: 8, name: "Fallback-edition logic", done: true },
-  { n: 9, name: "Manual run entry point (full CLI)", done: false },
-];
+  --readers   Comma-separated reader codes to regenerate. Defaults to every
+              active reader (data/readers/*.json with status: "active").
+  --date      Label the output with this date instead of today. Note: Stage 1
+              always fetches LIVE current sources — this relabels a fresh
+              fetch, it does not replay a genuinely past night's data (that
+              needs persisted nightly archives, a Stage 2 item).
+  --help      Show this message.
+`;
 
-console.log("Newspaper MVP — Stage 1 scaffold status\n");
-for (const s of steps) {
-  console.log(`  [${s.done ? "x" : " "}] Step ${s.n}: ${s.name}`);
+const { values } = parseArgs({
+  options: {
+    readers: { type: "string" },
+    date: { type: "string" },
+    help: { type: "boolean", short: "h" },
+  },
+});
+
+if (values.help) {
+  console.log(HELP);
+  process.exit(0);
 }
 
-console.log(`\nLoading reader record: ${TEST_READER_CODE}`);
-const reader = await loadReader(TEST_READER_CODE);
-console.log(`  ${reader.name} (${reader.readerCode}) — status: ${reader.status}`);
+const requestedCodes = values.readers
+  ?.split(",")
+  .map((s) => s.trim())
+  .filter(Boolean);
 
-const simulateFailure = process.env.SIMULATE_FAILURE as "ingest" | "editorial" | undefined;
-if (simulateFailure) {
-  console.log(`\n[TEST MODE] Simulating a ${simulateFailure} failure to verify fallback logic...`);
+let readers: Reader[];
+if (requestedCodes && requestedCodes.length > 0) {
+  const all = await loadAllReaders();
+  const missing = requestedCodes.filter((code) => !all.some((r) => r.readerCode === code));
+  if (missing.length > 0) {
+    console.error(`No reader record found for: ${missing.join(", ")} (looked in data/readers/*.json)`);
+    process.exit(1);
+  }
+  readers = requestedCodes.map((code) => all.find((r) => r.readerCode === code)!);
+} else {
+  readers = await loadActiveReaders();
 }
 
-const result = await runPipelineForReader(reader, { simulateFailure });
-
-console.log(`\nEdition for ${result.edition.readerCode} (${result.edition.date}) — ${result.usedFallback ? "FALLBACK" : "primary"}:`);
-if (result.usedFallback) {
-  console.log(`  Fallback reason: ${result.fallbackReason}`);
+if (readers.length === 0) {
+  console.error("No readers to run (no active readers, and none named via --readers). Nothing to do.");
+  process.exit(1);
 }
-console.log(`  page1.lead: "${result.edition.page1.lead.headline}"`);
-console.log(`  page1.briefs: ${result.edition.page1.briefs.map((s) => `"${s.headline}"`).join(", ")}`);
-console.log(`  page2.inbox: ${result.edition.page2.inbox.length} stor${result.edition.page2.inbox.length === 1 ? "y" : "ies"}`);
-console.log(`  page3.feeds: ${result.edition.page3.feeds.length} stor${result.edition.page3.feeds.length === 1 ? "y" : "ies"}`);
-console.log(`  page4.deepDive: "${result.edition.page4.deepDive.headline}"`);
-console.log(`  page4.worthWatching: ${result.edition.page4.worthWatching.length} item(s)`);
 
-console.log(`\nPDF: ${path.relative(process.cwd(), result.pdfPath)} — ${result.pageCount} page(s)`);
-console.log(`Edition JSON: ${path.relative(process.cwd(), result.editionPath)}`);
+console.log(`Newspaper MVP — running ${readers.length} reader(s): ${readers.map((r) => r.readerCode).join(", ")}`);
+if (values.date) console.log(`Date label: ${values.date}`);
 
-const failed = result.checks.filter((c) => !c.passed && !c.skipped);
-const skipped = result.checks.filter((c) => c.skipped);
-const passed = result.checks.filter((c) => c.passed && !c.skipped);
-console.log(`\nChecks: ${passed.length} passed, ${failed.length} failed, ${skipped.length} skipped (of ${result.checks.length} total)`);
-if (failed.length > 0) {
-  console.log("  Failures:");
-  for (const c of failed) console.log(`    - ${c.name}: ${c.detail}`);
+type RunStatus = "built" | "fallback" | "failed";
+const summary: { readerCode: string; status: RunStatus; detail?: string }[] = [];
+
+for (const [i, reader] of readers.entries()) {
+  console.log(`\n--- ${reader.readerCode} (${reader.name}) ---`);
+
+  // Test-only: only the first reader in the run gets the simulated failure,
+  // so a multi-reader run also proves OTHER readers are unaffected by one
+  // reader's failure (per the brief: "even if some readers fail").
+  const simulateFailure =
+    i === 0 ? (process.env.SIMULATE_FAILURE as "ingest" | "editorial" | undefined) : undefined;
+  if (simulateFailure) {
+    console.log(`[TEST MODE] Simulating a ${simulateFailure} failure for this reader only...`);
+  }
+
+  try {
+    const result = await runPipelineForReader(reader, { simulateFailure, date: values.date });
+
+    console.log(`  Status: ${result.usedFallback ? "FALLBACK" : "built"}${result.fallbackReason ? ` (${result.fallbackReason})` : ""}`);
+    console.log(`  PDF: ${path.relative(process.cwd(), result.pdfPath)} — ${result.pageCount} page(s)`);
+
+    const failedChecks = result.checks.filter((c) => !c.passed && !c.skipped);
+    console.log(`  Checks: ${result.checks.length - failedChecks.length}/${result.checks.length} passed`);
+    if (failedChecks.length > 0) {
+      for (const c of failedChecks) console.log(`    FAIL ${c.name}: ${c.detail}`);
+    }
+
+    summary.push({
+      readerCode: reader.readerCode,
+      status: result.usedFallback ? "fallback" : "built",
+      detail: result.fallbackReason,
+    });
+  } catch (err) {
+    // Should be unreachable — runPipelineForReader has its own fallback
+    // handling — but a per-reader catch here means one reader's totally
+    // unexpected crash still can't take down the rest of the night's run.
+    console.error(`  UNEXPECTED FAILURE for ${reader.readerCode}: ${String(err)}`);
+    summary.push({ readerCode: reader.readerCode, status: "failed", detail: String(err) });
+  }
 }
-console.log(`Checks JSON: ${path.relative(process.cwd(), result.checksPath)}`);
 
-console.log(
-  result.usedFallback
-    ? "\nFallback path exercised successfully — reader was NOT skipped despite the simulated failure."
-    : "\nNext: Step 9 (manual run entry point — full CLI)."
-);
+const built = summary.filter((s) => s.status === "built").length;
+const fallback = summary.filter((s) => s.status === "fallback").length;
+const failed = summary.filter((s) => s.status === "failed").length;
+
+console.log(`\n=== Run summary ===`);
+for (const s of summary) {
+  console.log(`  ${s.readerCode}: ${s.status}${s.detail ? ` — ${s.detail}` : ""}`);
+}
+console.log(`\nBuilt: ${built}  Fallback: ${fallback}  Failed: ${failed}  (of ${summary.length} reader(s))`);
+console.log(`Cost: $0 (Stage 1 — no LLM calls yet; that's Stage 1.5)`);
+
+if (failed > 0) process.exitCode = 1;

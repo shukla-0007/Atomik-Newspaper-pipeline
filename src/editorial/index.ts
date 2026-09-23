@@ -70,6 +70,7 @@ interface AssembleOptions {
   feedFilter: (item: SourceItem) => boolean;
   worthWatchingFilter: (item: SourceItem) => boolean;
   funFact: string;
+  date?: string; // YYYY-MM-DD label override; defaults to today. See buildEdition's date param docs.
 }
 
 function assembleEdition(reader: Reader, items: SourceItem[], opts: AssembleOptions): Edition {
@@ -118,7 +119,7 @@ function assembleEdition(reader: Reader, items: SourceItem[], opts: AssembleOpti
 
   return {
     readerCode: reader.readerCode,
-    date: new Date().toISOString().slice(0, 10),
+    date: opts.date ?? new Date().toISOString().slice(0, 10),
     page1: {
       lead: leadItem ? toStory(leadItem, "lead", WORD_BUDGETS.lead) : placeholderStory,
       briefs,
@@ -140,7 +141,7 @@ function assembleEdition(reader: Reader, items: SourceItem[], opts: AssembleOpti
   };
 }
 
-export async function buildEdition(reader: Reader, items: SourceItem[]): Promise<Edition> {
+export async function buildEdition(reader: Reader, items: SourceItem[], date?: string): Promise<Edition> {
   return assembleEdition(reader, items, {
     isFallback: false,
     inboxFilter: (i) => i.source === "email",
@@ -148,10 +149,11 @@ export async function buildEdition(reader: Reader, items: SourceItem[]): Promise
     worthWatchingFilter: (i) => i.source === "youtube",
     funFact:
       "This edition was built by the Stage 1 mock editorial stage — no AI was used to select or write this content.",
+    date,
   });
 }
 
-export async function buildFallbackEdition(reader: Reader, items: SourceItem[]): Promise<Edition> {
+export async function buildFallbackEdition(reader: Reader, items: SourceItem[], date?: string): Promise<Edition> {
   // Restrict to shared/non-personal sources only — mirrors the brief's rule
   // that the fallback edition uses only shared (Exa+X, here: shared RSS)
   // data, never anything reader-specific that might be the thing that failed.
@@ -163,5 +165,6 @@ export async function buildFallbackEdition(reader: Reader, items: SourceItem[]):
     worthWatchingFilter: () => false, // no YouTube in the fallback pool
     funFact:
       "This is a fallback edition. Your personal sources were unavailable tonight, so this edition was built from general shared sources only — you're never skipped.",
+    date,
   });
 }

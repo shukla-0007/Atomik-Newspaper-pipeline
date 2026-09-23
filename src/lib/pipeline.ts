@@ -32,6 +32,12 @@ export interface PipelineOptions {
   // Test-only hooks to prove the fallback path actually triggers, rather
   // than just trusting it would. Never set outside test-fixtures/.
   simulateFailure?: "ingest" | "editorial";
+  // Labels the edition/output filenames with this date instead of today.
+  // Honest limitation: Stage 1 has no persisted per-night source archive,
+  // so this only relabels a fresh live fetch — it does NOT actually
+  // regenerate a genuinely past night's paper from that night's data. Real
+  // regeneration-from-history is a Stage 2 item once nightly runs persist.
+  date?: string;
 }
 
 function isCriticallyBroken(edition: Edition, pageCount: number): string | null {
@@ -88,12 +94,14 @@ export async function runPipelineForReader(
     if (options.simulateFailure === "editorial") {
       throw new Error("simulated editorial-stage failure (test-only)");
     }
-    edition = usedFallback ? await buildFallbackEdition(reader, items) : await buildEdition(reader, items);
+    edition = usedFallback
+      ? await buildFallbackEdition(reader, items, options.date)
+      : await buildEdition(reader, items, options.date);
   } catch (err) {
     console.warn(`pipeline(${reader.readerCode}): editorial stage failed (${String(err)}) — falling back`);
     usedFallback = true;
     fallbackReason = fallbackReason ?? `editorial stage failed: ${String(err)}`;
-    edition = await buildFallbackEdition(reader, items);
+    edition = await buildFallbackEdition(reader, items, options.date);
   }
 
   const pdfPath = path.join(outDir, `${edition.date}-${reader.readerCode}.pdf`);
@@ -104,7 +112,7 @@ export async function runPipelineForReader(
     console.warn(`pipeline(${reader.readerCode}): primary edition critically broken (${brokenReason}) — rebuilding as fallback`);
     usedFallback = true;
     fallbackReason = brokenReason;
-    edition = await buildFallbackEdition(reader, items);
+    edition = await buildFallbackEdition(reader, items, options.date);
     pageCount = await renderAndCount(edition, reader, items, pdfPath);
   }
 

@@ -1,0 +1,148 @@
+{
+  "readerCode": "R000",
+  "date": "2026-09-01",
+  "page1": {
+    "lead": {
+      "section": "lead",
+      "headline": "Fixing the Portobello Police Station Clock",
+      "dek": "[MOCK — unedited source excerpt, not written prose]",
+      "body": "Article URL: https://pointinthecloud.com/2026-04-11-211700.html Comments URL: https://news.ycombinator.com/item?id=49817469 Points: 20 # Comments: 3",
+      "sourceIds": [
+        "1uyjn0p"
+      ]
+    },
+    "briefs": [
+      {
+        "section": "brief",
+        "headline": "GPT-6 Astra has gained the ability to drive a car",
+        "dek": "[MOCK — unedited source excerpt, not written prose]",
+        "body": "Article URL: https://drivingbench.com/ Comments URL: https://news.ycombinator.com/item?id=49817404 Points: 3 # Comments: 0",
+        "sourceIds": [
+          "1p70d5e"
+        ]
+      },
+      {
+        "section": "brief",
+        "headline": "Strands Harness",
+        "dek": "[MOCK — unedited source excerpt, not written prose]",
+        "body": "Article URL: https://strandsagents.com/blog/introducing-strands-harness/ Comments URL: https://news.ycombinator.com/item?id=49817289 Points: 29 # Comments: 16",
+        "sourceIds": [
+          "qifzaz"
+        ]
+      }
+    ]
+  },
+  "page2": {
+    "inbox": [
+      {
+        "section": "inbox",
+        "headline": "Fwd: this article on print media comeback",
+        "dek": "[MOCK — unedited source excerpt, not written prose]",
+        "body": "Worth including in tomorrow's paper if there's space — relevant to what\nwe're building.",
+        "sourceIds": [
+          "1dwor17"
+        ]
+      },
+      {
+        "section": "inbox",
+        "headline": "Fwd: Weekly Dev Digest — Sept 22",
+        "dek": "[MOCK — unedited source excerpt, not written prose]",
+        "body": "Forwarding this, thought it was a good read.\n\n---------- Forwarded message ---------\nFrom: Dev Digest <hello@devdigest.example>\nSubject: Weekly Dev Digest — Sept 22\n\nThis week: three teams shipped major changes to their build pipelines\nby moving CI off shared runners onto dedicated per-repo queues, cutting\naverage build time by 40%. Full writeup and benchmarks inside.\n\nRead more: https://devdigest.example/issues/142",
+        "sourceIds": [
+          "8pih4p"
+        ]
+      }
+    ]
+  },
+  "page3": {
+    "feeds": [
+      {
+        "section": "feeds",
+        "headline": "Why is Hacker News like that?",
+        "dek": "[MOCK — unedited source excerpt, not written prose]",
+        "body": "Article URL: https://drewdevault.com/blog/Why-is-HN-like-that/ Comments URL: https://news.ycombinator.com/item?id=49817280 Points: 21 # Comments: 4",
+        "sourceIds": [
+          "ox1lju"
+        ]
+      },
+      {
+        "section": "feeds",
+        "headline": "Montreal adopts bylaw banning insults against police, municipal employees",
+        "dek": "[MOCK — unedited source excerpt, not written prose]",
+        "body": "Article URL: https://www.cbc.ca/news/canada/montreal/montreal-city-council-police-9.7352920 Comments URL: https://news.ycombinator.com/item?id=49816658 Points: 55 # Comments: 49",
+        "sourceIds": [
+          "1dz4nwp"
+        ]
+      },
+      {
+        "section": "feeds",
+        "headline": "Jev in practice: typed decisions, scoped authority",
+        "dek": "[MOCK — unedited source excerpt, not written prose]",
+        "body": "Article URL: https://tenuo.ai/blog/jev-scoped-authority Comments URL: https://news.ycombinator.com/item?id=49816487 Points: 23 # Comments: 4",
+        "sourceIds": [
+          "8oxmd7"
+        ]
+      },
+      {
+        "section": "feeds",
+        "headline": "Stripe's Knowledge AI Platform",
+        "dek": "[MOCK — unedited source excerpt, not written prose]",
+        "body": "Article URL: https://stripe.dev/blog/meet-stripes-knowledge-ai-platform Comments URL: https://news.ycombinator.com/item?id=49815982 Points: 63 # Comments: 31",
+        "sourceIds": [
+          "obni9t"
+        ]
+      },
+      {
+        "section": "feeds",
+        "headline": "Trump administration accuses banned media outlets of 'falsehoods' ahead of court hearing",
+        "dek": "[MOCK — unedited source excerpt, not written prose]",
+        "body": "The US Justice Department's response to a lawsuit filed by CNN, Politico and MS NOW also cites national security.",
+        "sourceIds": [
+          "1485j4r"
+        ]
+      },
+      {
+        "section": "feeds",
+        "headline": "The Price of Intelligence Is Falling Rapidly",
+        "dek": "[MOCK — unedited source excerpt, not written prose]",
+        "body": "Article URL: https://marginalrevolution.com/marginalrevolution/2026/09/the-price-of-intelligence-is-falling.html Comments URL: https://news.ycombinator.com/item?id=49815526 Points: 52 # Comments: 42",
+        "sourceIds": [
+          "t3rv2t"
+        ]
+      }
+    ]
+  },
+  "page4": {
+    "deepDive": {
+      "section": "deepDive",
+      "headline": "The GitHub wiki is an anti-pattern (2022)",
+      "dek": "[MOCK — unedited source excerpt, not written prose]",
+      "body": "Article URL: https://michaelheap.com/github-wiki-is-an-antipattern/ Comments URL: https://news.ycombinator.com/item?id=49815484 Points: 94 # Comments: 55",
+      "sourceIds": [
+        "110t7jk"
+      ]
+    },
+    "worthWatching": [
+      {
+        "section": "worthWatching",
+        "headline": "Gemma 4 12B: The Encoder-Free Model Explained",
+        "dek": "[MOCK — unedited source excerpt, not written prose]",
+        "body": "",
+        "sourceIds": [
+          "cvrxob"
+        ]
+      },
+      {
+        "section": "worthWatching",
+        "headline": "Understand the Gemma 4 model family",
+        "dek": "[MOCK — unedited source excerpt, not written prose]",
+        "body": "",
+        "sourceIds": [
+          "1qcxpuh"
+        ]
+      }
+    ],
+    "funFact": "This edition was built by the Stage 1 mock editorial stage — no AI was used to select or write this content."
+  },
+  "isFallback": false
+}
