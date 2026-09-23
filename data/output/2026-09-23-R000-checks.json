@@ -25,47 +25,59 @@
     "passed": true
   },
   {
-    "name": "sourceId-valid:0:AI Race Goes Full Geopolitical: Ukraine,",
+    "name": "sourceId-valid:0:Anthropic's Claude claims a CRISPR-like ",
     "passed": true
   },
   {
-    "name": "sourceId-valid:1:Trump-Xi Meeting: What's at Stake",
+    "name": "sourceId-valid:1:Sanders wants to ban 'superintelligence'",
     "passed": true
   },
   {
-    "name": "sourceId-valid:2:YouTube's AI Now Does the Algorithm-Chas",
+    "name": "sourceId-valid:2:OpenAI hands Ukraine cyber defense tools",
     "passed": true
   },
   {
-    "name": "sourceId-valid:3:Print Media's Comeback, Flagged for the ",
+    "name": "sourceId-valid:3:Fwd: this article on print media comebac",
     "passed": true
   },
   {
-    "name": "sourceId-valid:4:Dev Digest: Teams Ditch Shared CI Runner",
+    "name": "sourceId-valid:4:CI pipeline shakeup cuts build times 40%",
     "passed": true
   },
   {
-    "name": "sourceId-valid:5:Blue Yeti 2 Finally Fixes the Original's",
+    "name": "sourceId-valid:5:China builds AI data centers at 'China s",
     "passed": true
   },
   {
-    "name": "sourceId-valid:6:McDonald's Tests Ads on Drive-Thru Scree",
+    "name": "sourceId-valid:6:Inside China's remote AI engine rooms",
     "passed": true
   },
   {
-    "name": "sourceId-valid:7:Discord Will Now Guess Your Age Automati",
+    "name": "sourceId-valid:7:California cracks open the data center b",
     "passed": true
   },
   {
-    "name": "sourceId-valid:8:Inside Gemma 4: Google's Latest Open Mod",
+    "name": "sourceId-valid:8:Meta's new AI agent: a cute bear that sp",
     "passed": true
   },
   {
-    "name": "sourceId-valid:9:Gemma 4 Family, Explained",
+    "name": "sourceId-valid:9:YouTube's AI tools now do almost everyth",
     "passed": true
   },
   {
-    "name": "sourceId-valid:10:The Encoder-Free 12B Model, Explained",
+    "name": "sourceId-valid:10:Harvey Weinstein sentenced to 15 years",
+    "passed": true
+  },
+  {
+    "name": "sourceId-valid:11:Inside Google's frontier model strategy ",
+    "passed": true
+  },
+  {
+    "name": "sourceId-valid:12:Koray Kavukcuoglu talks frontier models ",
+    "passed": true
+  },
+  {
+    "name": "sourceId-valid:13:Gemma 4 12B explained: the encoder-free ",
     "passed": true
   },
   {
@@ -117,6 +129,18 @@
     "passed": true
   },
   {
+    "name": "headline-length:11",
+    "passed": true
+  },
+  {
+    "name": "headline-length:12",
+    "passed": true
+  },
+  {
+    "name": "headline-length:13",
+    "passed": true
+  },
+  {
     "name": "no-sensitive-content:0",
     "passed": true
   },
@@ -161,31 +185,23 @@
     "passed": true
   },
   {
+    "name": "no-sensitive-content:11",
+    "passed": true
+  },
+  {
+    "name": "no-sensitive-content:12",
+    "passed": true
+  },
+  {
+    "name": "no-sensitive-content:13",
+    "passed": true
+  },
+  {
     "name": "qr-url-valid:0:0",
     "passed": true
   },
   {
-    "name": "qr-url-valid:0:1",
-    "passed": true
-  },
-  {
-    "name": "qr-url-valid:0:2",
-    "passed": true
-  },
-  {
-    "name": "qr-url-valid:0:3",
-    "passed": true
-  },
-  {
-    "name": "qr-url-valid:0:4",
-    "passed": true
-  },
-  {
     "name": "qr-url-valid:1:0",
-    "passed": true
-  },
-  {
-    "name": "qr-url-valid:1:1",
     "passed": true
   },
   {
@@ -209,15 +225,31 @@
     "passed": true
   },
   {
-    "name": "qr-url-valid:8:1",
-    "passed": true
-  },
-  {
     "name": "qr-url-valid:9:0",
     "passed": true
   },
   {
     "name": "qr-url-valid:10:0",
+    "passed": true
+  },
+  {
+    "name": "qr-url-valid:11:0",
+    "passed": true
+  },
+  {
+    "name": "qr-url-valid:11:1",
+    "passed": true
+  },
+  {
+    "name": "qr-url-valid:11:2",
+    "passed": true
+  },
+  {
+    "name": "qr-url-valid:12:0",
+    "passed": true
+  },
+  {
+    "name": "qr-url-valid:13:0",
     "passed": true
   },
   {
@@ -253,6 +285,18 @@
     "passed": true
   },
   {
+    "name": "word-budget:page3.feeds.3",
+    "passed": true
+  },
+  {
+    "name": "word-budget:page3.feeds.4",
+    "passed": true
+  },
+  {
+    "name": "word-budget:page3.feeds.5",
+    "passed": true
+  },
+  {
     "name": "word-budget:page4.deepDive",
     "passed": true
   },
@@ -267,6 +311,6 @@
   {
     "name": "fact-check-removal-rate",
     "passed": false,
-    "detail": "5/11 stories needed a fact-check revision (45%, limit 30%)"
+    "detail": "6/14 stories needed a fact-check revision (43%, limit 30%)"
   }
 ]

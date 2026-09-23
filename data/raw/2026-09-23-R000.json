@@ -50,14 +50,14 @@
     "text": "Bryan Seaver, who announced Parton's death to the world, is accused of trying to extort her estate."
   },
   {
-    "id": "14iaclc",
+    "id": "1cmf8w2",
     "source": "rss",
     "readerId": "R000",
     "url": "https://www.bbc.co.uk/news/articles/cm98626n260yo?at_medium=RSS&at_campaign=rss",
     "author": "BBC World News",
-    "publishedAt": "2026-09-23T18:13:52.000Z",
+    "publishedAt": "2026-09-23T18:51:12.000Z",
     "title": "Harvey Weinstein sentenced to 15 years in prison for sexual assault",
-    "text": "In court, Miriam Haley said the assault had a \"devastating effect on my life and sense of security that may never go away\"."
+    "text": "Assault survivor Miriam Haley said the \"devastating effect on my life and sense of security that may never go away\"."
   },
   {
     "id": "14izop3",
@@ -280,6 +280,36 @@
     "text": "Delegations from across the world attended the United Nations General Assembly in New York."
   },
   {
+    "id": "4e9p47",
+    "source": "rss",
+    "readerId": "R000",
+    "url": "https://www.theverge.com/ai-artificial-intelligence/999526/meta-muse-ai-agent-hands-on-shopping",
+    "author": "Allison Johnson",
+    "publishedAt": "2026-09-23T19:00:00.000Z",
+    "title": "Meta’s AI agent is a cute little guy who’s great at spending my money",
+    "text": "An adorable little bear that wants to help you buy things. Modern life comes with an unending, auto-populating to-do list. It never ceases to amaze me how I can be doing nothing at all, minding my own business, and suddenly something needs to be taken care of. You're telling me a tree branch fell in the backyard and now I have to figure out what to do with it? The tree just assigned me homework? Oh, our trash collection company canceled our account out of nowhere and now I have to send email about it? Repeatedly? Totally unfair. These are the things that we've been told for years that AI will help us with. We'll all have a smart virtual assistant to triage and handle the tedious tasks we'd rather … Read the full story at The Verge."
+  },
+  {
+    "id": "1p0nf71",
+    "source": "rss",
+    "readerId": "R000",
+    "url": "https://www.theverge.com/policy/999412/data-center-water-electricity-disclosure-bills",
+    "author": "Justine Calma",
+    "publishedAt": "2026-09-23T18:22:57.000Z",
+    "title": "Data centers are black boxes, but California wants to change that ",
+    "text": "California Gov. Gavin Newsom signed a slate of bills on Monday that could finally give communities better data - and more say - on how data centers impact their electricity bills and water supply. As data centers invade a growing number of communities across the US, they've triggered protests over how the infrastructure underpinning AI might stress power grids and local water systems. That's fueled partly by concerns about how difficult it is to see just how much electricity or water they're actually gobbling up. California's new disclosure rules won't offer a full picture, but starting next year, data center operators will have to start s … Read the full story at The Verge."
+  },
+  {
+    "id": "vy4veq",
+    "source": "rss",
+    "readerId": "R000",
+    "url": "https://www.theverge.com/ai-artificial-intelligence/999470/anthropic-biolab-claude-crispr",
+    "author": "Robert Hart",
+    "publishedAt": "2026-09-23T18:00:00.000Z",
+    "title": "Anthropic&#8217;s biolab made a discovery it&#8217;s comparing to Crispr",
+    "text": "Anthropic says its AI Claude has \"autonomously discovered\" a new enzyme system similar to machinery behind the powerful gene-editing tool Crispr. It's the first result from Anthropic's newly-launched wet lab and an early test of Claude's usefulness for science as the company prepares to go public. The company says Claude found the enzyme system after searching through a massive database of DNA sequences, adding that its scientists' involvement was limited to the initial prompt and lab work. Over 21 hours, Anthropic said nearly 950 Claude agents worked through 210 million tokens before one spotted an unusual repeating pattern in the datas … Read the full story at The Verge."
+  },
+  {
     "id": "rd39ns",
     "source": "rss",
     "readerId": "R000",
@@ -348,36 +378,6 @@
     "publishedAt": "2026-09-23T14:30:00.000Z",
     "title": "YouTube is building AI creator tools that do almost everything for them",
     "text": "Part of the job of a content creator is to figure out how to get their work in front of the most people. Cracking - or fighting - the algorithm has historically been a frustration for creators, but YouTube is increasingly simply telling creators what they should do. At the annual creator-focused Made on YouTube event, the company announced updates to the suite of AI-powered creator tools it unveiled in 2025. In its initial iteration, the dashboard of creator tools included things like A/B testing for video thumbnails and a chatbot interface to query how content was performing. This year's update adds AI tools for more complex tasks. Perhap … Read the full story at The Verge."
-  },
-  {
-    "id": "snp6i3",
-    "source": "rss",
-    "readerId": "R000",
-    "url": "https://www.theverge.com/tech/999305/discord-updated-age-assurance-global-rollout",
-    "author": "Jess Weatherbed",
-    "publishedAt": "2026-09-23T14:27:49.000Z",
-    "title": "Discord will now automatically estimate your age",
-    "text": "Discord is rolling out a new global age assurance system, seven months after pausing its previous verification measures following backlash from users. Starting today in every country except Australia and the UK, Discord will automatically assign users to an estimated age group based on \"multiple account signals,\" with account restrictions placed on users believed to be between 13 and 17. The updates follow Discord slamming the brakes on its earlier age verification rollout in February in response to data privacy concerns. Its previous system required adults to verify themselves via video selfies or ID documentation, and faced criticism afte … Read the full story at The Verge."
-  },
-  {
-    "id": "fbmya2",
-    "source": "rss",
-    "readerId": "R000",
-    "url": "https://www.theverge.com/tech/999295/mcdonalds-drive-thru-menu-ads",
-    "author": "Emma Roth",
-    "publishedAt": "2026-09-23T13:52:39.000Z",
-    "title": "McDonald’s is testing ads on its drive-thru menus",
-    "text": "McDonald's is putting ads on its drive-thru menu as part of a \"limited\" pilot at company-owned restaurants, according to a report from Bloomberg. Drive-thru locations included in the test will show ads from other brands on digital menu boards after a customer places their order, which they'll see while they wait for their meal. In a statement to Bloomberg, a McDonald's spokesperson says the test allows the company to explore \"ways to share post-purchase content that customers may find helpful, relevant, or interesting.\" As noted by Bloomberg, selling ads on McDonald's menu boards could open up another stream of revenue for the company, whi … Read the full story at The Verge."
-  },
-  {
-    "id": "zrx62g",
-    "source": "rss",
-    "readerId": "R000",
-    "url": "https://www.theverge.com/games/999268/control-resonant-review-ps5-xbox",
-    "author": "Andrew Webster",
-    "publishedAt": "2026-09-23T13:45:00.000Z",
-    "title": "Nobody does it like Remedy",
-    "text": "Video games have given us plenty of ways to traverse huge open worlds, but none have felt quite as oddly exhilarating as manipulating gravity in Control Resonant's twisted version of New York City. It's a game that lets you flip, twist, and fly through the air while exploring settings that look ripped out of Inception. It's as if you mashed up the meta storytelling of House of Leaves with the inventive platforming of Super Mario Galaxy and somehow turned it into a coherent experience. That strange combination is just the latest example of developer Remedy making games like nobody else out there. Resonant is a sequel to 2019's Control - thou … Read the full story at The Verge."
   },
   {
     "id": "cvrxob",

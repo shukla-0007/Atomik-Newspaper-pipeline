@@ -1,7 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import type { Edition, FactCheckStats, Reader, SourceItem, Story } from "../types/index.js";
 import { keywordsFrom, matchesAny, truncateWords } from "../lib/text.js";
-import { WORD_BUDGETS } from "../lib/wordBudgets.js";
+import { countWords, WORD_BUDGETS } from "../lib/wordBudgets.js";
 import type { ApiCallUsage } from "../lib/usage.js";
 
 // Stage 1.5 / Step 10: real Claude editorial pipeline, per the brief's
@@ -68,14 +68,66 @@ function itemFullForWriting(item: SourceItem): string {
   return `[${item.id}] source=${item.source} author=${item.author} title="${item.title ?? ""}"\n${item.text}`;
 }
 
-const STORY_SCHEMA = {
+// Solution #2 (same evidence: the "Print Media's Comeback Story" case,
+// twice — a bare email forward with essentially no article body still got
+// a fully invented interpretive claim from the write stage). Rather than
+// ask the model nicely not to embellish a near-empty source, remove the
+// opportunity entirely: detect thin email forwards in code and build their
+// story deterministically, the same way the Stage 1 mock stage does,
+// instead of letting the LLM write freely about content that barely
+// exists. Scoped to source=email specifically because that's the concrete
+// case that broke, not a guess at other sources doing the same thing.
+const MIN_WORDS_FOR_LLM_WRITE = 25;
+
+function isThinEmailSource(item: SourceItem): boolean {
+  return item.source === "email" && countWords(item.text) < MIN_WORDS_FOR_LLM_WRITE;
+}
+
+function buildThinItemStory(item: SourceItem): Story {
+  const note = item.text.trim();
+  return {
+    section: "From Your Inbox",
+    headline: item.title && item.title.trim() !== "" ? item.title : `${item.author}: forwarded note`,
+    dek: undefined,
+    body:
+      note.length > 0
+        ? `You forwarded this along: "${note}" No further detail was available from the source.`
+        : `You forwarded this — no further detail was available from the source.`,
+    sourceIds: [item.id],
+  };
+}
+
+// Solution #1 (fixing the 38%->42%->45% revision-rate trend structurally,
+// not just with more prose instructions): every slot except deepDive can
+// now only ever cite ONE source. This makes "invent a connection between
+// two separate source items" — the failure mode the audit trail showed
+// repeatedly, most visibly in the lead story's "together, these stories
+// capture..." — impossible for those slots, not just discouraged. There is
+// nothing to connect if there's only one source. Prose instructions alone
+// (the previous attempt) didn't move the measured rate; this constrains
+// the schema itself instead.
+const SINGLE_SOURCE_STORY_SCHEMA = {
   type: "object" as const,
   properties: {
     section: { type: "string" },
     headline: { type: "string" },
     dek: { type: "string" },
     body: { type: "string" },
-    sourceIds: { type: "array", items: { type: "string" }, minItems: 1 },
+    sourceIds: { type: "array", items: { type: "string" }, minItems: 1, maxItems: 1 },
+  },
+  required: ["section", "headline", "body", "sourceIds"],
+};
+
+// deepDive is the one place synthesis across multiple sources is the
+// actual point — capped at 6 rather than unbounded.
+const MULTI_SOURCE_STORY_SCHEMA = {
+  type: "object" as const,
+  properties: {
+    section: { type: "string" },
+    headline: { type: "string" },
+    dek: { type: "string" },
+    body: { type: "string" },
+    sourceIds: { type: "array", items: { type: "string" }, minItems: 1, maxItems: 6 },
   },
   required: ["section", "headline", "body", "sourceIds"],
 };
@@ -172,9 +224,9 @@ const WRITE_SYSTEM = `You are the writer for a personalized print newspaper. You
 
 Rules:
 1. Every fact in every story MUST come from the provided source text. Never invent facts, numbers, quotes, or events not present in the sources. If a source is thin, write a shorter story rather than padding with invented detail.
-2. Every story's sourceIds must list the item ID(s) it draws from.
+2. Every story except the deep dive cites EXACTLY ONE source item — the schema enforces this (sourceIds has exactly 1 entry for every slot except deepDive). Do not try to combine multiple source items into one story anywhere except the deep dive.
 3. Word budgets (soft targets, stay close): lead ~${WORD_BUDGETS.lead}w, each brief ~${WORD_BUDGETS.brief}w, each inbox item ~${WORD_BUDGETS.inboxItem}w, each feed item ~${WORD_BUDGETS.feedItem}w, deep dive ~${WORD_BUDGETS.deepDive}w.
-4. Do NOT state or imply any causal, temporal, or thematic connection between two separate source items (e.g. "just as X happens, Y also happens", "this comes right as Z") unless a SINGLE source item explicitly states that connection itself. Treat each source item as independent unless its own text says otherwise. This applies even in the deep-dive story, which may cover multiple items — synthesize their individual content, but do not invent a narrative link between them that none of them actually states.
+4. The deep dive is the ONLY story that may cite and synthesize multiple source items. Even there: present each item's own content together, but do NOT state or imply a causal, temporal, or thematic connection between two of them (e.g. "just as X happens, Y also happens", "this comes right as Z") unless a SINGLE one of those source items explicitly states that connection itself. Treat each source item as independent unless its own text says otherwise.
 5. If a source item's text is short, vague, or has little real content (for example: a forwarded email with no article body, just a one-line note), write a SHORT, HONEST item that states only what is literally known. Do not invent interpretive claims, "trend" framing, or narrative substance beyond what the text actually contains. A two-sentence honest item is correct; a padded paragraph of invented insight is not.
 6. Prefer putting items with source=email into page2 (inbox), source=rss/youtube into page3 (feeds), and a source=youtube item into worthWatching if one fits well — but use editorial judgment on final placement and importance, not a rigid rule.
 7. page2.inbox: up to 5 stories. page3.feeds: up to 6 stories. page4.worthWatching: up to 2 short items.
@@ -217,24 +269,27 @@ async function writeEdition(
           properties: {
             page1: {
               type: "object",
-              properties: { lead: STORY_SCHEMA, briefs: { type: "array", items: STORY_SCHEMA, minItems: 2, maxItems: 2 } },
+              properties: {
+                lead: SINGLE_SOURCE_STORY_SCHEMA,
+                briefs: { type: "array", items: SINGLE_SOURCE_STORY_SCHEMA, minItems: 2, maxItems: 2 },
+              },
               required: ["lead", "briefs"],
             },
             page2: {
               type: "object",
-              properties: { inbox: { type: "array", items: STORY_SCHEMA, maxItems: 5 } },
+              properties: { inbox: { type: "array", items: SINGLE_SOURCE_STORY_SCHEMA, maxItems: 5 } },
               required: ["inbox"],
             },
             page3: {
               type: "object",
-              properties: { feeds: { type: "array", items: STORY_SCHEMA, maxItems: 6 } },
+              properties: { feeds: { type: "array", items: SINGLE_SOURCE_STORY_SCHEMA, maxItems: 6 } },
               required: ["feeds"],
             },
             page4: {
               type: "object",
               properties: {
-                deepDive: STORY_SCHEMA,
-                worthWatching: { type: "array", items: STORY_SCHEMA, maxItems: 2 },
+                deepDive: MULTI_SOURCE_STORY_SCHEMA,
+                worthWatching: { type: "array", items: SINGLE_SOURCE_STORY_SCHEMA, maxItems: 2 },
                 funFact: { type: "string" },
               },
               required: ["deepDive", "worthWatching"], // funFact is nice-to-have; validateEdition defaults it if missing
@@ -439,8 +494,25 @@ export async function buildAIEdition(
   try {
     const { selected, usage: selectUsage } = await selectItems(reader, items);
     usageAcc.push(selectUsage);
-    const { edition: written, usage: writeUsage } = await writeEdition(reader, selected, resolvedDate);
+
+    // Solution #2: pull thin email forwards out before the LLM ever sees
+    // them as writing material — it can't invent content for something it
+    // never gets asked to write about.
+    const thinItems = selected.filter(isThinEmailSource);
+    const richItems = selected.filter((i) => !thinItems.includes(i));
+
+    const { edition: llmWritten, usage: writeUsage } = await writeEdition(reader, richItems, resolvedDate);
     usageAcc.push(writeUsage);
+
+    // Merge the deterministic thin-item stories into page2.inbox, ahead of
+    // the LLM-written ones (guaranteed-accurate content takes priority over
+    // the 5-slot cap), before fact-check runs on the combined edition.
+    const thinStories = thinItems.map(buildThinItemStory);
+    const written: Edition = {
+      ...llmWritten,
+      page2: { inbox: [...thinStories, ...llmWritten.page2.inbox].slice(0, 5) },
+    };
+
     const itemsById = new Map(items.map((i) => [i.id, i]));
     // factCheckEdition never throws (Promise.allSettled internally) — its
     // usage is already complete regardless of individual story failures.

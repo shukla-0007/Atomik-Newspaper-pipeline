@@ -3,121 +3,145 @@
     {
       "stage": "select",
       "model": "claude-haiku-4-5",
-      "inputTokens": 5415,
-      "outputTokens": 132,
+      "inputTokens": 5477,
+      "outputTokens": 140,
       "cacheCreationInputTokens": 0,
       "cacheReadInputTokens": 0
     },
     {
       "stage": "write",
       "model": "claude-sonnet-5",
-      "inputTokens": 2451,
-      "outputTokens": 3386,
-      "cacheCreationInputTokens": 0,
-      "cacheReadInputTokens": 2080
+      "inputTokens": 2413,
+      "outputTokens": 4011,
+      "cacheCreationInputTokens": 2181,
+      "cacheReadInputTokens": 0
     },
     {
       "stage": "factcheck:page1.lead",
       "model": "claude-haiku-4-5",
-      "inputTokens": 1450,
-      "outputTokens": 395,
+      "inputTokens": 1240,
+      "outputTokens": 340,
       "cacheCreationInputTokens": 0,
       "cacheReadInputTokens": 0
     },
     {
       "stage": "factcheck:page1.briefs.0",
       "model": "claude-haiku-4-5",
-      "inputTokens": 925,
-      "outputTokens": 96,
+      "inputTokens": 1095,
+      "outputTokens": 186,
       "cacheCreationInputTokens": 0,
       "cacheReadInputTokens": 0
     },
     {
       "stage": "factcheck:page1.briefs.1",
       "model": "claude-haiku-4-5",
-      "inputTokens": 1030,
-      "outputTokens": 134,
+      "inputTokens": 934,
+      "outputTokens": 147,
       "cacheCreationInputTokens": 0,
       "cacheReadInputTokens": 0
     },
     {
       "stage": "factcheck:page2.inbox.0",
       "model": "claude-haiku-4-5",
-      "inputTokens": 888,
-      "outputTokens": 118,
+      "inputTokens": 856,
+      "outputTokens": 88,
       "cacheCreationInputTokens": 0,
       "cacheReadInputTokens": 0
     },
     {
       "stage": "factcheck:page2.inbox.1",
       "model": "claude-haiku-4-5",
-      "inputTokens": 992,
-      "outputTokens": 125,
+      "inputTokens": 1002,
+      "outputTokens": 144,
       "cacheCreationInputTokens": 0,
       "cacheReadInputTokens": 0
     },
     {
       "stage": "factcheck:page3.feeds.0",
       "model": "claude-haiku-4-5",
-      "inputTokens": 1109,
-      "outputTokens": 161,
+      "inputTokens": 900,
+      "outputTokens": 114,
       "cacheCreationInputTokens": 0,
       "cacheReadInputTokens": 0
     },
     {
       "stage": "factcheck:page3.feeds.1",
       "model": "claude-haiku-4-5",
-      "inputTokens": 1028,
-      "outputTokens": 133,
+      "inputTokens": 885,
+      "outputTokens": 111,
       "cacheCreationInputTokens": 0,
       "cacheReadInputTokens": 0
     },
     {
       "stage": "factcheck:page3.feeds.2",
       "model": "claude-haiku-4-5",
-      "inputTokens": 1019,
-      "outputTokens": 140,
+      "inputTokens": 1045,
+      "outputTokens": 157,
+      "cacheCreationInputTokens": 0,
+      "cacheReadInputTokens": 0
+    },
+    {
+      "stage": "factcheck:page3.feeds.3",
+      "model": "claude-haiku-4-5",
+      "inputTokens": 1077,
+      "outputTokens": 150,
+      "cacheCreationInputTokens": 0,
+      "cacheReadInputTokens": 0
+    },
+    {
+      "stage": "factcheck:page3.feeds.4",
+      "model": "claude-haiku-4-5",
+      "inputTokens": 1028,
+      "outputTokens": 135,
+      "cacheCreationInputTokens": 0,
+      "cacheReadInputTokens": 0
+    },
+    {
+      "stage": "factcheck:page3.feeds.5",
+      "model": "claude-haiku-4-5",
+      "inputTokens": 891,
+      "outputTokens": 101,
       "cacheCreationInputTokens": 0,
       "cacheReadInputTokens": 0
     },
     {
       "stage": "factcheck:page4.deepDive",
       "model": "claude-haiku-4-5",
-      "inputTokens": 1123,
-      "outputTokens": 319,
+      "inputTokens": 1217,
+      "outputTokens": 429,
       "cacheCreationInputTokens": 0,
       "cacheReadInputTokens": 0
     },
     {
       "stage": "factcheck:page4.worthWatching.0",
       "model": "claude-haiku-4-5",
-      "inputTokens": 839,
-      "outputTokens": 78,
+      "inputTokens": 854,
+      "outputTokens": 80,
       "cacheCreationInputTokens": 0,
       "cacheReadInputTokens": 0
     },
     {
       "stage": "factcheck:page4.worthWatching.1",
       "model": "claude-haiku-4-5",
-      "inputTokens": 844,
-      "outputTokens": 89,
+      "inputTokens": 851,
+      "outputTokens": 66,
       "cacheCreationInputTokens": 0,
       "cacheReadInputTokens": 0
     }
   ],
-  "totalCostUsd": 0.06544,
-  "totalInputTokens": 19113,
-  "totalOutputTokens": 5306,
-  "totalCacheCreationTokens": 0,
-  "totalCacheReadTokens": 2080,
+  "totalCostUsd": 0.0816805,
+  "totalInputTokens": 21765,
+  "totalOutputTokens": 6399,
+  "totalCacheCreationTokens": 2181,
+  "totalCacheReadTokens": 0,
   "byModel": {
     "claude-haiku-4-5": {
-      "calls": 12,
-      "costUsd": 0.026261999999999994
+      "calls": 15,
+      "costUsd": 0.031292
     },
     "claude-sonnet-5": {
       "calls": 1,
-      "costUsd": 0.039178000000000004
+      "costUsd": 0.0503885
     }
   }
 }
