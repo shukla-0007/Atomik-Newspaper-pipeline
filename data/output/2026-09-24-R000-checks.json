@@ -1,0 +1,308 @@
+[
+  {
+    "name": "exactly-4-pages",
+    "passed": true,
+    "detail": "rendered PDF has 4 page(s)"
+  },
+  {
+    "name": "no-empty-section:page1.lead",
+    "passed": true
+  },
+  {
+    "name": "no-empty-section:page1.briefs",
+    "passed": true
+  },
+  {
+    "name": "no-empty-section:page2.inbox",
+    "passed": true
+  },
+  {
+    "name": "no-empty-section:page3.feeds",
+    "passed": true
+  },
+  {
+    "name": "no-empty-section:page4.deepDive",
+    "passed": true
+  },
+  {
+    "name": "sourceId-valid:0:An OpenAI Agent Broke Into an Australian",
+    "passed": true
+  },
+  {
+    "name": "sourceId-valid:1:Meta Pulls a Critical Video About Its AI",
+    "passed": true
+  },
+  {
+    "name": "sourceId-valid:2:arXiv Locks In Multiyear Funding as an I",
+    "passed": true
+  },
+  {
+    "name": "sourceId-valid:3:Fwd: this article on print media comebac",
+    "passed": true
+  },
+  {
+    "name": "sourceId-valid:4:You Forwarded Yourself the Dev Digest",
+    "passed": true
+  },
+  {
+    "name": "sourceId-valid:5:The New ESP32 Runs Linux, and It's Creep",
+    "passed": true
+  },
+  {
+    "name": "sourceId-valid:6:Oracle Reaches for 'Force Majeure' on a ",
+    "passed": true
+  },
+  {
+    "name": "sourceId-valid:7:Hackers Are Steering ChatGPT and Gemini ",
+    "passed": true
+  },
+  {
+    "name": "sourceId-valid:8:Google Is Putting TPUs in Orbit",
+    "passed": true
+  },
+  {
+    "name": "sourceId-valid:9:A Daily Leaderboard for Best LLM Per Dol",
+    "passed": true
+  },
+  {
+    "name": "sourceId-valid:10:virtio-nvgpu Promises Near-Native Nvidia",
+    "passed": true
+  },
+  {
+    "name": "sourceId-valid:11:Nilay Patel's Unasked Questions for Zuck",
+    "passed": true
+  },
+  {
+    "name": "sourceId-valid:12:Trump and Xi, Face to Face on AI",
+    "passed": true
+  },
+  {
+    "name": "sourceId-valid:13:A Tutoring Company Tells Parents to Just",
+    "passed": true
+  },
+  {
+    "name": "no-duplicate-headlines",
+    "passed": true
+  },
+  {
+    "name": "headline-length:0",
+    "passed": true
+  },
+  {
+    "name": "headline-length:1",
+    "passed": true
+  },
+  {
+    "name": "headline-length:2",
+    "passed": true
+  },
+  {
+    "name": "headline-length:3",
+    "passed": true
+  },
+  {
+    "name": "headline-length:4",
+    "passed": true
+  },
+  {
+    "name": "headline-length:5",
+    "passed": true
+  },
+  {
+    "name": "headline-length:6",
+    "passed": true
+  },
+  {
+    "name": "headline-length:7",
+    "passed": true
+  },
+  {
+    "name": "headline-length:8",
+    "passed": true
+  },
+  {
+    "name": "headline-length:9",
+    "passed": true
+  },
+  {
+    "name": "headline-length:10",
+    "passed": true
+  },
+  {
+    "name": "headline-length:11",
+    "passed": true
+  },
+  {
+    "name": "headline-length:12",
+    "passed": true
+  },
+  {
+    "name": "headline-length:13",
+    "passed": true
+  },
+  {
+    "name": "no-sensitive-content:0",
+    "passed": true
+  },
+  {
+    "name": "no-sensitive-content:1",
+    "passed": true
+  },
+  {
+    "name": "no-sensitive-content:2",
+    "passed": true
+  },
+  {
+    "name": "no-sensitive-content:3",
+    "passed": true
+  },
+  {
+    "name": "no-sensitive-content:4",
+    "passed": true
+  },
+  {
+    "name": "no-sensitive-content:5",
+    "passed": true
+  },
+  {
+    "name": "no-sensitive-content:6",
+    "passed": true
+  },
+  {
+    "name": "no-sensitive-content:7",
+    "passed": true
+  },
+  {
+    "name": "no-sensitive-content:8",
+    "passed": true
+  },
+  {
+    "name": "no-sensitive-content:9",
+    "passed": true
+  },
+  {
+    "name": "no-sensitive-content:10",
+    "passed": true
+  },
+  {
+    "name": "no-sensitive-content:11",
+    "passed": true
+  },
+  {
+    "name": "no-sensitive-content:12",
+    "passed": true
+  },
+  {
+    "name": "no-sensitive-content:13",
+    "passed": true
+  },
+  {
+    "name": "qr-url-valid:0:0",
+    "passed": true
+  },
+  {
+    "name": "qr-url-valid:1:0",
+    "passed": true
+  },
+  {
+    "name": "qr-url-valid:2:0",
+    "passed": true
+  },
+  {
+    "name": "qr-url-valid:5:0",
+    "passed": true
+  },
+  {
+    "name": "qr-url-valid:6:0",
+    "passed": true
+  },
+  {
+    "name": "qr-url-valid:7:0",
+    "passed": true
+  },
+  {
+    "name": "qr-url-valid:8:0",
+    "passed": true
+  },
+  {
+    "name": "qr-url-valid:9:0",
+    "passed": true
+  },
+  {
+    "name": "qr-url-valid:10:0",
+    "passed": true
+  },
+  {
+    "name": "qr-url-valid:11:0",
+    "passed": true
+  },
+  {
+    "name": "qr-url-valid:12:0",
+    "passed": true
+  },
+  {
+    "name": "qr-url-valid:13:0",
+    "passed": true
+  },
+  {
+    "name": "word-budget:page1.lead",
+    "passed": true
+  },
+  {
+    "name": "word-budget:page1.briefs.0",
+    "passed": true
+  },
+  {
+    "name": "word-budget:page1.briefs.1",
+    "passed": true
+  },
+  {
+    "name": "word-budget:page2.inbox.0",
+    "passed": true
+  },
+  {
+    "name": "word-budget:page2.inbox.1",
+    "passed": true
+  },
+  {
+    "name": "word-budget:page3.feeds.0",
+    "passed": true
+  },
+  {
+    "name": "word-budget:page3.feeds.1",
+    "passed": true
+  },
+  {
+    "name": "word-budget:page3.feeds.2",
+    "passed": true
+  },
+  {
+    "name": "word-budget:page3.feeds.3",
+    "passed": true
+  },
+  {
+    "name": "word-budget:page3.feeds.4",
+    "passed": true
+  },
+  {
+    "name": "word-budget:page3.feeds.5",
+    "passed": true
+  },
+  {
+    "name": "word-budget:page4.deepDive",
+    "passed": true
+  },
+  {
+    "name": "word-budget:page4.worthWatching.0",
+    "passed": true
+  },
+  {
+    "name": "word-budget:page4.worthWatching.1",
+    "passed": true
+  },
+  {
+    "name": "fact-check-removal-rate",
+    "passed": true,
+    "detail": "1/14 stories needed a fact-check revision (7%, limit 30%)"
+  }
+]

@@ -21,7 +21,13 @@ import type { ApiCallUsage } from "../lib/usage.js";
 // prior version of this file used "claude-haiku-4-5-20251001" — it worked
 // (evidently a valid alias) but isn't the documented current ID.
 const MODEL_HAIKU = "claude-haiku-4-5";
-const MODEL_SONNET = "claude-sonnet-5";
+// Stage 1.5 test (2026-09-24): temporarily swapped the write stage from
+// claude-sonnet-5 to claude-opus-5 to measure the real effect on
+// fact-check-removal-rate. ~2.5x the per-token cost of Sonnet 5 (verified
+// via claude-api skill pricing table) — a single write call went from
+// ~$0.05 to an estimated ~$0.13. Revert to claude-sonnet-5 if the revision
+// rate doesn't improve enough to justify the cost.
+const MODEL_WRITE = "claude-opus-5";
 
 let _client: Anthropic | undefined;
 function client(): Anthropic {
@@ -251,13 +257,17 @@ async function writeEdition(
   ].join("\n\n");
 
   const response = await client().messages.create({
-    model: MODEL_SONNET,
+    model: MODEL_WRITE,
     // A full 4-page edition (~17 stories: headlines, deks, bodies up to
     // brief=450w, plus JSON structure) ran out of room at 4096 on the first
     // real attempt (stop_reason: "max_tokens", response cut off mid-JSON).
     // max_tokens is a ceiling, not a cost — raising it doesn't charge for
-    // tokens the model doesn't actually generate.
-    max_tokens: 8192,
+    // tokens the model doesn't actually generate. Raised further (8192 ->
+    // 16000) for the 2026-09-24 Opus 5 test: Opus 5 runs extended thinking
+    // on by default (unlike Sonnet 5's lighter default), and thinking
+    // tokens count against this same ceiling — 8192 risked repeating the
+    // exact truncation bug this comment already documents.
+    max_tokens: 16000,
     system: [{ type: "text", text: WRITE_SYSTEM, cache_control: { type: "ephemeral" } }],
     messages: [{ role: "user", content: userText }],
     tools: [
@@ -307,7 +317,7 @@ async function writeEdition(
   // missing sourceIds field, and this already-billed Sonnet call's usage
   // was silently lost because it was computed inline in the old return
   // statement, after validateEdition (which never got to run).
-  const usage = usageFrom("write", MODEL_SONNET, response);
+  const usage = usageFrom("write", MODEL_WRITE, response);
 
   if (response.stop_reason !== "tool_use") {
     throw new EditorialStageError(`writeEdition: unexpected stop_reason "${response.stop_reason}"`, [usage]);

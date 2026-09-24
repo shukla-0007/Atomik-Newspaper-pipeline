@@ -5,6 +5,7 @@
 //
 // Pricing verified 2026-06-24 via the claude-api skill's authoritative
 // pricing table (Anthropic first-party API rates) — NOT assumed:
+//   Claude Opus 5 (claude-opus-5):       $5.00 / $25.00 per 1M input/output
 //   Claude Sonnet 5 (claude-sonnet-5):  $2.00 / $10.00 per 1M input/output
 //   Claude Haiku 4.5 (claude-haiku-4-5): $1.00 / $5.00 per 1M input/output
 // Cache write/read are documented as approximate multipliers on the base
@@ -26,6 +27,7 @@ interface ModelPricing {
 }
 
 const PRICING: Record<string, ModelPricing> = {
+  "claude-opus-5": { input: 5.0, output: 25.0 },
   "claude-sonnet-5": { input: 2.0, output: 10.0 },
   "claude-haiku-4-5": { input: 1.0, output: 5.0 },
 };
