@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { PDFDocument } from "pdf-lib";
 import type { CheckResult, Edition, FactCheckStats, Reader, SourceItem } from "../types/index.js";
@@ -57,6 +57,30 @@ function isCriticallyBroken(edition: Edition, pageCount: number): string | null 
   if (edition.page1.lead.sourceIds.length === 0) return "lead story is a placeholder (no eligible item)";
   if (edition.page4.deepDive.sourceIds.length === 0) return "deep-dive story is a placeholder (no eligible item)";
   return null;
+}
+
+// Brief's masthead spec: "reader name, reader code, issue number and date."
+// Stage 1 has no database (see the `date` param docs above), so this counts
+// distinct dates already on disk for this reader — the same "relabel what
+// actually exists locally, don't pretend to have real history" honesty
+// this file already applies to the `date` option. Assumes readerCode has no
+// regex metacharacters, true for every reader code the loader accepts
+// (e.g. "R000").
+async function computeIssueNumber(outDir: string, readerCode: string, date: string): Promise<number> {
+  const pattern = new RegExp(`^(\\d{4}-\\d{2}-\\d{2})-${readerCode}-edition\\.json$`);
+  let entries: string[];
+  try {
+    entries = await readdir(outDir);
+  } catch {
+    entries = []; // outDir doesn't exist yet on a reader's very first run
+  }
+  const dates = new Set<string>([date]);
+  for (const entry of entries) {
+    const match = pattern.exec(entry);
+    if (match) dates.add(match[1]);
+  }
+  const sorted = [...dates].sort();
+  return sorted.indexOf(date) + 1;
 }
 
 async function ingestSharedOnly(reader: Reader): Promise<SourceItem[]> {
@@ -136,6 +160,8 @@ export async function runPipelineForReader(
     edition = await buildFallbackEdition(reader, items, options.date);
   }
 
+  edition.issueNumber = await computeIssueNumber(outDir, reader.readerCode, edition.date);
+
   const pdfPath = path.join(outDir, `${edition.date}-${reader.readerCode}.pdf`);
   let pageCount = await renderAndCount(edition, reader, items, pdfPath);
 
@@ -145,6 +171,7 @@ export async function runPipelineForReader(
     usedFallback = true;
     fallbackReason = brokenReason;
     edition = await buildFallbackEdition(reader, items, options.date);
+    edition.issueNumber = await computeIssueNumber(outDir, reader.readerCode, edition.date);
     pageCount = await renderAndCount(edition, reader, items, pdfPath);
     factCheckStats = undefined; // fallback never fact-checked
     factCheckRevisions = undefined;

@@ -37,6 +37,13 @@ export interface Story {
 export interface Edition {
   readerCode: string;
   date: string; // ISO date
+  // Sequential count of editions this reader has received, per the brief's
+  // masthead spec ("reader name, reader code, issue number and date").
+  // Optional because the editorial modules (mock + AI) build Editions
+  // without filesystem access — pipeline.ts is the only place that knows
+  // the output directory, so it's the only place that sets this, right
+  // after an Edition is constructed and before it's rendered.
+  issueNumber?: number;
   page1: { lead: Story; briefs: [Story, Story] };
   page2: { inbox: Story[] };
   page3: { feeds: Story[] };

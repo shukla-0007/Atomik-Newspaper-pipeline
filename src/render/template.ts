@@ -136,7 +136,7 @@ export async function renderEditionHtml(
   <section class="page page1">
     <div class="masthead">
       <h1>The ${escapeHtml(reader.name.split(" ")[0])} Daily</h1>
-      <div class="meta">${escapeHtml(reader.readerCode)} &middot; ${issueDate}</div>
+      <div class="meta">${escapeHtml(reader.readerCode)}${edition.issueNumber ? ` &middot; Issue #${edition.issueNumber}` : ""} &middot; ${issueDate}</div>
     </div>
     <div class="columns single lead">${leadHtml}</div>
     <div class="columns">${briefsHtml}</div>
@@ -155,8 +155,12 @@ export async function renderEditionHtml(
   <section class="page page4">
     <div class="section-label">Deep dive</div>
     <div class="columns single">${deepDiveHtml}</div>
-    <div class="section-label">Worth watching</div>
-    <div class="columns">${worthWatchingHtml}</div>
+    ${
+      edition.page4.worthWatching.length > 0
+        ? `<div class="section-label">Worth watching</div>
+    <div class="columns">${worthWatchingHtml}</div>`
+        : ""
+    }
     <p class="fun-fact">${escapeHtml(edition.page4.funFact)}</p>
     <div class="feedback"><img class="qr" src="${feedbackQr}" alt="feedback QR" /><br/>Feedback</div>
   </section>
