@@ -1,0 +1,12 @@
+{
+  "readerCode": "R002",
+  "name": "Daniel Cho",
+  "plusAddress": "in+r002@ourdomain.test",
+  "timeZone": "Europe/London",
+  "interests": ["space exploration", "financial markets", "workplace culture"],
+  "topicsToSkip": ["politics", "war coverage"],
+  "tone": "punchy, skeptical, a bit irreverent",
+  "youtubeChannelIds": [],
+  "status": "active",
+  "forwardConfirmed": true
+}

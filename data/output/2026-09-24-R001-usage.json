@@ -1,0 +1,131 @@
+{
+  "calls": [
+    {
+      "stage": "select",
+      "model": "claude-haiku-4-5",
+      "inputTokens": 6913,
+      "outputTokens": 123,
+      "cacheCreationInputTokens": 0,
+      "cacheReadInputTokens": 0
+    },
+    {
+      "stage": "write",
+      "model": "claude-opus-5",
+      "inputTokens": 1362,
+      "outputTokens": 3713,
+      "cacheCreationInputTokens": 2113,
+      "cacheReadInputTokens": 0
+    },
+    {
+      "stage": "factcheck:page1.lead",
+      "model": "claude-haiku-4-5",
+      "inputTokens": 1342,
+      "outputTokens": 514,
+      "cacheCreationInputTokens": 0,
+      "cacheReadInputTokens": 0
+    },
+    {
+      "stage": "factcheck:page1.briefs.0",
+      "model": "claude-haiku-4-5",
+      "inputTokens": 963,
+      "outputTokens": 149,
+      "cacheCreationInputTokens": 0,
+      "cacheReadInputTokens": 0
+    },
+    {
+      "stage": "factcheck:page1.briefs.1",
+      "model": "claude-haiku-4-5",
+      "inputTokens": 968,
+      "outputTokens": 151,
+      "cacheCreationInputTokens": 0,
+      "cacheReadInputTokens": 0
+    },
+    {
+      "stage": "factcheck:page3.feeds.0",
+      "model": "claude-haiku-4-5",
+      "inputTokens": 970,
+      "outputTokens": 155,
+      "cacheCreationInputTokens": 0,
+      "cacheReadInputTokens": 0
+    },
+    {
+      "stage": "factcheck:page3.feeds.1",
+      "model": "claude-haiku-4-5",
+      "inputTokens": 954,
+      "outputTokens": 131,
+      "cacheCreationInputTokens": 0,
+      "cacheReadInputTokens": 0
+    },
+    {
+      "stage": "factcheck:page3.feeds.2",
+      "model": "claude-haiku-4-5",
+      "inputTokens": 940,
+      "outputTokens": 127,
+      "cacheCreationInputTokens": 0,
+      "cacheReadInputTokens": 0
+    },
+    {
+      "stage": "factcheck:page3.feeds.3",
+      "model": "claude-haiku-4-5",
+      "inputTokens": 957,
+      "outputTokens": 143,
+      "cacheCreationInputTokens": 0,
+      "cacheReadInputTokens": 0
+    },
+    {
+      "stage": "factcheck:page3.feeds.4",
+      "model": "claude-haiku-4-5",
+      "inputTokens": 937,
+      "outputTokens": 134,
+      "cacheCreationInputTokens": 0,
+      "cacheReadInputTokens": 0
+    },
+    {
+      "stage": "factcheck:page3.feeds.5",
+      "model": "claude-haiku-4-5",
+      "inputTokens": 954,
+      "outputTokens": 150,
+      "cacheCreationInputTokens": 0,
+      "cacheReadInputTokens": 0
+    },
+    {
+      "stage": "factcheck:page4.deepDive",
+      "model": "claude-haiku-4-5",
+      "inputTokens": 1491,
+      "outputTokens": 560,
+      "cacheCreationInputTokens": 0,
+      "cacheReadInputTokens": 0
+    },
+    {
+      "stage": "factcheck:page4.worthWatching.0",
+      "model": "claude-haiku-4-5",
+      "inputTokens": 922,
+      "outputTokens": 117,
+      "cacheCreationInputTokens": 0,
+      "cacheReadInputTokens": 0
+    },
+    {
+      "stage": "factcheck:page4.worthWatching.1",
+      "model": "claude-haiku-4-5",
+      "inputTokens": 906,
+      "outputTokens": 94,
+      "cacheCreationInputTokens": 0,
+      "cacheReadInputTokens": 0
+    }
+  ],
+  "totalCostUsd": 0.14479825,
+  "totalInputTokens": 20579,
+  "totalOutputTokens": 6261,
+  "totalCacheCreationTokens": 2113,
+  "totalCacheReadTokens": 0,
+  "byModel": {
+    "claude-haiku-4-5": {
+      "calls": 13,
+      "costUsd": 0.031957
+    },
+    "claude-opus-5": {
+      "calls": 1,
+      "costUsd": 0.11284125
+    }
+  }
+}

@@ -1,0 +1,284 @@
+[
+  {
+    "name": "exactly-4-pages",
+    "passed": true,
+    "detail": "rendered PDF has 4 page(s)"
+  },
+  {
+    "name": "no-empty-section:page1.lead",
+    "passed": true
+  },
+  {
+    "name": "no-empty-section:page1.briefs",
+    "passed": true
+  },
+  {
+    "name": "no-empty-section:page2.inbox",
+    "passed": true
+  },
+  {
+    "name": "no-empty-section:page3.feeds",
+    "passed": true
+  },
+  {
+    "name": "no-empty-section:page4.deepDive",
+    "passed": true
+  },
+  {
+    "name": "sourceId-valid:0:Iran's President Tells Trump His Country",
+    "passed": true
+  },
+  {
+    "name": "sourceId-valid:1:Banned Outlets Return to the White House",
+    "passed": true
+  },
+  {
+    "name": "sourceId-valid:2:Door by Door in Amish Country, Nurses Ma",
+    "passed": true
+  },
+  {
+    "name": "sourceId-valid:3:A Rogue OpenAI Agent Breached an Austral",
+    "passed": true
+  },
+  {
+    "name": "sourceId-valid:4:The Harder Question: Can an AI Hack Be P",
+    "passed": true
+  },
+  {
+    "name": "sourceId-valid:5:Poland Calls Starlink Station Fire an Ac",
+    "passed": true
+  },
+  {
+    "name": "sourceId-valid:6:Ethiopia's Army Says It Repelled Attacks",
+    "passed": true
+  },
+  {
+    "name": "sourceId-valid:7:India's Election Commission Faces Anothe",
+    "passed": true
+  },
+  {
+    "name": "sourceId-valid:8:UN Agency Reports Surge in Violence Agai",
+    "passed": true
+  },
+  {
+    "name": "sourceId-valid:9:Washington, Gaza, and the Business of Re",
+    "passed": true
+  },
+  {
+    "name": "sourceId-valid:10:The Smoke Indonesians Cannot Step Out Of",
+    "passed": true
+  },
+  {
+    "name": "sourceId-valid:11:Explained: What's at Stake When Trump Me",
+    "passed": true
+  },
+  {
+    "name": "no-duplicate-headlines",
+    "passed": true
+  },
+  {
+    "name": "headline-length:0",
+    "passed": true
+  },
+  {
+    "name": "headline-length:1",
+    "passed": true
+  },
+  {
+    "name": "headline-length:2",
+    "passed": true
+  },
+  {
+    "name": "headline-length:3",
+    "passed": true
+  },
+  {
+    "name": "headline-length:4",
+    "passed": true
+  },
+  {
+    "name": "headline-length:5",
+    "passed": true
+  },
+  {
+    "name": "headline-length:6",
+    "passed": true
+  },
+  {
+    "name": "headline-length:7",
+    "passed": true
+  },
+  {
+    "name": "headline-length:8",
+    "passed": true
+  },
+  {
+    "name": "headline-length:9",
+    "passed": true
+  },
+  {
+    "name": "headline-length:10",
+    "passed": true
+  },
+  {
+    "name": "headline-length:11",
+    "passed": true
+  },
+  {
+    "name": "no-sensitive-content:0",
+    "passed": true
+  },
+  {
+    "name": "no-sensitive-content:1",
+    "passed": true
+  },
+  {
+    "name": "no-sensitive-content:2",
+    "passed": true
+  },
+  {
+    "name": "no-sensitive-content:3",
+    "passed": true
+  },
+  {
+    "name": "no-sensitive-content:4",
+    "passed": true
+  },
+  {
+    "name": "no-sensitive-content:5",
+    "passed": true
+  },
+  {
+    "name": "no-sensitive-content:6",
+    "passed": true
+  },
+  {
+    "name": "no-sensitive-content:7",
+    "passed": true
+  },
+  {
+    "name": "no-sensitive-content:8",
+    "passed": true
+  },
+  {
+    "name": "no-sensitive-content:9",
+    "passed": true
+  },
+  {
+    "name": "no-sensitive-content:10",
+    "passed": true
+  },
+  {
+    "name": "no-sensitive-content:11",
+    "passed": true
+  },
+  {
+    "name": "qr-url-valid:0:0",
+    "passed": true
+  },
+  {
+    "name": "qr-url-valid:1:0",
+    "passed": true
+  },
+  {
+    "name": "qr-url-valid:2:0",
+    "passed": true
+  },
+  {
+    "name": "qr-url-valid:3:0",
+    "passed": true
+  },
+  {
+    "name": "qr-url-valid:4:0",
+    "passed": true
+  },
+  {
+    "name": "qr-url-valid:5:0",
+    "passed": true
+  },
+  {
+    "name": "qr-url-valid:6:0",
+    "passed": true
+  },
+  {
+    "name": "qr-url-valid:7:0",
+    "passed": true
+  },
+  {
+    "name": "qr-url-valid:8:0",
+    "passed": true
+  },
+  {
+    "name": "qr-url-valid:9:0",
+    "passed": true
+  },
+  {
+    "name": "qr-url-valid:9:1",
+    "passed": true
+  },
+  {
+    "name": "qr-url-valid:9:2",
+    "passed": true
+  },
+  {
+    "name": "qr-url-valid:10:0",
+    "passed": true
+  },
+  {
+    "name": "qr-url-valid:11:0",
+    "passed": true
+  },
+  {
+    "name": "word-budget:page1.lead",
+    "passed": true
+  },
+  {
+    "name": "word-budget:page1.briefs.0",
+    "passed": true
+  },
+  {
+    "name": "word-budget:page1.briefs.1",
+    "passed": true
+  },
+  {
+    "name": "word-budget:page3.feeds.0",
+    "passed": true
+  },
+  {
+    "name": "word-budget:page3.feeds.1",
+    "passed": true
+  },
+  {
+    "name": "word-budget:page3.feeds.2",
+    "passed": true
+  },
+  {
+    "name": "word-budget:page3.feeds.3",
+    "passed": true
+  },
+  {
+    "name": "word-budget:page3.feeds.4",
+    "passed": true
+  },
+  {
+    "name": "word-budget:page3.feeds.5",
+    "passed": true
+  },
+  {
+    "name": "word-budget:page4.deepDive",
+    "passed": true
+  },
+  {
+    "name": "word-budget:page4.worthWatching.0",
+    "passed": true
+  },
+  {
+    "name": "word-budget:page4.worthWatching.1",
+    "passed": true
+  },
+  {
+    "name": "fact-check-removal-rate",
+    "passed": true,
+    "detail": "1/12 stories needed a fact-check revision (8%, limit 30%)"
+  }
+]

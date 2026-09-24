@@ -1,0 +1,12 @@
+{
+  "readerCode": "R001",
+  "name": "Meera Iyer",
+  "plusAddress": "in+r001@ourdomain.test",
+  "timeZone": "America/New_York",
+  "interests": ["climate policy", "global politics", "public health"],
+  "topicsToSkip": ["cryptocurrency", "gadget reviews"],
+  "tone": "warm, narrative, slightly formal",
+  "youtubeChannelIds": [],
+  "status": "active",
+  "forwardConfirmed": true
+}

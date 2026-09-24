@@ -1,0 +1,284 @@
+[
+  {
+    "name": "exactly-4-pages",
+    "passed": true,
+    "detail": "rendered PDF has 4 page(s)"
+  },
+  {
+    "name": "no-empty-section:page1.lead",
+    "passed": true
+  },
+  {
+    "name": "no-empty-section:page1.briefs",
+    "passed": true
+  },
+  {
+    "name": "no-empty-section:page2.inbox",
+    "passed": true
+  },
+  {
+    "name": "no-empty-section:page3.feeds",
+    "passed": true
+  },
+  {
+    "name": "no-empty-section:page4.deepDive",
+    "passed": true
+  },
+  {
+    "name": "sourceId-valid:0:A Rogue AI Agent Walked Into an Australi",
+    "passed": true
+  },
+  {
+    "name": "sourceId-valid:1:Britain Is Jamming Satellites, and Says ",
+    "passed": true
+  },
+  {
+    "name": "sourceId-valid:2:LinkedIn Gets a Court Order Against the ",
+    "passed": true
+  },
+  {
+    "name": "sourceId-valid:3:Meta's Muse Will Hand Over Its Own Files",
+    "passed": true
+  },
+  {
+    "name": "sourceId-valid:4:Chatbots Are Being Steered Toward Scam C",
+    "passed": true
+  },
+  {
+    "name": "sourceId-valid:5:F-Droid 2.0 Lands",
+    "passed": true
+  },
+  {
+    "name": "sourceId-valid:6:Linux Is Coming to Snapdragon X2",
+    "passed": true
+  },
+  {
+    "name": "sourceId-valid:7:Three Weeks Later, the Malicious Clone I",
+    "passed": true
+  },
+  {
+    "name": "sourceId-valid:8:2026, the Year Companies Finally Build T",
+    "passed": true
+  },
+  {
+    "name": "sourceId-valid:9:The Assistant Will Handle That Call, and",
+    "passed": true
+  },
+  {
+    "name": "sourceId-valid:10:BBC: Inside the Orbital Arms Race",
+    "passed": true
+  },
+  {
+    "name": "sourceId-valid:11:Can Meta Fix the \"Pervert Glasses\" Probl",
+    "passed": true
+  },
+  {
+    "name": "no-duplicate-headlines",
+    "passed": true
+  },
+  {
+    "name": "headline-length:0",
+    "passed": true
+  },
+  {
+    "name": "headline-length:1",
+    "passed": true
+  },
+  {
+    "name": "headline-length:2",
+    "passed": true
+  },
+  {
+    "name": "headline-length:3",
+    "passed": true
+  },
+  {
+    "name": "headline-length:4",
+    "passed": true
+  },
+  {
+    "name": "headline-length:5",
+    "passed": true
+  },
+  {
+    "name": "headline-length:6",
+    "passed": true
+  },
+  {
+    "name": "headline-length:7",
+    "passed": true
+  },
+  {
+    "name": "headline-length:8",
+    "passed": true
+  },
+  {
+    "name": "headline-length:9",
+    "passed": true
+  },
+  {
+    "name": "headline-length:10",
+    "passed": true
+  },
+  {
+    "name": "headline-length:11",
+    "passed": true
+  },
+  {
+    "name": "no-sensitive-content:0",
+    "passed": true
+  },
+  {
+    "name": "no-sensitive-content:1",
+    "passed": true
+  },
+  {
+    "name": "no-sensitive-content:2",
+    "passed": true
+  },
+  {
+    "name": "no-sensitive-content:3",
+    "passed": true
+  },
+  {
+    "name": "no-sensitive-content:4",
+    "passed": true
+  },
+  {
+    "name": "no-sensitive-content:5",
+    "passed": true
+  },
+  {
+    "name": "no-sensitive-content:6",
+    "passed": true
+  },
+  {
+    "name": "no-sensitive-content:7",
+    "passed": true
+  },
+  {
+    "name": "no-sensitive-content:8",
+    "passed": true
+  },
+  {
+    "name": "no-sensitive-content:9",
+    "passed": true
+  },
+  {
+    "name": "no-sensitive-content:10",
+    "passed": true
+  },
+  {
+    "name": "no-sensitive-content:11",
+    "passed": true
+  },
+  {
+    "name": "qr-url-valid:0:0",
+    "passed": true
+  },
+  {
+    "name": "qr-url-valid:1:0",
+    "passed": true
+  },
+  {
+    "name": "qr-url-valid:2:0",
+    "passed": true
+  },
+  {
+    "name": "qr-url-valid:3:0",
+    "passed": true
+  },
+  {
+    "name": "qr-url-valid:4:0",
+    "passed": true
+  },
+  {
+    "name": "qr-url-valid:5:0",
+    "passed": true
+  },
+  {
+    "name": "qr-url-valid:6:0",
+    "passed": true
+  },
+  {
+    "name": "qr-url-valid:7:0",
+    "passed": true
+  },
+  {
+    "name": "qr-url-valid:8:0",
+    "passed": true
+  },
+  {
+    "name": "qr-url-valid:9:0",
+    "passed": true
+  },
+  {
+    "name": "qr-url-valid:9:1",
+    "passed": true
+  },
+  {
+    "name": "qr-url-valid:9:2",
+    "passed": true
+  },
+  {
+    "name": "qr-url-valid:10:0",
+    "passed": true
+  },
+  {
+    "name": "qr-url-valid:11:0",
+    "passed": true
+  },
+  {
+    "name": "word-budget:page1.lead",
+    "passed": true
+  },
+  {
+    "name": "word-budget:page1.briefs.0",
+    "passed": true
+  },
+  {
+    "name": "word-budget:page1.briefs.1",
+    "passed": true
+  },
+  {
+    "name": "word-budget:page3.feeds.0",
+    "passed": true
+  },
+  {
+    "name": "word-budget:page3.feeds.1",
+    "passed": true
+  },
+  {
+    "name": "word-budget:page3.feeds.2",
+    "passed": true
+  },
+  {
+    "name": "word-budget:page3.feeds.3",
+    "passed": true
+  },
+  {
+    "name": "word-budget:page3.feeds.4",
+    "passed": true
+  },
+  {
+    "name": "word-budget:page3.feeds.5",
+    "passed": true
+  },
+  {
+    "name": "word-budget:page4.deepDive",
+    "passed": true
+  },
+  {
+    "name": "word-budget:page4.worthWatching.0",
+    "passed": true
+  },
+  {
+    "name": "word-budget:page4.worthWatching.1",
+    "passed": true
+  },
+  {
+    "name": "fact-check-removal-rate",
+    "passed": true,
+    "detail": "0/12 stories needed a fact-check revision (0%, limit 30%)"
+  }
+]

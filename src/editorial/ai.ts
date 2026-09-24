@@ -1,4 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { mkdir, writeFile } from "node:fs/promises";
 import type { Edition, FactCheckStats, Reader, SourceItem, Story } from "../types/index.js";
 import { keywordsFrom, matchesAny, truncateWords } from "../lib/text.js";
 import { countWords, WORD_BUDGETS } from "../lib/wordBudgets.js";
@@ -112,6 +113,15 @@ function buildThinItemStory(item: SourceItem): Story {
 // nothing to connect if there's only one source. Prose instructions alone
 // (the previous attempt) didn't move the measured rate; this constrains
 // the schema itself instead.
+// minItems/maxItems removed from every array below (2026-09-24): Anthropic's
+// strict mode (tools[].strict) rejects them outright — "For 'array' type,
+// property 'maxItems' is not supported" — a real 400 hit on the first strict
+// run. Strict mode's real guarantee is required-key presence + no unexpected
+// properties + correct types, NOT array length bounds. The single-source-
+// per-story rule (the fix that took revision rate 43%->7%) and the exact-2-
+// briefs / max-N-per-section rules now live in validateEdition below instead
+// — code-level enforcement, same as before strict mode existed, just for a
+// different reason (the API can't express these constraints under strict).
 const SINGLE_SOURCE_STORY_SCHEMA = {
   type: "object" as const,
   properties: {
@@ -119,13 +129,14 @@ const SINGLE_SOURCE_STORY_SCHEMA = {
     headline: { type: "string" },
     dek: { type: "string" },
     body: { type: "string" },
-    sourceIds: { type: "array", items: { type: "string" }, minItems: 1, maxItems: 1 },
+    sourceIds: { type: "array", items: { type: "string" } },
   },
   required: ["section", "headline", "body", "sourceIds"],
+  additionalProperties: false,
 };
 
 // deepDive is the one place synthesis across multiple sources is the
-// actual point — capped at 6 rather than unbounded.
+// actual point — allowed up to 6, enforced in validateEdition (see note above).
 const MULTI_SOURCE_STORY_SCHEMA = {
   type: "object" as const,
   properties: {
@@ -133,9 +144,10 @@ const MULTI_SOURCE_STORY_SCHEMA = {
     headline: { type: "string" },
     dek: { type: "string" },
     body: { type: "string" },
-    sourceIds: { type: "array", items: { type: "string" }, minItems: 1, maxItems: 6 },
+    sourceIds: { type: "array", items: { type: "string" } },
   },
   required: ["section", "headline", "body", "sourceIds"],
+  additionalProperties: false,
 };
 
 // --- Stage 1: Select ---
@@ -235,7 +247,7 @@ Rules:
 4. The deep dive is the ONLY story that may cite and synthesize multiple source items. Even there: present each item's own content together, but do NOT state or imply a causal, temporal, or thematic connection between two of them (e.g. "just as X happens, Y also happens", "this comes right as Z") unless a SINGLE one of those source items explicitly states that connection itself. Treat each source item as independent unless its own text says otherwise.
 5. If a source item's text is short, vague, or has little real content (for example: a forwarded email with no article body, just a one-line note), write a SHORT, HONEST item that states only what is literally known. Do not invent interpretive claims, "trend" framing, or narrative substance beyond what the text actually contains. A two-sentence honest item is correct; a padded paragraph of invented insight is not.
 6. Prefer putting items with source=email into page2 (inbox), source=rss/youtube into page3 (feeds), and a source=youtube item into worthWatching if one fits well — but use editorial judgment on final placement and importance, not a rigid rule.
-7. page2.inbox: up to 5 stories. page3.feeds: up to 6 stories. page4.worthWatching: up to 2 short items.
+7. page1.briefs: EXACTLY 2 stories, no more and no fewer. page2.inbox: up to 5 stories. page3.feeds: up to 6 stories. page4.worthWatching: up to 2 short items.
 8. funFact: one short interesting line unrelated to the main stories, but it must ALSO be grounded in one of the provided sources — do not invent it either.
 9. Write real headlines and original prose, not copied source text verbatim.
 
@@ -274,6 +286,17 @@ async function writeEdition(
       {
         name: "write_edition",
         description: "Return the complete written edition",
+        // strict: true (2026-09-24, after a real R002 run): forced tool_choice
+        // guarantees a tool call happens but NOT that nested constraints are
+        // honored — a real run returned page1.lead with an empty sourceIds
+        // array, caught by validateStory and correctly sent to fallback, but
+        // ideally shouldn't happen at all. strict mode makes the API enforce
+        // required keys + exact properties (additionalProperties:false at
+        // every object level below) — array-length bounds (exactly 2 briefs,
+        // max 5 inbox, etc.) aren't expressible under strict (see the
+        // schema-definition comment above) and are checked in validateEdition
+        // instead, same as they effectively were via minItems/maxItems before.
+        strict: true,
         input_schema: {
           type: "object",
           properties: {
@@ -281,31 +304,36 @@ async function writeEdition(
               type: "object",
               properties: {
                 lead: SINGLE_SOURCE_STORY_SCHEMA,
-                briefs: { type: "array", items: SINGLE_SOURCE_STORY_SCHEMA, minItems: 2, maxItems: 2 },
+                briefs: { type: "array", items: SINGLE_SOURCE_STORY_SCHEMA },
               },
               required: ["lead", "briefs"],
+              additionalProperties: false,
             },
             page2: {
               type: "object",
-              properties: { inbox: { type: "array", items: SINGLE_SOURCE_STORY_SCHEMA, maxItems: 5 } },
+              properties: { inbox: { type: "array", items: SINGLE_SOURCE_STORY_SCHEMA } },
               required: ["inbox"],
+              additionalProperties: false,
             },
             page3: {
               type: "object",
-              properties: { feeds: { type: "array", items: SINGLE_SOURCE_STORY_SCHEMA, maxItems: 6 } },
+              properties: { feeds: { type: "array", items: SINGLE_SOURCE_STORY_SCHEMA } },
               required: ["feeds"],
+              additionalProperties: false,
             },
             page4: {
               type: "object",
               properties: {
                 deepDive: MULTI_SOURCE_STORY_SCHEMA,
-                worthWatching: { type: "array", items: SINGLE_SOURCE_STORY_SCHEMA, maxItems: 2 },
+                worthWatching: { type: "array", items: SINGLE_SOURCE_STORY_SCHEMA },
                 funFact: { type: "string" },
               },
               required: ["deepDive", "worthWatching"], // funFact is nice-to-have; validateEdition defaults it if missing
+              additionalProperties: false,
             },
           },
           required: ["page1", "page2", "page3", "page4"],
+          additionalProperties: false,
         },
       },
     ],
@@ -331,6 +359,21 @@ async function writeEdition(
     return { edition: validateEdition(edition), usage };
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
+    // Diagnostic-only (2026-09-24, after R002 hit the exact same violation
+    // twice in a row): validateEdition's error message says WHAT was wrong
+    // ("3 briefs, got 3") but the invalid draft itself was otherwise
+    // discarded, so there was no way to see WHY. Persist it so a repeat
+    // failure is actually inspectable instead of just re-guessed at.
+    try {
+      await mkdir("data/output", { recursive: true });
+      await writeFile(
+        `data/output/${date}-${reader.readerCode}-DEBUG-invalid-write.json`,
+        JSON.stringify({ validationError: message, draft }, null, 2),
+        "utf-8"
+      );
+    } catch {
+      // best-effort only — never let debug capture itself break the fallback path
+    }
     throw new EditorialStageError(message, [usage]);
   }
 }
@@ -344,13 +387,26 @@ async function writeEdition(
 // missing sourceIds, wrong briefs count) fails fast into pipeline.ts's
 // fallback — but patch a missing/empty funFact with a safe default rather
 // than discarding real, working content over a low-stakes field.
-function validateStory(story: Story | undefined, path: string): void {
+// sourceCountRange defaults to exactly-1 (every slot except deepDive).
+// This used to be enforced by the tool schema's minItems/maxItems on
+// sourceIds; strict mode (2026-09-24) doesn't support those keywords on
+// arrays, so the exact-count check — including the single-source-per-story
+// rule that took revision rate from 43% to 7% — now lives here instead.
+function validateStory(story: Story | undefined, path: string, sourceCountRange: [number, number] = [1, 1]): void {
   if (!story) throw new Error(`writeEdition: missing story at ${path}`);
   if (!story.headline || story.headline.trim() === "") throw new Error(`writeEdition: empty/missing headline at ${path}`);
   if (!story.body || story.body.trim() === "") throw new Error(`writeEdition: empty/missing body at ${path}`);
-  if (!Array.isArray(story.sourceIds) || story.sourceIds.length === 0) throw new Error(`writeEdition: missing sourceIds at ${path}`);
+  const [min, max] = sourceCountRange;
+  const count = Array.isArray(story.sourceIds) ? story.sourceIds.length : 0;
+  if (count < min || count > max) {
+    const expected = min === max ? `exactly ${min}` : `${min}-${max}`;
+    throw new Error(`writeEdition: sourceIds at ${path} must have ${expected} item(s), got ${count}`);
+  }
 }
 
+// Array-length caps (inbox<=5, feeds<=6, worthWatching<=2, briefs===2) were
+// also previously schema-enforced (maxItems) and are now checked here for
+// the same strict-mode reason as validateStory's sourceCountRange above.
 function validateEdition(edition: Edition): Edition {
   validateStory(edition.page1?.lead, "page1.lead");
   if (!Array.isArray(edition.page1?.briefs) || edition.page1.briefs.length !== 2) {
@@ -358,11 +414,14 @@ function validateEdition(edition: Edition): Edition {
   }
   edition.page1.briefs.forEach((s, i) => validateStory(s, `page1.briefs.${i}`));
   if (!Array.isArray(edition.page2?.inbox)) throw new Error("writeEdition: page2.inbox missing");
+  if (edition.page2.inbox.length > 5) throw new Error(`writeEdition: page2.inbox has ${edition.page2.inbox.length} items, max 5`);
   edition.page2.inbox.forEach((s, i) => validateStory(s, `page2.inbox.${i}`));
   if (!Array.isArray(edition.page3?.feeds)) throw new Error("writeEdition: page3.feeds missing");
+  if (edition.page3.feeds.length > 6) throw new Error(`writeEdition: page3.feeds has ${edition.page3.feeds.length} items, max 6`);
   edition.page3.feeds.forEach((s, i) => validateStory(s, `page3.feeds.${i}`));
-  validateStory(edition.page4?.deepDive, "page4.deepDive");
+  validateStory(edition.page4?.deepDive, "page4.deepDive", [1, 6]);
   if (!Array.isArray(edition.page4?.worthWatching)) throw new Error("writeEdition: page4.worthWatching missing");
+  if (edition.page4.worthWatching.length > 2) throw new Error(`writeEdition: page4.worthWatching has ${edition.page4.worthWatching.length} items, max 2`);
   edition.page4.worthWatching.forEach((s, i) => validateStory(s, `page4.worthWatching.${i}`));
 
   const funFact =
@@ -390,12 +449,21 @@ async function factCheckStory(
   const sources = story.sourceIds.map((id) => itemsById.get(id)).filter((i): i is SourceItem => Boolean(i));
   if (sources.length === 0) return { story, revised: false }; // nothing to check against, no API call made
 
+  // Stress-test finding (2026-09-24, reader R001): this used to pass only
+  // s.text, while writeEdition's itemFullForWriting() gives the writer
+  // title+author+text. BBC World News RSS items in particular pack real,
+  // sourced facts into the title with a terse one-line body (e.g. a title
+  // literally "...unveils $2.45bn Gaza recovery plan" next to a body that
+  // never repeats the figure) — fact-check, blind to the title, flagged and
+  // stripped facts the writer had correctly and accurately used. Reusing
+  // itemFullForWriting here guarantees fact-check sees exactly what the
+  // writer saw, closing that information gap structurally.
   const userText = [
     `Story headline: ${story.headline}`,
     `Story body: ${story.body}`,
     ``,
     `Cited source text:`,
-    ...sources.map((s) => s.text),
+    ...sources.map((s) => itemFullForWriting(s)),
   ].join("\n");
 
   const response = await client().messages.create({
