@@ -1,0 +1,190 @@
+import { Client } from "@xdevplatform/xdk";
+import type { Reader, SourceItem } from "../types/index.js";
+import { stableHash } from "../lib/text.js";
+import { normalizeXHandle, xSettings, type XSettings } from "./config.js";
+
+// X ingestion, built ahead of having a real X_API_BEARER_TOKEN (per explicit
+// instruction: build the engineering now, attach the credential later).
+// Verified against the ACTUAL shipped SDK type definitions
+// (node_modules/@xdevplatform/xdk/dist/index.d.ts), X's own endpoint docs, and
+// a zero-spend fake-X-server run (stubbed fetch) — not the docs site alone.
+// Every tunable (token, per-reader handles, caps, lookback, on/off switch)
+// comes from .env via xSettings() in ./config.ts.
+//
+// Ungated by design: every function here degrades to "no items, a warning,
+// no crash" rather than throwing, for reasons that apply now and after a
+// token is attached:
+//   1. a reader with no X handle simply has no X source.
+//   2. X_INGEST_ENABLED must be "true" — mock runs are free by convention, so
+//      real-money X calls need an explicit opt-in, same spirit as --ai.
+//   3. a missing/bad token or any X failure must never take down a reader's
+//      whole paper (a failed RSS feed warns and is skipped, not fatal).
+
+// Estimates only, for the per-reader spend log line. Billed per resource
+// RETURNED, and the same resource inside 24h is charged once, so these are an
+// upper bound. Source: Project_Overview §4a (X pay-per-use pricing).
+const PRICE_PER_POST_READ = 0.005;
+const PRICE_PER_USER_READ = 0.01; // both the handle lookup and each followed account returned
+
+// A protected/suspended/deleted followed account fails alone and is skipped.
+// Several failures in a row means a rate limit or outage — stop spending.
+const MAX_CONSECUTIVE_FAILURES = 5;
+
+// Union-fetch cache, process-lifetime only (per the brief: "take the union
+// of followed accounts across all readers and fetch each account's last-24h
+// posts once, then fan the posts out" — the main X cost lever, since
+// readers' follows overlap heavily). Persists across the sequential
+// per-reader loop in run.ts within a single CLI invocation; resets on the
+// next run. Stage 1 has no database, so — same honesty limitation already
+// documented for the `date` CLI option — this is "once per run," not a
+// truly persistent nightly cache; revisit if/when Stage 2 adds real storage.
+const followingCache = new Map<string, { id: string; username: string }[]>(); // xHandle -> followed accounts
+const postsCache = new Map<string, SourceItem[]>(); // followed account id -> their recent posts (readerId left blank, filled in per-caller)
+const failedAccounts = new Set<string>(); // account ids that already failed this run — don't retry them for every reader
+let notedDisabled = false;
+
+let _client: Client | undefined;
+function client(settings: XSettings): Client {
+  // Lazy init, same reasoning as editorial/ai.ts's Anthropic client: env vars
+  // load at CLI startup (run.ts), after this module's imports are evaluated
+  // but before any function here actually runs.
+  if (!_client) {
+    // "Bearer token" = X's app-only credential (sent as `Authorization: Bearer …`);
+    // read-only access to public data, which is all this pipeline needs. The
+    // SDK's config field is literally `bearerToken`.
+    if (!settings.bearerToken) throw new Error("X_API_BEARER_TOKEN not set");
+    _client = new Client({ bearerToken: settings.bearerToken });
+  }
+  return _client;
+}
+
+function resolveXHandle(reader: Reader, settings: XSettings): string | undefined {
+  // .env wins so handles can be changed in one visible place; the reader
+  // record's own xHandle (the eventual Stage 2 home for this field) is the fallback.
+  const fromEnv = settings.handles.get(reader.readerCode);
+  if (fromEnv) return fromEnv;
+  return reader.xHandle
+    ? normalizeXHandle(reader.xHandle, `data/readers/${reader.readerCode}.json xHandle`)
+    : undefined;
+}
+
+async function getFollowedAccounts(
+  xHandle: string,
+  settings: XSettings
+): Promise<{ id: string; username: string }[]> {
+  const cached = followingCache.get(xHandle);
+  if (cached) return cached;
+
+  const c = client(settings);
+  const userRes = await c.users.getByUsername(xHandle);
+  const userId = userRes.data?.id;
+  if (!userId) throw new Error(`could not resolve X handle "${xHandle}" to a user id`);
+
+  // ONE page, sized to the cap: billing is per followed account returned, so
+  // this bounds the follow-read bill. X doesn't document the order results
+  // come back in, so if a reader follows more than the cap, which accounts
+  // make the cut is up to X.
+  const page = await c.users.getFollowing(userId, { maxResults: settings.maxFollowedAccounts });
+  const accounts: { id: string; username: string }[] = [];
+  for (const u of page.data ?? []) {
+    if (u.id && u.username) accounts.push({ id: u.id, username: u.username });
+  }
+
+  followingCache.set(xHandle, accounts);
+  return accounts;
+}
+
+async function getRecentPostsCached(
+  account: { id: string; username: string },
+  settings: XSettings
+): Promise<{ posts: SourceItem[]; freshlyFetched: boolean }> {
+  const cached = postsCache.get(account.id);
+  if (cached) return { posts: cached, freshlyFetched: false }; // the actual union-fetch saving: already pulled for an earlier reader this run
+
+  const c = client(settings);
+  const since = new Date(Date.now() - settings.lookbackHours * 60 * 60 * 1000).toISOString();
+  // ONE page, sized to the cap — bounds the per-account post bill.
+  const page = await c.users.getPosts(account.id, {
+    startTime: since,
+    maxResults: settings.maxPostsPerAccount,
+    exclude: ["replies", "retweets"], // an account's own posts, not their reply/retweet noise
+    // X returns only id + text by default; created_at must be asked for
+    // explicitly or every post's timestamp silently becomes "now".
+    postFields: ["created_at"],
+  });
+
+  const items: SourceItem[] = [];
+  for (const post of page.data ?? []) {
+    if (!post.id || !post.text) continue;
+    items.push({
+      id: stableHash("x", post.id),
+      source: "x",
+      readerId: "", // set per-reader by fetchXForReader below — the fetch itself is shared, the item copies aren't
+      url: `https://x.com/${account.username}/status/${post.id}`,
+      author: `@${account.username}`,
+      publishedAt: post.createdAt ?? new Date().toISOString(),
+      text: post.text,
+    });
+  }
+
+  postsCache.set(account.id, items);
+  return { posts: items, freshlyFetched: true };
+}
+
+export async function fetchXForReader(reader: Reader): Promise<SourceItem[]> {
+  try {
+    const settings = xSettings();
+    const handle = resolveXHandle(reader, settings);
+    if (!handle) return []; // opt-in per reader — most won't have one set
+
+    if (!settings.enabled) {
+      if (!notedDisabled) {
+        console.log(`ingest(x): X_INGEST_ENABLED is not "true" — skipping X (no X spend). Set it in .env to fetch.`);
+        notedDisabled = true;
+      }
+      return [];
+    }
+
+    const followed = await getFollowedAccounts(handle, settings);
+    const items: SourceItem[] = [];
+    let postsBilled = 0;
+    let failures = 0;
+    let consecutiveFailures = 0;
+
+    for (const account of followed) {
+      if (failedAccounts.has(account.id)) continue;
+      try {
+        const { posts, freshlyFetched } = await getRecentPostsCached(account, settings);
+        consecutiveFailures = 0;
+        if (freshlyFetched) postsBilled += posts.length;
+        for (const post of posts) items.push({ ...post, readerId: reader.readerCode });
+      } catch (err) {
+        // One bad account must not discard everything already fetched (and paid for).
+        failedAccounts.add(account.id);
+        failures++;
+        consecutiveFailures++;
+        console.warn(`ingest(x): skipping @${account.username} for reader ${reader.readerCode} (${String(err)})`);
+        if (consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) {
+          console.warn(
+            `ingest(x): ${MAX_CONSECUTIVE_FAILURES} failures in a row for reader ${reader.readerCode} — looks like a rate limit or outage, stopping X for this reader`
+          );
+          break;
+        }
+      }
+    }
+
+    const estCost = PRICE_PER_USER_READ * (1 + followed.length) + PRICE_PER_POST_READ * postsBilled;
+    console.log(
+      `ingest(x): reader ${reader.readerCode} (@${handle}) — ${followed.length} followed accounts, ${items.length} posts` +
+        `${failures > 0 ? `, ${failures} account(s) skipped` : ""}, est. cost <= $${estCost.toFixed(2)}`
+    );
+    return items;
+  } catch (err) {
+    // Same fault-tolerance the rest of ingestion already has (a failed RSS
+    // feed warns and is skipped): a bad/missing token, a bad setting, a rate
+    // limit, or any other X failure should never take down the reader's
+    // whole paper.
+    console.warn(`ingest(x): failed for reader ${reader.readerCode} (${String(err)}) — skipping X for this run`);
+    return [];
+  }
+}

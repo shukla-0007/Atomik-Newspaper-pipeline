@@ -28,3 +28,79 @@ export function youtubeFeedsForReader(channelIds: string[]): FeedConfig[] {
     label: `YouTube channel ${id}`,
   }));
 }
+
+// --- X ingestion settings, all read from .env (see .env.example) ---
+// Read lazily (a function, not module-level constants): .env is loaded at CLI
+// startup in run.ts, after this module's imports have already been evaluated.
+//
+// The caps exist because X bills per resource RETURNED ($0.005/post,
+// $0.010/followed-account — Project_Overview §4a), so an uncapped follow list
+// is an uncapped bill. Defaults are deliberately small for a first live test;
+// raise them in .env once real spend is understood.
+
+export interface XSettings {
+  enabled: boolean; // X_INGEST_ENABLED — master switch; mock runs are "free" by convention, so X must be opted into
+  bearerToken: string | undefined; // X_API_BEARER_TOKEN
+  handles: Map<string, string>; // X_HANDLES — readerCode -> handle (no leading @)
+  lookbackHours: number; // X_LOOKBACK_HOURS
+  maxFollowedAccounts: number; // X_MAX_FOLLOWED_ACCOUNTS — one page of the follow list, so this also bounds the follow-read bill
+  maxPostsPerAccount: number; // X_MAX_POSTS_PER_ACCOUNT — one page of posts per followed account
+}
+
+// X usernames: letters, numbers, underscore, up to 15 characters.
+const X_HANDLE_PATTERN = /^[A-Za-z0-9_]{1,15}$/;
+
+export function normalizeXHandle(raw: string, where: string): string {
+  const handle = raw.trim().replace(/^@/, "");
+  if (!X_HANDLE_PATTERN.test(handle)) {
+    throw new Error(`${where}: "${raw}" is not a valid X handle (letters, numbers, underscore; max 15 characters)`);
+  }
+  return handle;
+}
+
+function intFromEnv(name: string, fallback: number, min: number, max: number): number {
+  const raw = process.env[name]?.trim();
+  if (!raw) return fallback;
+  const n = Number(raw);
+  if (!Number.isInteger(n) || n < min || n > max) {
+    throw new Error(`${name}="${raw}" is invalid — must be a whole number from ${min} to ${max}`);
+  }
+  return n;
+}
+
+function boolFromEnv(name: string): boolean {
+  const raw = process.env[name]?.trim().toLowerCase();
+  if (!raw || raw === "false") return false;
+  if (raw === "true") return true;
+  throw new Error(`${name}="${raw}" is invalid — use true or false`);
+}
+
+// "R000:jack,R001:@naval" -> Map. An entry with an empty handle ("R002:") is
+// treated as "not set", so placeholders can sit in .env without erroring.
+function parseXHandles(raw: string | undefined): Map<string, string> {
+  const handles = new Map<string, string>();
+  for (const entry of (raw ?? "").split(",")) {
+    const trimmed = entry.trim();
+    if (!trimmed) continue;
+    const parts = trimmed.split(":");
+    const code = parts[0]?.trim();
+    const handle = parts[1]?.trim();
+    if (!code || parts.length !== 2) {
+      throw new Error(`X_HANDLES entry "${trimmed}" must look like R000:handle`);
+    }
+    if (!handle) continue;
+    handles.set(code, normalizeXHandle(handle, `X_HANDLES entry for ${code}`));
+  }
+  return handles;
+}
+
+export function xSettings(): XSettings {
+  return {
+    enabled: boolFromEnv("X_INGEST_ENABLED"),
+    bearerToken: process.env.X_API_BEARER_TOKEN?.trim() || undefined,
+    handles: parseXHandles(process.env.X_HANDLES),
+    lookbackHours: intFromEnv("X_LOOKBACK_HOURS", 24, 1, 168),
+    maxFollowedAccounts: intFromEnv("X_MAX_FOLLOWED_ACCOUNTS", 25, 1, 1000), // API allows 1-1000 per page
+    maxPostsPerAccount: intFromEnv("X_MAX_POSTS_PER_ACCOUNT", 10, 5, 100), // API allows 5-100 per page
+  };
+}

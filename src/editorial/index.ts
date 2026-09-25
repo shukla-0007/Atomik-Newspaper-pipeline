@@ -118,7 +118,7 @@ export async function buildEdition(reader: Reader, items: SourceItem[], date?: s
   return assembleEdition(reader, items, {
     isFallback: false,
     inboxFilter: (i) => i.source === "email",
-    feedFilter: (i) => i.source === "rss" || i.source === "youtube",
+    feedFilter: (i) => i.source === "rss" || i.source === "youtube" || i.source === "x",
     worthWatchingFilter: (i) => i.source === "youtube",
     funFact:
       "This edition was built by the Stage 1 mock editorial stage — no AI was used to select or write this content.",

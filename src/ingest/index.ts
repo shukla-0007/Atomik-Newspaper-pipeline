@@ -4,6 +4,7 @@ import type { Reader, SourceItem } from "../types/index.js";
 import { SHARED_FEEDS, youtubeFeedsForReader } from "./config.js";
 import { ingestEmails } from "./email.js";
 import { fetchAllFeeds } from "./rss.js";
+import { fetchXForReader } from "./x.js";
 
 const RAW_DIR = path.resolve("data/raw");
 
@@ -11,17 +12,23 @@ const RAW_DIR = path.resolve("data/raw");
 // Stage 1 / Step 3: local email intake stub (implemented — reads .eml fixtures).
 // Stage 1 / Step 4: per-reader YouTube channels now come from the reader
 // record, instead of the shared static list.
+// X ingestion (built ahead of X_API_BEARER_TOKEN being attached — see
+// ./x.ts): fetchXForReader already degrades to [] whenever the reader has no
+// X handle, X_INGEST_ENABLED isn't "true", or the token is missing, so this
+// call is always safe to make and never spends anything by default. All X
+// settings come from .env (see .env.example).
 export async function ingestAll(reader: Reader): Promise<SourceItem[]> {
   const feeds = [...SHARED_FEEDS, ...youtubeFeedsForReader(reader.youtubeChannelIds)];
   const { items: feedItems, errors } = await fetchAllFeeds(feeds, reader.readerCode);
   const emailItems = await ingestEmails(reader.readerCode);
+  const xItems = await fetchXForReader(reader);
 
   if (errors.length > 0) {
     console.warn(`ingest: ${errors.length} feed(s) failed:`);
     for (const e of errors) console.warn(`  - ${e.feed}: ${e.error}`);
   }
 
-  const items = [...feedItems, ...emailItems];
+  const items = [...feedItems, ...emailItems, ...xItems];
   await persistRaw(reader.readerCode, items);
   return items;
 }

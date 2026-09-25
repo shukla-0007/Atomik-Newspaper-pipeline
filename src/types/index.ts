@@ -1,6 +1,6 @@
 // Shared types, mirroring the shapes defined in the original engineering brief.
 
-export type SourceType = "email" | "rss" | "youtube";
+export type SourceType = "email" | "rss" | "youtube" | "x";
 
 export interface SourceItem {
   id: string; // stable hash
@@ -22,6 +22,12 @@ export interface Reader {
   topicsToSkip: string[];
   tone: string;
   youtubeChannelIds: string[]; // per-reader YouTube channels, per the brief's data model
+  // Reader's own X handle (no "@"), used to resolve who they follow. Optional
+  // and opt-in per reader (unlike youtubeChannelIds, not a REQUIRED_FIELD in
+  // readers.ts) — X ingestion degrades to a no-op for any reader without one,
+  // and for every reader until X_API_BEARER_TOKEN is actually set in .env
+  // (see src/ingest/x.ts). Existing readers (R000-R002) don't need updating.
+  xHandle?: string;
   status: "active" | "paused";
   forwardConfirmed: boolean;
 }

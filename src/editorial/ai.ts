@@ -79,19 +79,34 @@ function itemFullForWriting(item: SourceItem): string {
 // twice — a bare email forward with essentially no article body still got
 // a fully invented interpretive claim from the write stage). Rather than
 // ask the model nicely not to embellish a near-empty source, remove the
-// opportunity entirely: detect thin email forwards in code and build their
-// story deterministically, the same way the Stage 1 mock stage does,
-// instead of letting the LLM write freely about content that barely
-// exists. Scoped to source=email specifically because that's the concrete
-// case that broke, not a guess at other sources doing the same thing.
+// opportunity entirely: detect thin sources in code and build their story
+// deterministically, the same way the Stage 1 mock stage does, instead of
+// letting the LLM write freely about content that barely exists. Originally
+// scoped to source=email only, since that's the concrete case that broke —
+// extended to source=x when X ingestion was added, since posts are
+// routinely well under this threshold by construction (280 chars is ~45-50
+// words at most, often far less), making the exact same fabrication risk
+// the norm rather than the exception for this source.
 const MIN_WORDS_FOR_LLM_WRITE = 25;
 
-function isThinEmailSource(item: SourceItem): boolean {
-  return item.source === "email" && countWords(item.text) < MIN_WORDS_FOR_LLM_WRITE;
+function isThinSource(item: SourceItem): boolean {
+  return (item.source === "email" || item.source === "x") && countWords(item.text) < MIN_WORDS_FOR_LLM_WRITE;
 }
 
 function buildThinItemStory(item: SourceItem): Story {
   const note = item.text.trim();
+  if (item.source === "x") {
+    return {
+      section: "From X",
+      headline: item.title && item.title.trim() !== "" ? item.title : `${item.author}: recent post`,
+      dek: undefined,
+      body:
+        note.length > 0
+          ? `${item.author} posted: "${note}" No further detail was available from the source.`
+          : `${item.author} posted, but no further detail was available from the source.`,
+      sourceIds: [item.id],
+    };
+  }
   return {
     section: "From Your Inbox",
     headline: item.title && item.title.trim() !== "" ? item.title : `${item.author}: forwarded note`,
@@ -246,7 +261,7 @@ Rules:
 3. Word budgets (soft targets, stay close): lead ~${WORD_BUDGETS.lead}w, each brief ~${WORD_BUDGETS.brief}w, each inbox item ~${WORD_BUDGETS.inboxItem}w, each feed item ~${WORD_BUDGETS.feedItem}w, deep dive ~${WORD_BUDGETS.deepDive}w.
 4. The deep dive is the ONLY story that may cite and synthesize multiple source items. Even there: present each item's own content together, but do NOT state or imply a causal, temporal, or thematic connection between two of them (e.g. "just as X happens, Y also happens", "this comes right as Z") unless a SINGLE one of those source items explicitly states that connection itself. Treat each source item as independent unless its own text says otherwise.
 5. If a source item's text is short, vague, or has little real content (for example: a forwarded email with no article body, just a one-line note), write a SHORT, HONEST item that states only what is literally known. Do not invent interpretive claims, "trend" framing, or narrative substance beyond what the text actually contains. A two-sentence honest item is correct; a padded paragraph of invented insight is not.
-6. Prefer putting items with source=email into page2 (inbox), source=rss/youtube into page3 (feeds), and a source=youtube item into worthWatching if one fits well — but use editorial judgment on final placement and importance, not a rigid rule.
+6. Prefer putting items with source=email into page2 (inbox), source=rss/youtube/x into page3 (feeds), and a source=youtube item into worthWatching if one fits well — but use editorial judgment on final placement and importance, not a rigid rule.
 7. page1.briefs: EXACTLY 2 stories, no more and no fewer. page2.inbox: up to 5 stories. page3.feeds: up to 6 stories. page4.worthWatching: up to 2 short items.
 8. funFact: one short interesting line unrelated to the main stories, but it must ALSO be grounded in one of the provided sources — do not invent it either.
 9. Write real headlines and original prose, not copied source text verbatim.
@@ -573,22 +588,27 @@ export async function buildAIEdition(
     const { selected, usage: selectUsage } = await selectItems(reader, items);
     usageAcc.push(selectUsage);
 
-    // Solution #2: pull thin email forwards out before the LLM ever sees
-    // them as writing material — it can't invent content for something it
-    // never gets asked to write about.
-    const thinItems = selected.filter(isThinEmailSource);
+    // Solution #2: pull thin email/X items out before the LLM ever sees them
+    // as writing material — it can't invent content for something it never
+    // gets asked to write about.
+    const thinItems = selected.filter(isThinSource);
     const richItems = selected.filter((i) => !thinItems.includes(i));
 
     const { edition: llmWritten, usage: writeUsage } = await writeEdition(reader, richItems, resolvedDate);
     usageAcc.push(writeUsage);
 
-    // Merge the deterministic thin-item stories into page2.inbox, ahead of
-    // the LLM-written ones (guaranteed-accurate content takes priority over
-    // the 5-slot cap), before fact-check runs on the combined edition.
-    const thinStories = thinItems.map(buildThinItemStory);
+    // Merge the deterministic thin-item stories in, ahead of the LLM-written
+    // ones (guaranteed-accurate content takes priority over the slot caps),
+    // before fact-check runs on the combined edition. Email forwards go to
+    // page2.inbox (personal), X posts to page3.feeds (matches WRITE_SYSTEM
+    // rule 6's placement for rich X items too — kept consistent so a thin
+    // X post doesn't land in a visually different section than a rich one).
+    const thinEmailStories = thinItems.filter((i) => i.source === "email").map(buildThinItemStory);
+    const thinXStories = thinItems.filter((i) => i.source === "x").map(buildThinItemStory);
     const written: Edition = {
       ...llmWritten,
-      page2: { inbox: [...thinStories, ...llmWritten.page2.inbox].slice(0, 5) },
+      page2: { inbox: [...thinEmailStories, ...llmWritten.page2.inbox].slice(0, 5) },
+      page3: { feeds: [...thinXStories, ...llmWritten.page3.feeds].slice(0, 6) },
     };
 
     const itemsById = new Map(items.map((i) => [i.id, i]));
