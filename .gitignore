@@ -7,3 +7,6 @@ data/output/*.pdf
 
 # graft's local graph cache — regenerable, not committed (run `graft build`).
 /graft/
+
+# Design previews (regenerable: npm run design:preview)
+data/design-preview/

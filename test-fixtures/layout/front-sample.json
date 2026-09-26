@@ -1,0 +1,106 @@
+{
+  "variant": "classic",
+  "masthead": {
+    "title": "ATOMIK NEWS",
+    "tagline": "All the News Your Feed Was Too Fast to Show",
+    "editionLabel": "San Francisco Edition",
+    "readerName": "Ayush Shukla",
+    "sourceCount": 14,
+    "volume": "Vol. I",
+    "issueNumber": 27,
+    "dateLabel": "Friday, September 19, 2026",
+    "slogan": "One copy, yours only"
+  },
+  "stats": [
+    { "label": "AI share of VC", "value": "~80%", "note": "Of Q2 dollars, all stages" },
+    { "label": "Largest private round", "value": "$122B", "note": "OpenAI, at $852B post" },
+    { "label": "Sept 17 roundup", "value": "$4.37B", "note": "89% of it one company" },
+    { "label": "Your launch target", "value": "1–5M", "note": "Guaranteed views, per Atomik" }
+  ],
+  "lead": {
+    "kicker": "Launch virality · The lead",
+    "headline": "The First Sixty Minutes Decide Whether Your Launch Exists",
+    "dek": "Engagement velocity, not follower count, is what the algorithm measures — and a coordinated three-hour window is what separates 500 views from seven million",
+    "image": {
+      "alt": "Launch video still",
+      "placeholderLabel": "Hero — launch video still",
+      "caption": "A Porsche GT3 RS parked in frame behind the founder. The visual hook alone carried the announcement past 3.7 million views."
+    },
+    "paragraphs": [
+      "X gives every post a small test audience in its first thirty to sixty minutes, and measures one thing during that window: engagement velocity. Reposts, quote tweets, replies and likes, all weighed against time. Clear the ratio and the post is pushed to a far larger audience. Miss it and the post dies quietly, regardless of how good the product is.",
+      "That single mechanic explains a run of outsized launches. A voice-input company gave away a Porsche to anyone who could break its product and cleared 3.7 million views. A freelance marketplace launching payments took 2.1 million. A coding platform introducing an animation feature reached 7.1 million. None of it was accident.",
+      "The playbook behind those numbers is unglamorous. It starts with a video that stops the scroll inside three seconds, usually by showing the product doing something that looks faintly unbelievable, or by opening on a number large enough to make a reader double take. One founder opened with the struggle to make ten thousand dollars six years ago before revealing a three hundred million dollar raise.",
+      "Influencer selection is where most campaigns quietly fail. Fifty large tech accounts reposting looks fine on a report and converts nothing, because the audience composition is wrong. The benchmark worth holding is that a third of an account's followers sit in your actual target market. Fifty thousand verified, relevant followers beat five hundred thousand in the wrong geography.",
+      "Then the copy. Every participant writes in their own register, pre-approved by the client, never templated — the moment two posts read alike, the campaign stops looking organic. Founders' inner circles get promo kits written from their own perspective, so an investor sounds like an investor and a customer sounds like a customer.",
+      "Everything then has to land inside the same two to three hour window. Twenty to thirty posts arriving together is what manufactures the sense that everyone is discussing the thing at once, which is the condition the algorithm treats as a moment. Mid-morning Eastern is the slot. Done properly, a launch reaches the platform's news surface inside two hours."
+    ],
+    "source": { "label": "Atomik Growth Playbook · atomikgrowth.com/blog", "url": "https://atomikgrowth.com/blog" }
+  },
+  "feed": [
+    {
+      "headline": "Seed is where the risk moved",
+      "paragraphs": ["Two seed rounds this week cleared forty million dollars before either company had a public product. Hang Ten Systems took eighty-five million in weeks; Nostive left stealth with forty-one million led by Eclipse. Investors are underwriting founder pedigree and technical thesis, not traction."],
+      "source": { "label": "TechStartups · Sept 16" }
+    },
+    {
+      "headline": "Proof beats narrative at Series A",
+      "paragraphs": ["The split market is now explicit: mega-cheques still clear for frontier AI, while seed through Series B has tightened for anything vague. What gets funded shows customer need, defensible data, or measurable business results."],
+      "source": { "label": "Market roundup · Sept 2026" }
+    },
+    {
+      "headline": "Vertical AI keeps taking the quiet wins",
+      "image": { "alt": "Image", "placeholderLabel": "Image" },
+      "paragraphs": ["Healthcare operations, legal work, construction and regulated finance are drawing capital wherever founders can show an outcome a buyer already pays for."],
+      "source": { "label": "Industry analysis" }
+    }
+  ],
+  "wire": [
+    { "company": "Crusoe", "meta": "Sept 17 · AI infrastructure", "note": "Took roughly 89% of the $4.37bn raised across ten financings announced that day." },
+    { "company": "Impulse Space", "amount": "$308M", "meta": "Series D · $5.4BN valuation", "note": "Orbital infrastructure, added to an already large round." },
+    { "company": "Sling Therapeutics", "amount": "$123M", "meta": "Series C · Forbion, TPG", "note": "Milestone financing against a late-stage clinical programme." },
+    { "company": "Hang Ten Systems", "amount": "$85M", "meta": "Seed · closed in weeks", "note": "An extraordinary capitalisation for a seed-stage company." },
+    { "company": "Polaris Electro-Optics", "amount": "$50M", "meta": "Series B · photonics", "note": "Optical interconnect moves toward the centre of the AI infra thesis." },
+    { "company": "TypeSafe AI", "amount": "$40M", "meta": "Seed · out of stealth", "note": "Models built as machine-readable software components, not chat." },
+    { "company": "Hello Haven", "amount": "$15M", "meta": "Pre-seed · Mayfield", "note": "Unusually large first financing for a personal-AI company." }
+  ],
+  "anchor": {
+    "kicker": "Customer · What we strive for",
+    "headline": "“Maybe You Next?” — Inside a Guaranteed-Views Launch",
+    "image": { "alt": "Video still", "placeholderLabel": "Video still — scan to watch" },
+    "paragraphs": [
+      "Atomik Growth runs launches end to end – ideation, scripting, recording, editing – and sells the outcome rather than the deliverable: one, three, or five million guaranteed views on X and LinkedIn.",
+      "The process runs in four phases. Discovery first, to size the concept against budget. Then the launch video itself, built to convert rather than to look like cinema. In parallel an influencer team assembles the distribution list and verifies audience composition before anyone is approached. On launch day, commitments from the founder's own network land alongside it inside the same window."
+    ],
+    "source": { "label": "Sejun Jung, Co-founder, Enrich Labs · atomikgrowth.com/services/launch-virality", "url": "https://atomikgrowth.com/services/launch-virality" }
+  },
+  "shortVersion": {
+    "title": "The ten-step short version",
+    "items": [
+      "Hook inside three seconds.",
+      "Pick influencers whose audience buys.",
+      "Verify: 33% in target market.",
+      "Custom copy, every person.",
+      "Promo kits for the inner circle.",
+      "Structure the comment section.",
+      "Big numbers, shock, challenges.",
+      "One clear call to action.",
+      "Land it all in one window.",
+      "Track every impression."
+    ]
+  },
+  "inBrief": [
+    { "lead": "Evvy", "text": "raised $40m Series B for precision diagnostics in women's health, with General Catalyst and LabCorp's fund participating." },
+    { "lead": "Viabot", "text": "took $24m Series A for autonomous property robotics, lifting total funding to $43m." },
+    { "lead": "Assort Health", "text": "closed $120m Series C at a $1.2bn valuation, expanding from voice AI into an agentic layer across the patient journey." },
+    { "lead": "A note on LinkedIn:", "text": "impressions there stay unpredictable – the same video can do 100k one day and 10k the next. Go full throttle on X; treat LinkedIn as the bonus." }
+  ],
+  "adSlot": {
+    "kind": "ad",
+    "label": "Advertisement",
+    "headline": "1M, 3M or 5M views. Guaranteed.",
+    "text": "Launch videos that refuse to not go viral – and get demos lined up. Ideation to distribution, handled.",
+    "cta": "Book a call",
+    "url": "https://atomikgrowth.com"
+  },
+  "footer": { "left": "atomikgrowth.com · Tech Media & Distribution · San Francisco" }
+}
