@@ -3,7 +3,7 @@
 // output is hand-built). Run: npm run test:refill
 import type { SourceItem } from "../src/types/index.js";
 import type { Draft, DraftStory } from "../src/editorial/v2/write.js";
-import { findGaps, mergeRefill, usedSourceIds, type RefillOutput } from "../src/editorial/v2/refill.js";
+import { findGaps, mergeRefill, sourceTextDeepDive, usedSourceIds, type RefillOutput } from "../src/editorial/v2/refill.js";
 
 let failures = 0;
 const expect = (ok: boolean, what: string) => {
@@ -79,6 +79,13 @@ const bareItem: SourceItem = { ...web("yt1"), source: "youtube", text: "" };
 const bareOut: RefillOutput = { stories: [{ slot: "page4.deepDive", kicker: "", headline: "Built from a bare title", dek: "", paragraphs: ["Text."], sourceIds: ["w4", "yt1"] }], briefs: [] };
 const bareDeep = mergeRefill(draft, ["page4.deepDive"], [{ slot: "page4.deepDive", count: 1, why: "" }], bareOut, [...items, bareItem]);
 expect(bareDeep.notes.some((n) => n.action === "ignored" && n.detail.startsWith("Built from a bare title")), "a refilled deep dive can't cite a title-only item");
+
+// Last resort when no deep dive passes the guards (paid run, 2026-09-27).
+const dd = sourceTextDeepDive(draft, items, ["page4.deepDive"]);
+expect(dd?.sourceIds.join() === "w4" && dd.kicker === "Deep dive", "a last-resort deep dive comes from the longest unused full-text item, never the front lead's");
+expect(Boolean(dd) && dd!.paragraphs.join(" ").split(/(?<=\.)\s+/).every((x) => long.includes(x)), "…built only from that item's own sentences");
+expect(sourceTextDeepDive(draft, items.filter((i) => i.id !== "w4"), ["page4.deepDive"])?.sourceIds.join() !== "w1", "the front lead's item is never used, even when nothing else is long");
+expect(sourceTextDeepDive(draft, [web("s1"), web("s2")], ["page4.deepDive"]) === undefined, "with no item of 60+ words there's no last-resort deep dive (the paper falls back)");
 
 console.log(failures ? `\n${failures} refill test(s) FAILED` : "\nall refill tests passed");
 if (failures) process.exitCode = 1;

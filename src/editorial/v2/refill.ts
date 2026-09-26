@@ -3,7 +3,8 @@ import type { ApiCallUsage } from "../../lib/usage.js";
 import type { Draft, DraftBrief, DraftStory } from "./write.js";
 import { ACCURACY_RULES, CAPACITY } from "./write.js";
 import { TITLE_ONLY_WORDS, type RequiredSlot } from "./guards.js";
-import { client, EditorialStageError, itemForModel, MODEL_WRITE, toolInput, usageFrom, wordCount } from "./shared.js";
+import { client, EditorialStageError, itemForModel, MODEL_WRITE, sentences, textForModel, toolInput, usageFrom, wordCount } from "./shared.js";
+import { clampHeadline } from "../paperMock.js";
 
 // Stage 2b — refill (user decision, 2026-09-26). After the first guard pass,
 // removals can leave holes: on the first paid run the writer re-used
@@ -112,6 +113,24 @@ export function findGaps(d: Draft, missing: RequiredSlot[], items: SourceItem[],
   want("page4.moreThisWeek", d.page4.moreThisWeek.length, 13, 2, 4);
 
   return { gaps, worthCalling };
+}
+
+/** Last resort for the deep dive, used only when neither the writer nor refill
+ *  produced one that passes the guards (paid run, 2026-09-27: the whole paper
+ *  fell back over it). Built from one item's own sentences — no model
+ *  writing — preferring the longest unused item with real body text, never
+ *  the front lead's. The guards then check it like any other story. */
+export function sourceTextDeepDive(d: Draft, items: SourceItem[], missing: RequiredSlot[] = []): DraftStory | undefined {
+  const used = usedSourceIds(d, missing);
+  const front = new Set(d.front.lead.sourceIds);
+  const body = (i: SourceItem) => sentences(textForModel(i).replace(/\s*\[text cut here[^\]]*\]\s*$/, ""));
+  const candidates = items.filter((i) => !front.has(i.id) && wordCount(i.text) >= 60).sort((a, b) => Number(used.has(a.id)) - Number(used.has(b.id)) || wordCount(b.text) - wordCount(a.text));
+  const item = candidates[0];
+  if (!item) return undefined;
+  const sents = body(item).slice(0, 16);
+  const paragraphs: string[] = [];
+  for (let i = 0; i < sents.length; i += 3) paragraphs.push(sents.slice(i, i + 3).join(" "));
+  return { kicker: "Deep dive", headline: clampHeadline(item.title?.trim() || sents[0] || "Deep dive"), paragraphs, sourceIds: [item.id] };
 }
 
 export interface RefillOutput {

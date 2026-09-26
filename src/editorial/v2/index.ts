@@ -8,7 +8,7 @@ import { candidatesFor, selectItems } from "./select.js";
 import { writePaper, type Draft, type DraftBrief, type DraftStory } from "./write.js";
 import { applyGuards } from "./guards.js";
 import { factCheckDraft } from "./factcheck.js";
-import { findGaps, mergeRefill, refillDraft } from "./refill.js";
+import { findGaps, mergeRefill, refillDraft, sourceTextDeepDive } from "./refill.js";
 import { EditorialStageError, wordCount } from "./shared.js";
 
 // The AI editorial stage for the Atomik News layout:
@@ -100,6 +100,8 @@ function assemble(d: Draft, byId: Map<string, SourceItem>, reader: Reader, opts:
 
 export async function buildAIPaper(reader: Reader, items: SourceItem[], opts: { date: string; issueNumber?: number }): Promise<EditorialResult> {
   const usage: ApiCallUsage[] = [];
+  // What each stage produced, kept for the failure report if the stage fails.
+  const debug: Record<string, unknown> = {};
   try {
     const candidates = candidatesFor(reader, items);
     const { selected, usage: selectUsage } = await selectItems(reader, candidates);
@@ -111,12 +113,17 @@ export async function buildAIPaper(reader: Reader, items: SourceItem[], opts: { 
 
     const { draft, usage: writeUsage, shapeIssues } = await writePaper(reader, selected, { xPage });
     usage.push(writeUsage);
+    debug.draft = draft;
+    debug.shapeIssues = shapeIssues;
     for (const issue of shapeIssues) console.warn(`write: dropped malformed part — ${issue}`);
 
     // Lenient: a page lead or deep dive that can't print is left for refill
     // rather than failing the paper; the strict pass below enforces it.
     const lenient = applyGuards(draft, byId, { xPage, lenient: true }, usage);
+    debug.guards = lenient.actions;
+    debug.missing = lenient.missing;
     const refillAudit: Record<string, unknown>[] = [];
+    debug.refill = refillAudit;
     let refilled = lenient.draft;
     const { gaps, worthCalling } = findGaps(lenient.draft, lenient.missing, selected, { xPage });
     if (gaps.length) refillAudit.push({ stage: "refill-gaps", called: worthCalling, gaps });
@@ -124,6 +131,7 @@ export async function buildAIPaper(reader: Reader, items: SourceItem[], opts: { 
       try {
         const r = await refillDraft(reader, lenient.draft, lenient.missing, gaps, selected, { xPage });
         usage.push(r.usage);
+        debug.refillOutput = r.output;
         const merged = mergeRefill(lenient.draft, lenient.missing, gaps, r.output, selected);
         refilled = merged.draft;
         refillAudit.push(...merged.notes.map((n) => ({ stage: "refill", ...n })));
@@ -133,6 +141,18 @@ export async function buildAIPaper(reader: Reader, items: SourceItem[], opts: { 
         if (err instanceof EditorialStageError) for (const u of err.partialUsage) if (!usage.includes(u)) usage.push(u);
         refillAudit.push({ stage: "refill", action: "failed", detail: String(err) });
         console.warn(`refill failed (${String(err)}) — printing with the gaps`);
+      }
+    }
+    // Still no printable deep dive after refill: build it from one item's own
+    // text rather than lose the whole paper to the fallback edition.
+    const recheck = applyGuards(refilled, byId, { xPage, lenient: true }, usage);
+    debug.guardsAfterRefill = recheck.actions;
+    if (recheck.missing.includes("page4.deepDive")) {
+      const dd = sourceTextDeepDive(recheck.draft, selected, recheck.missing);
+      if (dd) {
+        refilled = { ...recheck.draft, page4: { ...recheck.draft.page4, deepDive: dd } };
+        refillAudit.push({ stage: "deep-dive-from-source-text", headline: dd.headline, sourceIds: dd.sourceIds });
+        console.warn(`deep dive: none printable after refill — built from the source text of ${dd.sourceIds[0]}`);
       }
     }
     const first = applyGuards(refilled, byId, { xPage }, usage);
@@ -159,8 +179,8 @@ export async function buildAIPaper(reader: Reader, items: SourceItem[], opts: { 
     if (err instanceof EditorialStageError) {
       // Merge the failed call's usage with what earlier stages already billed.
       for (const u of err.partialUsage) if (!usage.includes(u)) usage.push(u);
-      throw new EditorialStageError(err.message, usage);
+      throw new EditorialStageError(err.message, usage, debug);
     }
-    throw new EditorialStageError(err instanceof Error ? err.message : String(err), usage);
+    throw new EditorialStageError(err instanceof Error ? err.message : String(err), usage, debug);
   }
 }

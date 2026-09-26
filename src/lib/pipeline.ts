@@ -155,6 +155,13 @@ export async function runPipelineForReader(reader: Reader, options: PipelineOpti
     // The editorial stage can fail AFTER billed API calls; keep that spend visible.
     const partial = (err as { partialUsage?: ApiCallUsage[] }).partialUsage;
     if (partial) apiUsage = partial;
+    // The drafts and guard logs at the point of failure, for diagnosis without a paid re-run.
+    const debug = (err as { debug?: unknown }).debug;
+    if (debug) {
+      const failurePath = path.join(outDir, `${date}-${reader.readerCode}-editorial-failure.json`);
+      await writeFile(failurePath, JSON.stringify({ error: String(err), ...(debug as object) }, null, 2)).catch(() => {});
+      console.warn(`  editorial failure details: ${path.relative(process.cwd(), failurePath)}`);
+    }
     paper = fallbackPaper();
   }
 

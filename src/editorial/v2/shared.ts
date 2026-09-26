@@ -34,12 +34,16 @@ export function usageFrom(stage: string, model: string, response: Anthropic.Mess
 
 // Carries the usage of calls that were already billed when a stage fails,
 // so a failed paper still reports its real cost.
+// `debug` holds the drafts and guard logs at the point of failure, so a
+// failed (already paid-for) paper can be diagnosed without paying again.
 export class EditorialStageError extends Error {
   partialUsage: ApiCallUsage[];
-  constructor(message: string, partialUsage: ApiCallUsage[]) {
+  debug?: unknown;
+  constructor(message: string, partialUsage: ApiCallUsage[], debug?: unknown) {
     super(message);
     this.name = "EditorialStageError";
     this.partialUsage = partialUsage;
+    this.debug = debug;
   }
 }
 
