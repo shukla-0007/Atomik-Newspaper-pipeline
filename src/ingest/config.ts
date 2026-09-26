@@ -68,6 +68,16 @@ function intFromEnv(name: string, fallback: number, min: number, max: number): n
   return n;
 }
 
+// How far back each source reaches, in hours (.env). Every source needs one:
+// before 2026-09-26 only X had a window, and a YouTube feed still listing
+// 40-day-old videos put them on pages labelled "last 24 hours". The page
+// labels are built from these same values (render/v2/brand.ts), so they can't drift.
+export function lookbackHours(source: "x" | "rss" | "youtube"): number {
+  if (source === "x") return intFromEnv("X_LOOKBACK_HOURS", 24, 1, 168);
+  if (source === "youtube") return intFromEnv("YOUTUBE_LOOKBACK_HOURS", 24, 1, 720);
+  return intFromEnv("RSS_LOOKBACK_HOURS", 24, 1, 720);
+}
+
 function boolFromEnv(name: string): boolean {
   const raw = process.env[name]?.trim().toLowerCase();
   if (!raw || raw === "false") return false;
@@ -99,7 +109,7 @@ export function xSettings(): XSettings {
     enabled: boolFromEnv("X_INGEST_ENABLED"),
     bearerToken: process.env.X_API_BEARER_TOKEN?.trim() || undefined,
     handles: parseXHandles(process.env.X_HANDLES),
-    lookbackHours: intFromEnv("X_LOOKBACK_HOURS", 24, 1, 168),
+    lookbackHours: lookbackHours("x"),
     maxFollowedAccounts: intFromEnv("X_MAX_FOLLOWED_ACCOUNTS", 25, 1, 1000), // API allows 1-1000 per page
     maxPostsPerAccount: intFromEnv("X_MAX_POSTS_PER_ACCOUNT", 10, 5, 100), // API allows 5-100 per page
   };

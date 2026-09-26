@@ -18,6 +18,7 @@ import { runPipelineForReader, type EditorialStage } from "./lib/pipeline.js";
 import { openStore, type Store } from "./store/index.js";
 import { LayoutEngine } from "./render/v2/render.js";
 import { buildAIPaper } from "./editorial/v2/index.js";
+import { editionDate, paperTimeZone } from "./lib/editionDate.js";
 import type { Reader } from "./types/index.js";
 
 if (existsSync(".env")) process.loadEnvFile();
@@ -25,8 +26,9 @@ if (existsSync(".env")) process.loadEnvFile();
 const HELP = `Usage: npm run run -- [--readers R000,R007] [--date YYYY-MM-DD] [--ai] [--sample-x]
 
   --readers   Comma-separated reader codes. Defaults to every active reader.
-  --date      Label the output with this date instead of today (relabels a
-              fresh live fetch; it does not replay a past night's data).
+  --date      Print this edition date instead of the default — the morning
+              the paper will be read, in PAPER_TIME_ZONE (IST). It only
+              relabels a fresh live fetch; it does not replay a past night.
   --ai        Write the paper with the Claude editorial stage. COSTS REAL
               MONEY. Requires ANTHROPIC_API_KEY in .env. Off by default: without
               it, the paper is built from source text only, at no cost.
@@ -97,7 +99,7 @@ if (readers.length === 0) {
 
 console.log(`Atomik News — running ${readers.length} reader(s): ${readers.map((r) => r.readerCode).join(", ")}`);
 console.log(`Store: ${store.kind === "postgres" ? "Postgres (DATABASE_URL)" : "local files (DATABASE_URL not set)"}`);
-if (values.date) console.log(`Date label: ${values.date}`);
+console.log(values.date ? `Edition date: ${values.date} (set with --date)` : `Edition date: ${editionDate()} (the reading morning, ${paperTimeZone()})`);
 console.log(editorial ? "Editorial: AI (real Claude API calls, real cost)" : "Editorial: source text only (free, no API calls)");
 if (values["sample-x"]) console.log("X: SAMPLE POSTS (test run — fictional content, nothing recorded in the store)");
 
@@ -138,7 +140,7 @@ try {
       console.error(`  UNEXPECTED FAILURE for ${reader.readerCode}: ${String(err)}`);
       summary.push({ readerCode: reader.readerCode, status: "failed", detail: String(err) });
       await store
-        .saveIssue({ readerCode: reader.readerCode, date: values.date ?? new Date().toISOString().slice(0, 10), status: "failed", fallbackReason: String(err) })
+        .saveIssue({ readerCode: reader.readerCode, date: values.date ?? editionDate(), status: "failed", fallbackReason: String(err) })
         .catch((e) => console.error(`  (also couldn't record the failure: ${String(e)})`));
     }
   }

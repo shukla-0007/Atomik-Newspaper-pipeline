@@ -1,6 +1,7 @@
 import type { Reader, SourceItem } from "../types/index.js";
 import type { BriefItem, Paper, SectionPage, StoryBlock } from "../render/v2/types.js";
-import { BRAND, feedbackUrl, masthead, sourceLineFor } from "../render/v2/brand.js";
+import { BRAND, feedbackUrl, masthead, sourceLineFor, windowLabel } from "../render/v2/brand.js";
+import { lookbackHours } from "../ingest/config.js";
 import { keywordsFrom, matchesAny } from "../lib/text.js";
 
 // Deterministic Atomik News paper — no AI. Two uses:
@@ -105,13 +106,19 @@ export function buildMockPaper(reader: Reader, items: SourceItem[], opts: MockPa
   // Page 2: the reader's X feed, or — on a thin X night — more web stories, honestly labelled.
   const p2Pool = xPage ? x : web;
   const p2Lead = takeOne(p2Pool);
-  const p2Stories = take(p2Pool, 10);
+  // On a web-only night pages 2 and 3 share one pool: page 3's lead is
+  // reserved now and the remaining stories are split, so page 3 isn't left
+  // empty. (Found on a fallback edition once feeds were limited to the last
+  // 24 hours and Hacker News was rate-limited, 2026-09-26.)
+  const p3Reserved = xPage ? undefined : takeOne(web);
+  const webStoriesLeft = web.filter((i) => !used.has(i.id) && hasText(i)).length;
+  const p2Stories = take(p2Pool, xPage ? 10 : Math.min(10, Math.ceil(webStoriesLeft / 2)));
   const quoteItem = xPage ? x.find((i) => !used.has(i.id) && words(i.text).length >= 8 && words(i.text).length <= 30 && !i.text.includes("[Linked page:")) : undefined;
   if (quoteItem) used.add(quoteItem.id);
   const p2Hits = take(p2Pool, 9, () => true);
   const page2: SectionPage = {
     label: xPage ? "From your X feed" : "More from around the web",
-    intro: xPage ? "Posts from the accounts you follow · last 24 hours" : opts.fallback ? "Your personal sources were unavailable tonight — from shared feeds instead" : "Not enough from your X feed tonight — more from the sites you read instead",
+    intro: xPage ? `Posts from the accounts you follow · ${windowLabel(lookbackHours("x"))}` : opts.fallback ? "Your personal sources were unavailable tonight — from shared feeds instead" : "Not enough from your X feed tonight — more from the sites you read instead",
     lead: p2Lead ? story(p2Lead, 12) : { headline: "Nothing new from your feed tonight", paragraphs: [] },
     stories: p2Stories.map((i) => story(i, 3)),
     quote: quoteItem ? { quote: quoteItem.text.trim(), attribution: quoteItem.author, url: quoteItem.url, sourceIds: [quoteItem.id] } : undefined,
@@ -119,12 +126,12 @@ export function buildMockPaper(reader: Reader, items: SourceItem[], opts: MockPa
   };
 
   // Page 3: web.
-  const p3Lead = takeOne(web);
+  const p3Lead = p3Reserved ?? takeOne(web);
   const p3Stories = take(web, 10);
   const p3Hits = take(web, 9, () => true);
   const page3: SectionPage = {
     label: "Around the web",
-    intro: "From the sites you read · last 24 hours",
+    intro: `From the sites you read · ${windowLabel(Math.max(lookbackHours("rss"), lookbackHours("youtube")))}`,
     lead: p3Lead ? story(p3Lead, 12) : { headline: "Nothing new from the web tonight", paragraphs: [] },
     stories: p3Stories.map((i) => story(i, 3)),
     quickHits: p3Hits.map(brief),

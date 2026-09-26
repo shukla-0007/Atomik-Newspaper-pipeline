@@ -15,6 +15,12 @@ export const BRAND = {
   colophon: "Compiled from what you follow, not what everyone else is reading.",
 };
 
+// "last 24 hours", "last 2 days", "last 36 hours" — for the page intros, from
+// the same lookback settings the ingest uses.
+export function windowLabel(hours: number): string {
+  return hours % 24 === 0 && hours > 24 ? `last ${hours / 24} days` : `last ${hours} hours`;
+}
+
 export function editionLabel(): string {
   return process.env.PAPER_EDITION_LABEL?.trim() || "Pilot Edition";
 }

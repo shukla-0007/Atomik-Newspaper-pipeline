@@ -127,6 +127,19 @@ export class LayoutEngine {
   // Print PDF: white page (the paper stock gives the colour).
   async pdf(html: string, path: string): Promise<void> {
     await this.load(html, false);
+    // Freeze every fixed-height column flow at the height the fit step measured
+    // on screen. When Chromium paginates for print, a column-fill:auto flow
+    // whose height comes from flex layout loses that height: all its text went
+    // into the first column and ran past the module (front lead, fifth paid
+    // run, 2026-09-26 — the screen previews were fine, the PDF wasn't).
+    await this.tab.evaluate(() => {
+      for (const flow of Array.from(document.querySelectorAll<HTMLElement>("[data-flow]"))) {
+        const cs = getComputedStyle(flow);
+        if (cs.columnCount === "auto" || cs.columnFill !== "auto") continue;
+        flow.style.height = `${flow.getBoundingClientRect().height}px`;
+        flow.style.flex = "none";
+      }
+    });
     await this.tab.pdf({ path, preferCSSPageSize: true, printBackground: true });
   }
 

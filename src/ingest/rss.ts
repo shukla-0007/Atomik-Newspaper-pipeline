@@ -1,7 +1,7 @@
 import Parser from "rss-parser";
 import type { SourceItem, SourceType } from "../types/index.js";
 import { stableHash, stripHtml } from "../lib/text.js";
-import type { FeedConfig } from "./config.js";
+import { lookbackHours, type FeedConfig } from "./config.js";
 
 const parser = new Parser({ timeout: 10_000 });
 
@@ -43,9 +43,13 @@ export async function fetchFeed(
   // Developers"); the configured label only knows the channel id.
   const publication = (feed.source === "youtube" && parsed.title?.trim()) || feed.label;
 
-  return (parsed.items ?? []).map((item) => {
+  return (parsed.items ?? []).flatMap((item) => {
     const url = item.link ?? feed.url;
-    const publishedAt = item.isoDate ?? item.pubDate ?? new Date().toISOString();
+    // An item without a readable date can't be shown to be recent, so it's
+    // left out (it used to be stamped "now", which let any age through).
+    const stamp = Date.parse(item.isoDate ?? item.pubDate ?? "");
+    if (Number.isNaN(stamp)) return [];
+    const publishedAt = new Date(stamp).toISOString();
     // The HTML body first: rss-parser's contentSnippet strips tags but keeps the
     // text inside <script> blocks, which stripHtml removes properly.
     const rawText = item.content ?? item.contentSnippet ?? item.summary ?? "";
@@ -60,7 +64,7 @@ export async function fetchFeed(
       title: item.title ? stripHtml(item.title) : undefined,
       text: stripFeedMetadata(stripHtml(rawText)),
       publication,
-    } satisfies SourceItem;
+    } satisfies SourceItem as SourceItem;
   });
 }
 
@@ -76,9 +80,14 @@ function stripFeedMetadata(text: string): string {
     .trim();
 }
 
+export function withinLookback(items: SourceItem[], now: Date): SourceItem[] {
+  return items.filter((i) => Date.parse(i.publishedAt) >= now.getTime() - lookbackHours(i.source === "youtube" ? "youtube" : "rss") * 3_600_000);
+}
+
 export async function fetchAllFeeds(
   feeds: FeedConfig[],
-  readerId: string
+  readerId: string,
+  now = new Date()
 ): Promise<{ items: SourceItem[]; errors: { feed: string; error: string }[] }> {
   const items: SourceItem[] = [];
   const errors: { feed: string; error: string }[] = [];
@@ -95,5 +104,10 @@ export async function fetchAllFeeds(
     }
   });
 
-  return { items, errors };
+  // Only what was published inside each source's window (RSS_LOOKBACK_HOURS /
+  // YOUTUBE_LOOKBACK_HOURS). A feed lists whatever it still holds — a YouTube
+  // channel feed its last 15 uploads, however old.
+  const fresh = withinLookback(items, now);
+  if (fresh.length < items.length) console.log(`ingest(rss): kept ${fresh.length} of ${items.length} feed items (${items.length - fresh.length} older than the lookback window)`);
+  return { items: fresh, errors };
 }

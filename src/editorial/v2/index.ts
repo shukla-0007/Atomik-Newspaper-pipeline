@@ -1,7 +1,8 @@
 import type { Reader, SourceItem } from "../../types/index.js";
 import type { ApiCallUsage } from "../../lib/usage.js";
 import type { BriefItem, Paper, StoryBlock } from "../../render/v2/types.js";
-import { BRAND, feedbackUrl, masthead, sourceLineFor } from "../../render/v2/brand.js";
+import { BRAND, feedbackUrl, masthead, sourceLineFor, windowLabel } from "../../render/v2/brand.js";
+import { lookbackHours } from "../../ingest/config.js";
 import type { EditorialResult } from "../../lib/pipeline.js";
 import { candidatesFor, selectItems } from "./select.js";
 import { writePaper, type Draft, type DraftBrief, type DraftStory } from "./write.js";
@@ -66,7 +67,7 @@ function assemble(d: Draft, byId: Map<string, SourceItem>, reader: Reader, opts:
     },
     page2: {
       label: opts.xPage ? "From your X feed" : "More from around the web",
-      intro: opts.xPage ? "Posts from the accounts you follow · last 24 hours" : "Not enough from your X feed tonight — more from the sites you read instead",
+      intro: opts.xPage ? `Posts from the accounts you follow · ${windowLabel(lookbackHours("x"))}` : "Not enough from your X feed tonight — more from the sites you read instead",
       lead: toStory(d.page2.lead, byId),
       stories: d.page2.stories.map((s) => toStory(s, byId)),
       quote: p2,
@@ -74,7 +75,7 @@ function assemble(d: Draft, byId: Map<string, SourceItem>, reader: Reader, opts:
     },
     page3: {
       label: "Around the web",
-      intro: "From the sites you read · last 24 hours",
+      intro: `From the sites you read · ${windowLabel(Math.max(lookbackHours("rss"), lookbackHours("youtube")))}`,
       lead: toStory(d.page3.lead, byId),
       stories: d.page3.stories.map((s) => toStory(s, byId)),
       quote: p3,

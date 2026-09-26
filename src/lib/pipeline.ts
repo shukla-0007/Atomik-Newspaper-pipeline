@@ -11,6 +11,7 @@ import type { LayoutEngine } from "../render/v2/render.js";
 import { fitPaper, type FittedPaper } from "../render/v2/fit.js";
 import { foreignFonts } from "../render/v2/pdfFonts.js";
 import { criticalFailure, printedUnits, runPaperChecks } from "../checks/paper.js";
+import { editionDate } from "./editionDate.js";
 import { summarizeUsage, type ApiCallUsage, type UsageSummary } from "./usage.js";
 import { FileStore } from "../store/file.js";
 import type { Store } from "../store/index.js";
@@ -112,7 +113,7 @@ export async function runPipelineForReader(reader: Reader, options: PipelineOpti
   const outDir = path.resolve(options.outDir ?? "data/output");
   await mkdir(outDir, { recursive: true });
   const store = options.store ?? new FileStore(outDir);
-  const date = options.date ?? new Date().toISOString().slice(0, 10);
+  const date = options.date ?? editionDate();
   const issueNumber = await issueNumberOrUndefined(store, reader.readerCode, date);
 
   let items: SourceItem[];
