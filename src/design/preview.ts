@@ -3,6 +3,7 @@ import path from "node:path";
 import { parseArgs } from "node:util";
 import type { FrontPage } from "../render/v2/types.js";
 import { LayoutEngine, isOverflowing, type ModuleFit } from "../render/v2/render.js";
+import { frontPageHtml } from "../render/v2/front.js";
 import { fitFrontPage, type FitOutcome } from "../render/v2/fit.js";
 
 // Design preview: fits a sample front page in both variants and writes, to
@@ -46,9 +47,9 @@ try {
   const fitMs = Date.now() - started;
 
   for (const o of considered) {
-    const raw = await engine.png({ ...fixture, variant: o.variant }, {}, path.join(outDir, `${base}-${o.variant}-raw.png`));
-    await engine.png(o.page, o.layout, path.join(outDir, `${base}-${o.variant}.png`));
-    await engine.pdf(o.page, o.layout, path.join(outDir, `${base}-${o.variant}.pdf`));
+    const raw = await engine.png(await frontPageHtml({ ...fixture, variant: o.variant }), [path.join(outDir, `${base}-${o.variant}-raw.png`)]);
+    await engine.png(await frontPageHtml(o.page, o.layout), [path.join(outDir, `${base}-${o.variant}.png`)]);
+    await engine.pdf(await frontPageHtml(o.page, o.layout), path.join(outDir, `${base}-${o.variant}.pdf`));
     console.log(`\n${o.variant === chosen.variant ? "CHOSEN " : ""}${summarize(o)}`);
     report("before fit:", raw);
     report("after fit:", o.final);

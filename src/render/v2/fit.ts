@@ -1,5 +1,6 @@
-import type { FrontPage, StoryBlock } from "./types.js";
-import type { LayoutOptions } from "./front.js";
+import type { BackPage, FrontPage, Paper, SectionPage, StoryBlock } from "./types.js";
+import { backPageHtml, sectionPageHtml, type InsideLayout } from "./inside.js";
+import { frontPageHtml, type LayoutOptions } from "./front.js";
 import { isOverflowing, type LayoutEngine, type ModuleFit } from "./render.js";
 
 // The fit step: makes a paper's content fit the fixed page grid without an
@@ -152,6 +153,21 @@ function shrinkModule(module: string, s: State): boolean {
   }
 }
 
+// The shared fit loop: measure, apply one allowed removal to every
+// overflowing module (modules sit in fixed grid cells, so they're
+// independent), re-measure, until everything fits or nothing more may go.
+async function runFitLoop(measure: () => Promise<ModuleFit[]>, shrink: (module: string) => boolean): Promise<ModuleFit[]> {
+  const stuck = new Set<string>();
+  let fits = await measure();
+  for (let i = 0; i < MAX_ITERATIONS; i++) {
+    const over = fits.filter((f) => isOverflowing(f) && !stuck.has(f.module));
+    if (over.length === 0) break;
+    for (const f of over) if (!shrink(f.module)) stuck.add(f.module);
+    fits = await measure();
+  }
+  return fits;
+}
+
 export async function fitVariant(engine: LayoutEngine, source: FrontPage, variant: FrontPage["variant"]): Promise<FitOutcome> {
   const s: State = {
     page: { ...structuredClone(source), variant },
@@ -161,25 +177,18 @@ export async function fitVariant(engine: LayoutEngine, source: FrontPage, varian
     itemsDropped: 0,
   };
 
-  const stuck = new Set<string>();
-  let fits = await engine.measure(s.page, s.layout);
-  for (let i = 0; i < MAX_ITERATIONS; i++) {
-    const over = fits.filter((f) => isOverflowing(f) && !stuck.has(f.module));
-    if (over.length === 0) break;
-    // Modules sit in fixed grid cells, so each can be shrunk independently in the same pass.
-    for (const f of over) if (!shrinkModule(f.module, s)) stuck.add(f.module);
-    fits = await engine.measure(s.page, s.layout);
-  }
+  const measure = async () => engine.measure(await frontPageHtml(s.page, s.layout));
+  let fits = await runFitLoop(measure, (module) => shrinkModule(module, s));
 
   // Underfill: the lead ended short — grow the hero image back, one step at a time.
   const leadFit = () => fits.find((f) => f.module === "lead");
   while (s.page.lead.image && (s.layout.leadImageMm ?? LEAD_IMAGE.default) < LEAD_IMAGE.max && (leadFit()?.spareMm ?? 0) > LEAD_UNDERFILL_MM) {
     const before = s.layout.leadImageMm ?? LEAD_IMAGE.default;
     s.layout.leadImageMm = before + LEAD_IMAGE.step;
-    const next = await engine.measure(s.page, s.layout);
+    const next = await measure();
     if (isOverflowing(next.find((f) => f.module === "lead")!)) {
       s.layout.leadImageMm = before; // one step too far — back off
-      fits = await engine.measure(s.page, s.layout);
+      fits = await measure();
       break;
     }
     s.actions.push({ module: "lead", action: "grow-image", detail: `lead image ${before}mm -> ${before + LEAD_IMAGE.step}mm (fill gap)` });
@@ -211,4 +220,147 @@ export async function fitFrontPage(engine: LayoutEngine, page: FrontPage): Promi
     return o.wordsRemoved - margin < best.wordsRemoved ? o : best;
   });
   return { chosen, considered };
+}
+
+// ---------- pages 2-4 ----------
+// Same rules as the front page: remove only, lowest-ranked first, prose cut at
+// sentence ends, headlines / quotes / fun facts / feedback never touched.
+//   section lead  -> shrink image, then trim sentences (floor 3)
+//   story columns -> trim the last story's sentences -> drop its image -> drop it (floor 1)
+//   rail          -> drop quick hits from the bottom
+//   deep dive     -> shrink image, then trim sentences (floor 5); grows its image back if short
+//   back rail     -> drop "more this week", then "worth watching", from the bottom
+
+export interface PageFitOutcome<T> {
+  page: T;
+  layout: InsideLayout;
+  actions: FitAction[];
+  wordsRemoved: number;
+  itemsDropped: number;
+  unresolved: ModuleFit[];
+  final: ModuleFit[];
+}
+
+const INSIDE_IMAGE = { section: 38, deep: 44, min: 28, max: 60, step: 2 };
+
+interface PageState {
+  layout: InsideLayout;
+  actions: FitAction[];
+  wordsRemoved: number;
+  itemsDropped: number;
+}
+
+function actor(module: string, s: PageState) {
+  return (action: FitAction["action"], detail: string, words = 0, items = 0) => {
+    s.actions.push({ module, action, detail });
+    s.wordsRemoved += words;
+    s.itemsDropped += items;
+    return true;
+  };
+}
+
+function shrinkStoryList(stories: StoryBlock[], min: number, act: ReturnType<typeof actor>): boolean {
+  const last = stories[stories.length - 1];
+  if (!last) return false;
+  const cut = trimLastSentence(last, 1);
+  if (cut !== null) return act("trim-sentence", `${last.headline}: ${cut}`, wordCount(cut));
+  if (last.image) {
+    delete last.image;
+    return act("drop-item", `${last.headline}: image`);
+  }
+  if (stories.length <= min) return false;
+  stories.pop();
+  return act("drop-item", last.headline, wordCount([last.headline, ...last.paragraphs].join(" ")), 1);
+}
+
+function shrinkImageOrTrim(story: StoryBlock, s: PageState, act: ReturnType<typeof actor>, defaultMm: number, minSentences: number): boolean {
+  const img = s.layout.leadImageMm ?? defaultMm;
+  if (story.image && img > INSIDE_IMAGE.min) {
+    s.layout.leadImageMm = img - INSIDE_IMAGE.step;
+    return act("shrink-image", `image ${img}mm -> ${img - INSIDE_IMAGE.step}mm`);
+  }
+  const cut = trimLastSentence(story, minSentences);
+  return cut !== null && act("trim-sentence", cut, wordCount(cut));
+}
+
+export async function fitSectionPage(engine: LayoutEngine, front: FrontPage, source: SectionPage, pageNo: number): Promise<PageFitOutcome<SectionPage>> {
+  const page = structuredClone(source);
+  const s: PageState = { layout: { leadImageMm: INSIDE_IMAGE.section }, actions: [], wordsRemoved: 0, itemsDropped: 0 };
+  const measure = async () => engine.measure(await sectionPageHtml(front, page, pageNo, s.layout));
+  const final = await runFitLoop(measure, (module) => {
+    const act = actor(module, s);
+    switch (module) {
+      case "section-lead":
+        return shrinkImageOrTrim(page.lead, s, act, INSIDE_IMAGE.section, MIN_LEAD_SENTENCES);
+      case "stories":
+        return shrinkStoryList(page.stories, 1, act);
+      case "rail": {
+        const x = page.quickHits.pop();
+        return x !== undefined && act("drop-item", `quick hit: ${x.text}`, wordCount(x.text), 1);
+      }
+      default:
+        return false;
+    }
+  });
+  return { page, layout: s.layout, actions: s.actions, wordsRemoved: s.wordsRemoved, itemsDropped: s.itemsDropped, unresolved: final.filter(isOverflowing), final };
+}
+
+export async function fitBackPage(engine: LayoutEngine, front: FrontPage, source: BackPage): Promise<PageFitOutcome<BackPage>> {
+  const page = structuredClone(source);
+  const s: PageState = { layout: { leadImageMm: INSIDE_IMAGE.deep }, actions: [], wordsRemoved: 0, itemsDropped: 0 };
+  const measure = async () => engine.measure(await backPageHtml(front, page, s.layout));
+  let final = await runFitLoop(measure, (module) => {
+    const act = actor(module, s);
+    switch (module) {
+      case "deep-dive":
+        return shrinkImageOrTrim(page.deepDive, s, act, INSIDE_IMAGE.deep, 5);
+      case "back-rail": {
+        const more = page.moreThisWeek.pop();
+        if (more) return act("drop-item", `more this week: ${more.text}`, wordCount(more.text), 1);
+        const ww = page.worthWatching.pop();
+        return ww !== undefined && act("drop-item", `worth watching: ${ww.headline}`, wordCount(ww.headline), 1);
+      }
+      default:
+        return false;
+    }
+  });
+
+  // Underfill: a short deep dive grows its image back, one step at a time.
+  const deep = () => final.find((f) => f.module === "deep-dive");
+  while (page.deepDive.image && (s.layout.leadImageMm ?? INSIDE_IMAGE.deep) < INSIDE_IMAGE.max && (deep()?.spareMm ?? 0) > LEAD_UNDERFILL_MM) {
+    const before = s.layout.leadImageMm ?? INSIDE_IMAGE.deep;
+    s.layout.leadImageMm = before + INSIDE_IMAGE.step;
+    const next = await measure();
+    if (isOverflowing(next.find((f) => f.module === "deep-dive")!)) {
+      s.layout.leadImageMm = before;
+      final = await measure();
+      break;
+    }
+    s.actions.push({ module: "deep-dive", action: "grow-image", detail: `image ${before}mm -> ${before + INSIDE_IMAGE.step}mm (fill gap)` });
+    final = next;
+  }
+  return { page, layout: s.layout, actions: s.actions, wordsRemoved: s.wordsRemoved, itemsDropped: s.itemsDropped, unresolved: final.filter(isOverflowing), final };
+}
+
+export interface FittedPaper {
+  front: FitOutcome;
+  page2: PageFitOutcome<SectionPage>;
+  page3: PageFitOutcome<SectionPage>;
+  page4: PageFitOutcome<BackPage>;
+  html: string; // all four pages, ready for the PDF
+}
+
+// Fits every page (pages are independent) and returns the print-ready HTML.
+export async function fitPaper(engine: LayoutEngine, paper: Paper): Promise<FittedPaper> {
+  const front = (await fitFrontPage(engine, paper.front)).chosen;
+  const page2 = await fitSectionPage(engine, front.page, paper.page2, 2);
+  const page3 = await fitSectionPage(engine, front.page, paper.page3, 3);
+  const page4 = await fitBackPage(engine, front.page, paper.page4);
+  const html = [
+    await frontPageHtml(front.page, front.layout),
+    await sectionPageHtml(front.page, page2.page, 2, page2.layout),
+    await sectionPageHtml(front.page, page3.page, 3, page3.layout),
+    await backPageHtml(front.page, page4.page, page4.layout),
+  ].join("\n");
+  return { front, page2, page3, page4, html };
 }

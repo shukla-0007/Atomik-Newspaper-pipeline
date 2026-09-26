@@ -41,8 +41,9 @@ export interface WireItem {
 }
 
 export interface BriefItem {
-  lead: string; // bold run-in, e.g. "Evvy"
+  lead: string; // bold run-in, e.g. "Evvy"; may be "" for plain one-liners
   text: string;
+  source?: string; // shown muted after the text, e.g. "— X thread"
 }
 
 export interface NumberedList {
@@ -84,4 +85,47 @@ export interface FrontPage {
   inBrief: BriefItem[];
   adSlot?: AdSlot;
   footer: Footer;
+}
+
+// ---------- inside pages (2-3) and back page (4) ----------
+// Derived from the same design system; the board's "Layout 1" sketches
+// supplied the module ideas (pull quote, quick hits, more from this week,
+// manage-this-edition box, closing line).
+
+export interface PullQuote {
+  quote: string; // verbatim from the source post — never rewritten
+  attribution: string; // "@buildlog, on their most-shared post this month"
+  url?: string;
+}
+
+// Page 2 (the reader's X feed) and page 3 (web news) share one layout.
+export interface SectionPage {
+  label: string; // running-head section name, e.g. "From your X feed"
+  intro?: string; // one line under the running head, e.g. "Posts from the accounts you follow · last 24 hours"
+  lead: StoryBlock;
+  stories: StoryBlock[]; // ranked pool
+  quote?: PullQuote;
+  quickHits: BriefItem[]; // ranked pool
+}
+
+export interface FunFact {
+  text: string;
+  source?: SourceLine; // "nothing invented": a fun fact needs a source like any story
+}
+
+export interface BackPage {
+  deepDive: StoryBlock;
+  deepDiveSources?: SourceLine[]; // the deep dive may cite several sources
+  worthWatching: StoryBlock[]; // ranked pool; empty in the pilot (no YouTube)
+  funFact?: FunFact;
+  moreThisWeek: BriefItem[]; // ranked pool
+  feedback: { headline: string; text: string; url?: string };
+  colophon: string; // closing line, e.g. "Compiled from what you follow, not what everyone else is reading."
+}
+
+export interface Paper {
+  front: FrontPage;
+  page2: SectionPage;
+  page3: SectionPage;
+  page4: BackPage;
 }

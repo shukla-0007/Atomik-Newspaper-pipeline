@@ -1,6 +1,4 @@
 import { chromium, type Browser, type Page } from "playwright";
-import type { FrontPage } from "./types.js";
-import { frontPageHtml, type LayoutOptions } from "./front.js";
 import { stylesheet } from "./styles.js";
 
 // Render engine for the Atomik News layout. One headless page is loaded once
@@ -47,8 +45,9 @@ export class LayoutEngine {
     await this.browser.close();
   }
 
-  private async load(page: FrontPage, layout: LayoutOptions, tint: boolean): Promise<void> {
-    const body = await frontPageHtml(page, layout);
+  // Pages are passed in as HTML (one or more <section class="page">), so the
+  // same engine measures and renders the front page, inside pages and the back page.
+  private async load(body: string, tint: boolean): Promise<void> {
     await this.tab.evaluate(
       ({ body, tint }) => {
         document.documentElement.classList.toggle("tint", tint);
@@ -59,8 +58,8 @@ export class LayoutEngine {
     await this.tab.evaluate(() => document.fonts.ready);
   }
 
-  async measure(page: FrontPage, layout: LayoutOptions = {}, opts: { markOverflow?: boolean } = {}): Promise<ModuleFit[]> {
-    await this.load(page, layout, false);
+  async measure(html: string, opts: { markOverflow?: boolean } = {}): Promise<ModuleFit[]> {
+    await this.load(html, false);
     return this.tab.evaluate(
       ({ pxPerMm, mark }) => {
         // No named inner functions in here: tsx wraps them in a __name() helper that
@@ -86,7 +85,10 @@ export class LayoutEngine {
             if (flow.scrollWidth > flow.clientWidth + 1 || (last && (last.right > f.right + 1 || last.bottom > f.bottom + 1))) {
               hiddenColumnText = true;
             }
-            if (last && getComputedStyle(flow).columnCount !== "auto") {
+            // Only a fixed-height flow filled column by column can hide a gap in its last
+            // column; a balanced flow sized to its content ends evenly (its gap, if any,
+            // shows up below it and is caught by the module-level measure).
+            if (last && getComputedStyle(flow).columnCount !== "auto" && getComputedStyle(flow).columnFill === "auto") {
               // Text ending in an earlier column leaves every later column empty.
               const cols = Number(getComputedStyle(flow).columnCount) || 1;
               const colWidth = f.width / cols;
@@ -101,7 +103,7 @@ export class LayoutEngine {
             const r = child.getBoundingClientRect();
             if (r.height > 0 && r.bottom <= box.bottom + 0.5) contentBottom = Math.max(contentBottom, r.bottom);
           }
-          const sparePx = flowSparePx ?? Math.max(0, box.bottom - contentBottom);
+          const sparePx = Math.max(flowSparePx ?? 0, box.bottom - contentBottom);
 
           const itemEls = Array.from(el.querySelectorAll<HTMLElement>("[data-item]"));
           const fit: ModuleFit = {
@@ -123,16 +125,17 @@ export class LayoutEngine {
   }
 
   // Print PDF: white page (the paper stock gives the colour).
-  async pdf(page: FrontPage, layout: LayoutOptions, path: string): Promise<void> {
-    await this.load(page, layout, false);
+  async pdf(html: string, path: string): Promise<void> {
+    await this.load(html, false);
     await this.tab.pdf({ path, preferCSSPageSize: true, printBackground: true });
   }
 
-  // Screen preview: cream paper, overflowing modules outlined in red.
-  async png(page: FrontPage, layout: LayoutOptions, path: string): Promise<ModuleFit[]> {
-    const fits = await this.measure(page, layout, { markOverflow: true });
+  // Screen preview: cream paper, overflowing modules outlined in red. One
+  // PNG per page: paths[i] is written for the i-th page in the HTML.
+  async png(html: string, paths: string[]): Promise<ModuleFit[]> {
+    const fits = await this.measure(html, { markOverflow: true });
     await this.tab.evaluate(() => document.documentElement.classList.add("tint"));
-    await this.tab.locator(".page").first().screenshot({ path });
+    for (const [i, path] of paths.entries()) await this.tab.locator(".page").nth(i).screenshot({ path });
     return fits;
   }
 }

@@ -1,0 +1,161 @@
+{
+  "_note": "Layout-testing sample only. Headlines, quote and short items come from the Figma board's mock-ups (Layout 1 / Layout 2); longer bodies extend them in the same fictional style so the pages have realistic length. Page 3's lead is the Conveo text from the board; page 4's deep dive is Atomik Growth's own playbook copy. Links point to example.com. Never printed for a reader.",
+  "page2": {
+    "label": "From your X feed",
+    "intro": "Posts from the accounts you follow · last 24 hours",
+    "lead": {
+      "kicker": "Product",
+      "headline": "Shipping in public is quietly becoming a hiring channel",
+      "dek": "Build logs, screenshots and honest metrics are pulling in candidates before a job is ever posted",
+      "image": { "alt": "Image from the post", "placeholderLabel": "Image — from the post", "caption": "A build-log screenshot shared in the thread." },
+      "paragraphs": [
+        "Founders who post build logs, screenshots, and honest metrics are noticing something new: candidates apply before a single job listing goes up. A dozen early-stage teams say their last two hires came from someone who'd been following the account for months.",
+        "The pattern is strongest among small engineering teams. Followers who have watched a product change week by week arrive already knowing the stack, the customers and the problems still open, and several founders say that shortens interviews to a single conversation about fit.",
+        "It also changes what gets posted. Threads that show a failed experiment or a messy dashboard draw more serious applicants than polished launch announcements, according to the founders in the thread, because they show what the work is actually like.",
+        "Not everyone is convinced. A few replies point out that the approach favours candidates who are already online and in the founder's network, and that a public build log is no substitute for a structured hiring process once a team grows past its first ten people."
+      ],
+      "source": { "label": "X thread · @buildlog", "url": "https://example.com/buildlog" }
+    },
+    "stories": [
+      {
+        "kicker": "Outbound",
+        "headline": "The cold-email reply rate everyone's chasing",
+        "paragraphs": ["A thread comparing outbound benchmarks across 40 early-stage teams put the median reply rate at 8%, with the top quartile above 20%. The teams at the top cut the pitch entirely from the first message and asked a single question instead."],
+        "source": { "label": "X · @outboundnerd" }
+      },
+      {
+        "kicker": "Talent",
+        "headline": "Part-time CFOs are landing before the first product manager",
+        "paragraphs": ["A handful of two- and three-person teams are bringing on part-time finance help well before their first product manager, arguing that clean books matter more to a Series A partner than a polished roadmap."],
+        "source": { "label": "X · @cafecapital" }
+      },
+      {
+        "kicker": "Fundraising",
+        "headline": "Solo founders are raising rounds that used to need five people",
+        "image": { "alt": "Image", "placeholderLabel": "Image" },
+        "paragraphs": ["A wave of one- and two-person startups closed seed rounds this month without a single non-technical hire. Investors in the replies say cheque sizes are shrinking as founders lean on AI tooling to ship what used to take a team."],
+        "source": { "label": "X · @femtofounder" }
+      },
+      {
+        "kicker": "Tooling",
+        "headline": "Why “vibe coding” keeps showing up in job specs",
+        "paragraphs": ["Recruiters in the thread say the phrase now appears in listings for product engineers, usually meaning comfort with shipping quickly alongside AI coding assistants rather than skill with any single tool."],
+        "source": { "label": "X thread · @hiringnotes" }
+      },
+      {
+        "kicker": "Policy",
+        "headline": "A new visa pathway opens for founders relocating to Singapore",
+        "paragraphs": ["Several founders shared first-hand notes on the application, which they say favours applicants who already have an investor commitment in hand."],
+        "source": { "label": "X · @relocatehq" }
+      },
+      {
+        "kicker": "Teams",
+        "headline": "The “no-meeting Wednesday” experiment spreads past engineering",
+        "paragraphs": ["Teams that started the practice for engineers say sales and design groups have now asked to adopt it, with mixed reports on whether it survives a busy quarter."],
+        "source": { "label": "X · @opsweekly" }
+      }
+    ],
+    "quote": {
+      "quote": "The best growth channel right now is just being annoying and useful at the same time.",
+      "attribution": "@buildlog, on their most-shared post this month",
+      "url": "https://example.com/buildlog"
+    },
+    "quickHits": [
+      { "lead": "", "text": "A popular AI coding assistant shipped multi-file refactors this week", "source": "X thread" },
+      { "lead": "", "text": "The unofficial “demo day” after-party is now bigger than demo day itself", "source": "X post" },
+      { "lead": "", "text": "Why some accelerators are shortening batches to six weeks", "source": "X thread" },
+      { "lead": "", "text": "A founder's honest post-mortem on a failed launch is making the rounds", "source": "X post" },
+      { "lead": "", "text": "Three investors compare notes on what a good first board meeting looks like", "source": "X thread" }
+    ]
+  },
+  "page3": {
+    "label": "Around the web",
+    "intro": "From the newsletters and sites you read · last 24 hours",
+    "lead": {
+      "kicker": "Funding",
+      "headline": "Conveo raises $50M to turn consumer research into infrastructure",
+      "dek": "The Y Combinator company's AI interviewer runs video conversations with thousands of consumers in days",
+      "paragraphs": [
+        "Conveo has raised $50M in Series A funding, bringing total funding to $55.8M.",
+        "Founded in 2024 by Dieter De Mesmaeker & Hendrik Van Hove out of Y Combinator, Conveo launched with an AI research interviewer that conducts in-depth video conversations with thousands of consumers in days rather than months. Its newest product, StoryLines, moves Conveo from a research tool into infrastructure, keeping research running continuously on a brand's strategic topics.",
+        "More than 400 enterprises already use Conveo, including over 50 Fortune 500 brands like Google, Unilever, AB InBev, and Canva, to ground product, marketing, and strategy decisions in what consumers actually say and do.",
+        "The $50M Series A came from DST Global, Balderton Capital, Visionaries, 6 Degrees Capital and Y Combinator. The funding will drive Conveo's U.S. expansion as it evolves from a research tool into infrastructure the entire enterprise runs on."
+      ],
+      "source": { "label": "Sample text · Figma board", "url": "https://example.com/conveo" }
+    },
+    "stories": [
+      {
+        "kicker": "Fundraising",
+        "headline": "Why more seed decks are skipping the TAM slide",
+        "paragraphs": ["Investors on the panel circuit are increasingly asking founders to cut the market-sizing slide and swap in one real customer conversation instead."],
+        "source": { "label": "Newsletter · Cafe Capital Weekly" }
+      },
+      {
+        "kicker": "Jobs",
+        "headline": "Layoffs slow for the first time in six quarters",
+        "paragraphs": ["The newsletter's monthly tally of announced tech layoffs fell for the first time in six quarters, with hiring freezes easing first at mid-sized companies."],
+        "source": { "label": "Labor Data Digest" }
+      },
+      {
+        "kicker": "Accelerators",
+        "headline": "Some accelerators are shortening batches to six weeks",
+        "image": { "alt": "Image", "placeholderLabel": "Image" },
+        "paragraphs": ["Programmes experimenting with shorter batches say founders spend less time on curriculum and more time selling, though demo days are harder to fill with traction."],
+        "source": { "label": "Newsletter · Startup Operators" }
+      },
+      {
+        "kicker": "Talent",
+        "headline": "Why some seed-stage teams hire a part-time CFO before a full-time PM",
+        "paragraphs": ["A handful of two- and three-person teams are bringing on part-time finance help well before their first product manager, arguing that clean books matter more to a Series A partner than a polished roadmap."],
+        "source": { "label": "Newsletter · Cafe Capital Weekly" }
+      },
+      {
+        "kicker": "Relocation",
+        "headline": "A new visa pathway opens for founders moving to Singapore",
+        "paragraphs": ["The newsletter walks through eligibility and timelines, and notes that the route is aimed at founders with committed funding."],
+        "source": { "label": "Immigration Weekly" }
+      }
+    ],
+    "quickHits": [
+      { "lead": "", "text": "Layoffs slow for the first time in six quarters", "source": "Labor Data Digest" },
+      { "lead": "", "text": "A new visa pathway opens for founders relocating to Singapore", "source": "Immigration Weekly" },
+      { "lead": "", "text": "Why \"vibe coding\" keeps showing up in job specs now", "source": "Newsletter" },
+      { "lead": "", "text": "A well-known dev-tools company quietly raised without a press release", "source": "Newsletter" }
+    ]
+  },
+  "page4": {
+    "deepDive": {
+      "kicker": "Deep dive · Launch virality",
+      "headline": "How a Launch Manufactures a Moment",
+      "dek": "Inside the playbook behind launches that clear millions of views — and why most campaigns fail at the influencer step",
+      "image": { "alt": "Launch video still", "placeholderLabel": "Image — launch video still", "caption": "Twenty to thirty posts landing inside one window is what the algorithm reads as a moment." },
+      "paragraphs": [
+        "X gives every post a small test audience in its first thirty to sixty minutes, and measures one thing during that window: engagement velocity. Reposts, quote tweets, replies and likes, all weighed against time. Clear the ratio and the post is pushed to a far larger audience. Miss it and the post dies quietly, regardless of how good the product is.",
+        "That single mechanic explains a run of outsized launches. A voice-input company gave away a Porsche to anyone who could break its product and cleared 3.7 million views. A freelance marketplace launching payments took 2.1 million. A coding platform introducing an animation feature reached 7.1 million. None of it was accident.",
+        "The playbook behind those numbers is unglamorous. It starts with a video that stops the scroll inside three seconds, usually by showing the product doing something that looks faintly unbelievable, or by opening on a number large enough to make a reader double take. One founder opened with the struggle to make ten thousand dollars six years ago before revealing a three hundred million dollar raise.",
+        "Influencer selection is where most campaigns quietly fail. Fifty large tech accounts reposting looks fine on a report and converts nothing, because the audience composition is wrong. The benchmark worth holding is that a third of an account's followers sit in your actual target market. Fifty thousand verified, relevant followers beat five hundred thousand in the wrong geography.",
+        "Then the copy. Every participant writes in their own register, pre-approved by the client, never templated — the moment two posts read alike, the campaign stops looking organic. Founders' inner circles get promo kits written from their own perspective, so an investor sounds like an investor and a customer sounds like a customer.",
+        "Everything then has to land inside the same two to three hour window. Twenty to thirty posts arriving together is what manufactures the sense that everyone is discussing the thing at once, which is the condition the algorithm treats as a moment. Mid-morning Eastern is the slot. Done properly, a launch reaches the platform's news surface inside two hours."
+      ],
+      "source": { "label": "Atomik Growth Playbook · atomikgrowth.com/blog", "url": "https://atomikgrowth.com/blog" }
+    },
+    "deepDiveSources": [{ "label": "Atomik Growth Playbook" }, { "label": "atomikgrowth.com/services/launch-virality" }],
+    "worthWatching": [],
+    "funFact": {
+      "text": "A solus ad — from the Latin for “alone” — is an advertisement placed with no other ad beside it, so it gets the reader's full attention.",
+      "source": { "label": "Atomik design notes" }
+    },
+    "moreThisWeek": [
+      { "lead": "", "text": "A well-known dev-tools company quietly raised without a press release", "source": "Newsletter" },
+      { "lead": "", "text": "The “no-meeting Wednesday” experiment is spreading past engineering teams", "source": "LinkedIn post" },
+      { "lead": "", "text": "Why some accelerators are shortening batches to six weeks", "source": "X thread" },
+      { "lead": "", "text": "A founder's honest post-mortem on a failed launch is making the rounds", "source": "LinkedIn post" }
+    ],
+    "feedback": {
+      "headline": "Manage this edition",
+      "text": "Scan to add a source, mute a topic, or tell us what you liked and what you didn't.",
+      "url": "https://example.com/feedback"
+    },
+    "colophon": "Compiled from what you follow, not what everyone else is reading."
+  }
+}

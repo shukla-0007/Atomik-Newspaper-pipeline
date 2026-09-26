@@ -275,6 +275,84 @@ body {
   font-size: 6pt; color: var(--ink-2);
 }
 
+/* ---------- inside pages (2-3) + back page (4) ---------- */
+.page.section-page { grid-template-rows: auto auto minmax(0, 1fr) auto; }
+.page.back-page { grid-template-rows: auto auto minmax(0, 1fr) auto auto; }
+
+.running-head {
+  display: grid; grid-template-columns: 1fr auto 1fr; align-items: baseline;
+  padding-bottom: 1.4mm; border-bottom: 1.6pt solid var(--ink);
+}
+.rh-title { font-family: var(--display); font-weight: 900; font-size: 15pt; line-height: 1; }
+.rh-section { font-family: var(--sans); font-weight: 700; font-size: 6.4pt; letter-spacing: 0.16em; text-transform: uppercase; color: var(--accent); }
+.rh-meta { justify-self: end; font-size: 5.8pt; letter-spacing: 0.08em; text-transform: uppercase; }
+.section-intro { font-style: italic; font-size: 7.6pt; color: var(--ink-2); padding: 1.2mm 0; border-bottom: 0.4pt solid var(--rule); }
+
+.inside-grid { display: grid; grid-template-columns: 3fr 1fr; min-height: 0; padding: 2.4mm 0 2.2mm; }
+.inside-grid > * { min-height: 0; overflow: hidden; padding: 0 var(--gutter); }
+.inside-grid > *:first-child { padding-left: 0; }
+.inside-grid > *:last-child { padding-right: 0; border-left: 0.4pt solid var(--rule); }
+
+/* Section pages: lead (3 cols) beside the rail, sized to the lead's content up
+   to ~62% of the page; stories run full width in 4 columns underneath. The
+   rail is size-contained so a long rail can't stretch the row — it overflows
+   (and gets fitted) instead. */
+.section-grid {
+  display: grid; grid-template-columns: 3fr 1fr; grid-template-rows: fit-content(62%) minmax(0, 1fr);
+  min-height: 0; padding: 2.4mm 0 2.2mm;
+}
+.section-grid > .section-lead { grid-column: 1; grid-row: 1; padding-right: var(--gutter); }
+.section-grid > .inside-rail { grid-column: 2; grid-row: 1; contain: size; overflow: hidden; padding: 0 0 2.4mm var(--gutter); border-left: 0.4pt solid var(--rule); }
+.section-grid > .story-columns { grid-column: 1 / -1; grid-row: 2; }
+.section-lead { display: flex; flex-direction: column; min-height: 0; overflow: hidden; padding-bottom: 2.4mm; }
+.section-lead .headline { font-weight: 800; font-size: 20pt; line-height: 1.02; letter-spacing: -0.01em; margin: 0.8mm 0 1.4mm; }
+.section-lead .dek { font-size: 9.2pt; }
+.section-lead .body, .deep-dive .body {
+  flex: 1 1 auto; min-height: 0; overflow: hidden;
+  column-count: 3; column-gap: calc(var(--gutter) * 2); column-rule: 0.4pt solid var(--rule);
+}
+.section-lead .body { column-fill: balance; }
+.section-lead .figure .img { height: var(--inside-img, 38mm); }
+.section-lead .figure, .deep-dive .figure { break-inside: avoid; }
+.section-lead .source-row, .deep-dive .source-row { display: flex; align-items: center; justify-content: space-between; gap: 2mm; margin-top: 1.4mm; }
+
+.story-columns { min-height: 0; overflow: hidden; border-top: 1.2pt solid var(--ink); padding-top: 2.2mm; }
+.story-columns .flow {
+  height: 100%; column-count: 4; column-gap: calc(var(--gutter) * 2);
+  column-rule: 0.4pt solid var(--rule); column-fill: balance;
+}
+.col-story { break-inside: avoid; padding-bottom: 2mm; margin-bottom: 2.4mm; border-bottom: 0.4pt solid var(--rule); }
+.col-story .headline { font-size: 11pt; text-wrap: pretty; }
+.col-story .body p { font-size: var(--small-size); line-height: 1.33; }
+.col-story .figure .img { height: 22mm; }
+.col-story .source { margin-top: 0.8mm; }
+
+.pull-quote-box { margin: 0 0 3mm; padding: 1.6mm 0 2.4mm; border-top: 1.2pt solid var(--ink); border-bottom: 0.4pt solid var(--rule); }
+.quote-mark { font-family: var(--display); font-weight: 900; font-size: 26pt; line-height: 0.8; color: var(--accent); }
+.pull-quote { font-family: var(--display); font-style: italic; font-weight: 700; font-size: 12pt; line-height: 1.22; margin: 0.6mm 0 1.6mm; }
+.brief-src { font-family: var(--sans); font-size: 5.6pt; letter-spacing: 0.04em; color: var(--muted); }
+.inside-rail .brief-item { margin-bottom: 1.8mm; }
+
+.deep-dive { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+.deep-dive .headline { font-weight: 800; font-size: 26pt; line-height: 1.0; letter-spacing: -0.012em; margin: 0.8mm 0 1.6mm; }
+.deep-dive .dek { font-size: 9.6pt; padding-bottom: 1.8mm; border-bottom: 0.4pt solid var(--rule); margin-bottom: 2mm; }
+/* Balanced: a slightly short deep dive ends evenly across its columns
+   instead of leaving the last column half empty. */
+.deep-dive .body { column-fill: balance; flex: 0 1 auto; }
+.deep-dive .figure .img { height: var(--inside-img, 44mm); }
+.deep-dive > .source { margin-top: 1.4mm; }
+
+.fun-fact-box { border: 0.8pt solid var(--ink); padding: 2mm 2.4mm; margin-bottom: 3mm; }
+.fun-fact-box p { font-size: var(--small-size); line-height: 1.34; margin: 1mm 0; }
+
+.back-band { display: grid; grid-template-columns: 2fr 1fr; gap: calc(var(--gutter) * 2); align-items: center; border-top: 1.6pt solid var(--ink); padding: 2.6mm 0 2.4mm; }
+.feedback-box { display: flex; gap: 3mm; align-items: center; border: 0.8pt solid var(--ink); padding: 2.4mm 3mm; }
+.feedback-headline { font-family: var(--display); font-weight: 800; font-size: 12pt; }
+.feedback-box p { font-size: 8pt; line-height: 1.3; margin: 0.8mm 0 0; }
+.qr-lg { width: 16mm; height: 16mm; }
+.colophon { text-align: center; }
+.colophon-line { font-style: italic; font-size: 9pt; margin: 0 0 1mm; }
+
 /* ---------- fit diagnostics (preview only) ---------- */
 .overflowing { outline: 1.2pt dashed #d0021b; outline-offset: -1pt; }
 `;

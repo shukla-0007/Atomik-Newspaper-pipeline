@@ -7,12 +7,12 @@ import { escapeHtml, prose } from "./text.js";
 //   banner  — full-width banner headline, then wire | lead body | feed + in brief, then anchor | ad slot
 // Every module carries data-module so the fit step (2b) can measure it.
 
-async function qrSvg(url: string): Promise<string> {
+export async function qrSvg(url: string): Promise<string> {
   // Vector, so it prints sharp at any size.
   return QRCode.toString(url, { type: "svg", margin: 0, errorCorrectionLevel: "M" });
 }
 
-function figure(img: ImageRef | undefined): string {
+export function figure(img: ImageRef | undefined): string {
   if (!img) return "";
   const inner = img.src
     ? `<img src="${escapeHtml(img.src)}" alt="${escapeHtml(img.alt)}" />`
@@ -20,11 +20,11 @@ function figure(img: ImageRef | undefined): string {
   return `<figure class="figure"><div class="img">${inner}</div>${img.caption ? `<figcaption>${prose(img.caption)}</figcaption>` : ""}</figure>`;
 }
 
-function paragraphs(ps: string[]): string {
+export function paragraphs(ps: string[]): string {
   return ps.map((p) => `<p>${prose(p)}</p>`).join("");
 }
 
-async function sourceRow(src: SourceLine | undefined): Promise<string> {
+export async function sourceRow(src: SourceLine | undefined): Promise<string> {
   if (!src) return "";
   const qr = src.url ? `<div class="qr">${await qrSvg(src.url)}</div>` : "";
   return `<div class="source-row"><div class="source">${escapeHtml(src.label)}</div>${qr}</div>`;
@@ -51,8 +51,10 @@ function wireItem(w: WireItem, i: number): string {
   </div>`;
 }
 
-function briefItem(b: BriefItem, i: number): string {
-  return `<p class="brief-item" data-item="${i}"><b>${escapeHtml(b.lead)}</b> ${prose(b.text)}</p>`;
+export function briefItem(b: BriefItem, i: number): string {
+  const lead = b.lead ? `<b>${escapeHtml(b.lead)}</b> ` : "";
+  const src = b.source ? ` <span class="brief-src">— ${escapeHtml(b.source)}</span>` : "";
+  return `<p class="brief-item" data-item="${i}">${lead}${prose(b.text)}${src}</p>`;
 }
 
 // Empty sections render as blank space, never as a lone heading.
@@ -125,7 +127,7 @@ async function adSlotModule(a: AdSlot): Promise<string> {
   </div></section>`;
 }
 
-function mastheadHtml(p: FrontPage): string {
+export function mastheadHtml(p: FrontPage): string {
   const m = p.masthead;
   return `<header class="masthead">
       <div class="ear-left"><div class="tagline">“${escapeHtml(m.tagline)}”</div></div>

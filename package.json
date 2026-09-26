@@ -11,7 +11,9 @@
     "db:migrate": "tsx src/db/migrate.ts",
     "db:import-readers": "tsx src/db/import-readers.ts",
     "design:preview": "tsx src/design/preview.ts",
-    "design:stress": "tsx src/design/stress.ts"
+    "design:stress": "tsx src/design/stress.ts",
+    "design:paper": "tsx src/design/paper.ts",
+    "design:capacity": "tsx src/design/capacity.ts"
   },
   "devDependencies": {
     "@types/mailparser": "^3.4.6",

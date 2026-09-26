@@ -1,9 +1,11 @@
 import { mkdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { PDFDocument } from "pdf-lib";
-import type { FrontPage, StoryBlock } from "../render/v2/types.js";
+import type { BackPage, FrontPage, Paper, SectionPage, StoryBlock } from "../render/v2/types.js";
 import { LayoutEngine } from "../render/v2/render.js";
-import { fitFrontPage } from "../render/v2/fit.js";
+import { frontPageHtml } from "../render/v2/front.js";
+import { fitBackPage, fitFrontPage, fitSectionPage, type PageFitOutcome } from "../render/v2/fit.js";
+import { backPageHtml, sectionPageHtml } from "../render/v2/inside.js";
 import { foreignFonts } from "../render/v2/pdfFonts.js";
 import { prose, stripEmoji } from "../render/v2/text.js";
 
@@ -135,8 +137,9 @@ try {
     const out = chosen.page;
 
     const pdfPath = path.join(OUT, `${sc.name}.pdf`);
-    await engine.pdf(out, chosen.layout, pdfPath);
-    await engine.png(out, chosen.layout, path.join(OUT, `${sc.name}.png`));
+    const html = await frontPageHtml(out, chosen.layout);
+    await engine.pdf(html, pdfPath);
+    await engine.png(html, [path.join(OUT, `${sc.name}.png`)]);
     const pages = (await PDFDocument.load(await readFile(pdfPath))).getPageCount();
     if (pages !== 1) errors.push(`PDF has ${pages} pages`);
 
@@ -177,6 +180,64 @@ try {
     for (const e of errors) console.log(`       - ${e}`);
     if (errors.length) failures++;
   }
+
+  // ---------- pages 2-4 ----------
+  const inside = JSON.parse(await readFile("test-fixtures/layout/inside-sample.json", "utf-8")) as Omit<Paper, "front">;
+  const S = (i: number) => sentence(i);
+  const bulk = (n: number) => Array.from({ length: n }, (_, i) => S(i)).join(" ");
+  const insideScenarios: { name: string; kind: "section" | "back"; section?: SectionPage; back?: BackPage; expectUnresolved: string[] }[] = [
+    { name: "p2-sample", kind: "section", section: structuredClone(inside.page2), expectUnresolved: [] },
+    { name: "p3-sample", kind: "section", section: structuredClone(inside.page3), expectUnresolved: [] },
+    (() => { const sp = structuredClone(inside.page2); sp.lead.paragraphs = [bulk(30), bulk(30)]; return { name: "p2-huge-lead", kind: "section" as const, section: sp, expectUnresolved: [] }; })(),
+    (() => { const sp = structuredClone(inside.page2); sp.stories = []; sp.quickHits = []; delete sp.quote; return { name: "p2-bare", kind: "section" as const, section: sp, expectUnresolved: [] }; })(),
+    (() => { const sp = structuredClone(inside.page3); sp.stories = Array.from({ length: 40 }, (_, i) => ({ kicker: "Test", headline: `Story ${i + 1} headline of ordinary length`, paragraphs: [bulk(3)], source: { label: "Test" } })); return { name: "p3-forty-stories", kind: "section" as const, section: sp, expectUnresolved: [] }; })(),
+    { name: "p4-sample", kind: "back", back: structuredClone(inside.page4), expectUnresolved: [] },
+    (() => { const bp = structuredClone(inside.page4); bp.deepDive.paragraphs = Array.from({ length: 15 }, () => bulk(6)); return { name: "p4-huge-deep-dive", kind: "back" as const, back: bp, expectUnresolved: [] }; })(),
+    (() => { const bp = structuredClone(inside.page4); bp.deepDive.paragraphs = [bulk(2)]; delete bp.funFact; bp.moreThisWeek = []; return { name: "p4-tiny-and-bare", kind: "back" as const, back: bp, expectUnresolved: [] }; })(),
+  ];
+  const frontPage = base;
+  for (const sc of insideScenarios) {
+    const errors: string[] = [];
+    const t0 = Date.now();
+    let o: PageFitOutcome<SectionPage> | PageFitOutcome<BackPage>;
+    let html: string;
+    const stories: [string, StoryBlock, StoryBlock | undefined][] = [];
+    if (sc.kind === "section") {
+      const r = await fitSectionPage(engine, frontPage, sc.section!, 2);
+      o = r; html = await sectionPageHtml(frontPage, r.page, 2, r.layout);
+      stories.push(["lead", sc.section!.lead, r.page.lead], ...sc.section!.stories.map((st, i) => [`stories[${i}]`, st, r.page.stories[i]] as [string, StoryBlock, StoryBlock | undefined]));
+      if (!isPrefixList(sc.section!.stories, r.page.stories, (x) => x.headline)) errors.push("stories: order changed or non-tail dropped");
+      if (!isPrefixList(sc.section!.quickHits, r.page.quickHits, (x) => x.text)) errors.push("quick hits: order changed or non-tail dropped");
+      if (sc.section!.quote && r.page.quote?.quote !== sc.section!.quote.quote) errors.push("pull quote altered");
+    } else {
+      const r = await fitBackPage(engine, frontPage, sc.back!);
+      o = r; html = await backPageHtml(frontPage, r.page, r.layout);
+      stories.push(["deep dive", sc.back!.deepDive, r.page.deepDive]);
+      if (!isPrefixList(sc.back!.moreThisWeek, r.page.moreThisWeek, (x) => x.text)) errors.push("more this week: order changed or non-tail dropped");
+      if (sc.back!.funFact && r.page.funFact?.text !== sc.back!.funFact.text) errors.push("fun fact altered");
+    }
+    const ms = Date.now() - t0;
+    for (const [name, orig, fit] of stories) {
+      if (!fit) continue;
+      if (fit.headline !== orig.headline) errors.push(`${name}: headline changed`);
+      if (!isLeadingSentences(orig.paragraphs, fit.paragraphs)) errors.push(`${name}: kept text is not a leading run of whole sentences`);
+    }
+    const pdfPath = path.join(OUT, `${sc.name}.pdf`);
+    await engine.pdf(html, pdfPath);
+    await engine.png(html, [path.join(OUT, `${sc.name}.png`)]);
+    const bytes = await readFile(pdfPath);
+    const pages = (await PDFDocument.load(bytes)).getPageCount();
+    if (pages !== 1) errors.push(`PDF has ${pages} pages`);
+    const foreign = await foreignFonts(bytes);
+    if (foreign.length) errors.push(`non-bundled fonts embedded (${foreign.join(", ")})`);
+    const unresolved = o.unresolved.map((u) => u.module).sort();
+    if (JSON.stringify(unresolved) !== JSON.stringify([...sc.expectUnresolved].sort())) errors.push(`unresolved ${JSON.stringify(unresolved)}, expected ${JSON.stringify(sc.expectUnresolved)}`);
+    const spare = o.final.filter((f) => f.spareMm > 25).map((f) => `${f.module} ${f.spareMm}mm`);
+    console.log(`${errors.length ? "FAIL" : "ok  "} ${sc.name.padEnd(26)} ${"".padEnd(7)} ${String(ms).padStart(4)}ms  -${o.wordsRemoved}w -${o.itemsDropped} items${spare.length ? `  large gaps: ${spare.join(", ")}` : ""}`);
+    for (const e of errors) console.log(`       - ${e}`);
+    if (errors.length) failures++;
+  }
+  scenarios.push(...(insideScenarios as unknown as Scenario[]));
 } finally {
   await engine.close();
 }
