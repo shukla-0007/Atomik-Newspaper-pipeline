@@ -1,14 +1,56 @@
 // Shared text-cleaning helpers, used by every ingestion source.
 
+const NAMED_ENTITIES: Record<string, string> = {
+  nbsp: " ", amp: "&", lt: "<", gt: ">", quot: '"', apos: "'",
+  lsquo: "‘", rsquo: "’", ldquo: "“", rdquo: "”", ndash: "–", mdash: "—", hellip: "…",
+  pound: "£", euro: "€", copy: "©", reg: "®", trade: "™", deg: "°",
+  times: "×", divide: "÷", minus: "−", middot: "·", bull: "•", laquo: "«", raquo: "»",
+  frac12: "½", frac14: "¼", frac34: "¾", rarr: "→", larr: "←", prime: "′", Prime: "″",
+};
+
+// Decodes numeric (&#8217; &#x2019;) and common named entities. Feeds send
+// titles like "Roku&#8217;s first OLED TVs" — printing them raw puts the code
+// on paper. Unknown named entities are left as they are.
+export function decodeEntities(input: string): string {
+  return input.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, code: string) => {
+    if (code[0] === "#") {
+      const n = code[1] === "x" || code[1] === "X" ? parseInt(code.slice(2), 16) : parseInt(code.slice(1), 10);
+      return Number.isFinite(n) && n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : m;
+    }
+    return NAMED_ENTITIES[code.toLowerCase()] ?? m;
+  });
+}
+
+// Removes `window.NAME = { ... };` page-script assignments that some feeds
+// put in the article body as bare text, not inside a <script> tag (seen: The
+// Verge's "window.HYPE_DESK_CONFIG = {...}"). Braces are matched, so nested
+// objects go with it.
+export function stripInlineScriptAssignments(input: string): string {
+  let out = input;
+  const start = /\bwindow\.[A-Za-z_$][\w$.]*\s*=\s*\{/g;
+  for (let m = start.exec(out); m; m = start.exec(out)) {
+    let depth = 0;
+    let end = -1;
+    for (let i = m.index + m[0].length - 1; i < out.length; i++) {
+      if (out[i] === "{") depth++;
+      else if (out[i] === "}" && --depth === 0) {
+        end = i + 1;
+        break;
+      }
+    }
+    if (end === -1) break; // unbalanced — leave it rather than guess
+    if (out[end] === ";") end++;
+    out = out.slice(0, m.index) + " " + out.slice(end);
+    start.lastIndex = m.index;
+  }
+  return out;
+}
+
 export function stripHtml(input: string): string {
-  return input
-    .replace(/<[^>]*>/g, " ")
-    .replace(/&nbsp;/g, " ")
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
+  // Script/style blocks are removed WITH their contents first, then bare
+  // page-script assignments: removing only the tags would print the code.
+  const noCode = stripInlineScriptAssignments(input.replace(/<(script|style|noscript)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, " "));
+  return decodeEntities(noCode.replace(/<[^>]*>/g, " "))
     .replace(/\s+/g, " ")
     .trim();
 }

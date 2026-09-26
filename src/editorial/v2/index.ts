@@ -1,0 +1,134 @@
+import type { Reader, SourceItem } from "../../types/index.js";
+import type { ApiCallUsage } from "../../lib/usage.js";
+import type { BriefItem, Paper, StoryBlock } from "../../render/v2/types.js";
+import { BRAND, feedbackUrl, masthead, sourceLineFor } from "../../render/v2/brand.js";
+import type { EditorialResult } from "../../lib/pipeline.js";
+import { candidatesFor, selectItems } from "./select.js";
+import { writePaper, type Draft, type DraftBrief, type DraftStory } from "./write.js";
+import { applyGuards } from "./guards.js";
+import { factCheckDraft } from "./factcheck.js";
+import { EditorialStageError, wordCount } from "./shared.js";
+
+// The AI editorial stage for the Atomik News layout:
+//   select (Haiku, skipped for small pools) -> write (Opus 5, whole paper) ->
+//   guards (code) -> fact-check (Haiku) -> guards again -> assemble the Paper.
+// Everything the model doesn't need to decide — page labels, source lines,
+// quote attributions, masthead, feedback box — is set here in code from the
+// source items, so it can't be misattributed. Any failure throws an
+// EditorialStageError carrying the usage already billed; the pipeline then
+// builds the fallback edition.
+
+const MIN_X_POSTS_FOR_X_PAGE = 4;
+
+function toStory(s: DraftStory, byId: Map<string, SourceItem>): StoryBlock {
+  const first = byId.get(s.sourceIds[0])!;
+  return { kicker: s.kicker, headline: s.headline, dek: s.dek, paragraphs: s.paragraphs, source: sourceLineFor(first), sourceIds: s.sourceIds };
+}
+
+function toBrief(b: DraftBrief, byId: Map<string, SourceItem>): BriefItem {
+  const item = byId.get(b.sourceId)!;
+  return { lead: b.lead, text: b.text, source: item.source === "x" ? item.author : item.publication ?? item.author, sourceIds: [b.sourceId] };
+}
+
+function attribution(item: SourceItem): string {
+  return item.source === "x" ? `${item.author}, on X` : [item.author, item.publication].filter(Boolean).join(", ");
+}
+
+function assemble(d: Draft, byId: Map<string, SourceItem>, reader: Reader, opts: { date: string; issueNumber?: number; xPage: boolean }): Paper {
+  const quote = (q: { quote: string; sourceId: string } | undefined) => {
+    if (!q) return undefined;
+    const item = byId.get(q.sourceId)!;
+    return { quote: q.quote, attribution: attribution(item), url: item.url, sourceIds: [q.sourceId] };
+  };
+  const leadSource = d.front.lead.sourceIds;
+  const deepSources = d.page4.deepDive.sourceIds.map((id) => sourceLineFor(byId.get(id)!));
+  const p2 = quote(d.page2.quote);
+  const p3 = quote(d.page3.quote);
+  const ad = quote(d.front.adQuote);
+  return {
+    front: {
+      variant: "classic", // the fit step picks the variant
+      masthead: masthead({ readerName: reader.name, date: opts.date, issueNumber: opts.issueNumber, sourceCount: 0 }), // recounted after fitting
+      stats: d.front.stats.map((s) => ({ label: s.label, value: s.value, note: s.note, sourceIds: [s.sourceId] })),
+      lead: toStory(d.front.lead, byId),
+      feed: d.front.feed.map((s) => toStory(s, byId)),
+      wire: d.front.wire.map((w) => ({ company: w.company, amount: w.amount || undefined, meta: w.meta, note: w.note, sourceIds: [w.sourceId] })),
+      anchor: d.front.anchor ? toStory(d.front.anchor, byId) : undefined,
+      shortVersion: d.front.shortVersion.items.length >= 3 ? { title: d.front.shortVersion.title || "The short version", items: d.front.shortVersion.items, sourceIds: leadSource } : undefined,
+      inBrief: d.front.inBrief.map((b) => toBrief(b, byId)),
+      adSlot: ad ? { kind: "quote", ...ad } : undefined,
+      footer: { left: BRAND.footer },
+    },
+    page2: {
+      label: opts.xPage ? "From your X feed" : "More from around the web",
+      intro: opts.xPage ? "Posts from the accounts you follow · last 24 hours" : "Not enough from your X feed tonight — more from the sites you read instead",
+      lead: toStory(d.page2.lead, byId),
+      stories: d.page2.stories.map((s) => toStory(s, byId)),
+      quote: p2,
+      quickHits: d.page2.quickHits.map((b) => toBrief(b, byId)),
+    },
+    page3: {
+      label: "Around the web",
+      intro: "From the sites you read · last 24 hours",
+      lead: toStory(d.page3.lead, byId),
+      stories: d.page3.stories.map((s) => toStory(s, byId)),
+      quote: p3,
+      quickHits: d.page3.quickHits.map((b) => toBrief(b, byId)),
+    },
+    page4: {
+      deepDive: { ...toStory(d.page4.deepDive, byId), kicker: d.page4.deepDive.kicker || "Deep dive" },
+      deepDiveSources: deepSources.length > 1 ? deepSources : undefined,
+      worthWatching: [],
+      stories: d.page4.stories.map((s) => toStory(s, byId)),
+      funFact: d.page4.funFact ? { text: d.page4.funFact.text, source: sourceLineFor(byId.get(d.page4.funFact.sourceId)!), sourceIds: [d.page4.funFact.sourceId] } : undefined,
+      moreThisWeek: d.page4.moreThisWeek.map((b) => toBrief(b, byId)),
+      feedback: {
+        headline: "Tell us what you think",
+        text: feedbackUrl() ? "Scan to tell us what you liked, what you didn't, and what you'd add." : "Your feedback shapes tomorrow's edition.",
+        url: feedbackUrl(),
+      },
+      colophon: BRAND.colophon,
+    },
+  };
+}
+
+export async function buildAIPaper(reader: Reader, items: SourceItem[], opts: { date: string; issueNumber?: number }): Promise<EditorialResult> {
+  const usage: ApiCallUsage[] = [];
+  try {
+    const candidates = candidatesFor(reader, items);
+    const { selected, usage: selectUsage } = await selectItems(reader, candidates);
+    if (selectUsage) usage.push(selectUsage);
+    const byId = new Map(selected.map((i) => [i.id, i]));
+
+    // A thin X night: page 2 becomes honestly-labelled web stories (user decision, 2026-09-26).
+    const xPage = selected.filter((i) => i.source === "x" && wordCount(i.text) >= 12).length >= MIN_X_POSTS_FOR_X_PAGE;
+
+    const { draft, usage: writeUsage } = await writePaper(reader, selected, { xPage });
+    usage.push(writeUsage);
+
+    const first = applyGuards(draft, byId, { xPage }, usage);
+    const checked = await factCheckDraft(first.draft, byId);
+    usage.push(...checked.usage);
+    // Again after fact-check: its revisions must meet the same exact rules.
+    const second = applyGuards(checked.draft, byId, { xPage }, usage);
+
+    const paper = assemble(second.draft, byId, reader, { ...opts, xPage });
+    return {
+      paper,
+      factCheck: { totalStories: checked.checkedUnits, revisedStories: checked.changedUnits },
+      factCheckAudit: [
+        ...first.actions.map((a) => ({ stage: "guards", ...a })),
+        ...checked.entries.map((e) => ({ stage: "fact-check", ...e })),
+        ...second.actions.map((a) => ({ stage: "guards-after-fact-check", ...a })),
+      ],
+      usage,
+    };
+  } catch (err) {
+    if (err instanceof EditorialStageError) {
+      // Merge the failed call's usage with what earlier stages already billed.
+      for (const u of err.partialUsage) if (!usage.includes(u)) usage.push(u);
+      throw new EditorialStageError(err.message, usage);
+    }
+    throw new EditorialStageError(err instanceof Error ? err.message : String(err), usage);
+  }
+}

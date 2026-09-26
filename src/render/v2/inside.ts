@@ -5,9 +5,10 @@ import { escapeHtml, prose } from "./text.js";
 // Pages 2-4 of the Atomik News layout, derived from the front page's design
 // system (same grid, rules, type and labels):
 //   page 2 — "From your X feed" and page 3 — "Around the web" share one layout:
-//     running head | section lead (3 cols) beside a rail (pull quote + quick hits) | stories in 4 columns, full width
-//   page 4 — back page:
-//     running head | deep dive (3 cols) | rail: fun fact, worth watching, more this week | feedback box + closing line
+//     running head | section lead (3 cols) with stories under it | full-height rail (pull quote + quick hits)
+//   page 4 — back page, same grid:
+//     running head | deep dive with stories under it (fill when the deep dive is short) |
+//     full-height rail (fun fact, worth watching, more this week) | feedback box + closing line
 // Every module carries data-module so the fit step can measure it.
 
 export interface InsideLayout {
@@ -89,7 +90,7 @@ export async function backPageHtml(front: FrontPage, bp: BackPage, layout: Insid
   return `<section class="page inside back-page" data-page="4"${knob(layout)}>
     ${runningHead(front, "Deep dive", 4)}
     <div></div>
-    <main class="inside-grid">
+    <main class="section-grid">
       <article class="deep-dive" data-module="deep-dive">
         ${d.kicker ? `<div class="kicker">${escapeHtml(d.kicker)}</div>` : ""}
         <h2 class="headline">${escapeHtml(d.headline)}</h2>
@@ -103,6 +104,9 @@ export async function backPageHtml(front: FrontPage, bp: BackPage, layout: Insid
         ${bp.worthWatching.length ? `<div class="label">Worth watching</div>${bp.worthWatching.map(storyItem).join("")}` : ""}
         ${briefList("More from this week", bp.moreThisWeek)}
       </aside>
+      <section class="story-columns" data-module="stories">
+        <div class="flow" data-flow="stories">${(bp.stories ?? []).map(storyItem).join("")}</div>
+      </section>
     </main>
     <section class="back-band">
       <div class="feedback-box">

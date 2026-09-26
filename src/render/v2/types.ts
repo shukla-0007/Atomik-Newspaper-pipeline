@@ -5,6 +5,10 @@
 // Lists (feed, wire, inBrief, stats) are ranked, most important first, and
 // may hold more items than fit. The fit step (2b) keeps as many as fit, in
 // order, so the layout never runs short and never invents filler.
+//
+// Every printable item carries `sourceIds`: the ingested items it was built
+// from. The renderer ignores them; checks, fact-check and the store use them
+// to trace everything printed back to a real source ("nothing invented").
 
 export interface SourceLine {
   label: string; // e.g. "TechStartups · Sept 16"
@@ -25,12 +29,14 @@ export interface StoryBlock {
   paragraphs: string[];
   image?: ImageRef;
   source?: SourceLine;
+  sourceIds?: string[];
 }
 
 export interface Stat {
   label: string; // "AI SHARE OF VC"
   value: string; // "~80%"
   note: string; // "OF Q2 DOLLARS, ALL STAGES"
+  sourceIds?: string[];
 }
 
 export interface WireItem {
@@ -38,24 +44,27 @@ export interface WireItem {
   amount?: string; // "$308M"
   meta: string; // "SERIES D · $5.4BN VALUATION"
   note: string;
+  sourceIds?: string[];
 }
 
 export interface BriefItem {
   lead: string; // bold run-in, e.g. "Evvy"; may be "" for plain one-liners
   text: string;
   source?: string; // shown muted after the text, e.g. "— X thread"
+  sourceIds?: string[];
 }
 
 export interface NumberedList {
   title: string; // "THE SHORT VERSION"
   items: string[];
+  sourceIds?: string[];
 }
 
 // The reserved ad slot (Figma: solus ad). Until real ads exist it carries a
 // verbatim pull quote from a source.
 export type AdSlot =
   | { kind: "ad"; label: string; headline: string; text: string; cta?: string; url?: string }
-  | { kind: "quote"; quote: string; attribution: string; url?: string };
+  | { kind: "quote"; quote: string; attribution: string; url?: string; sourceIds?: string[] };
 
 export interface Masthead {
   title: string; // "ATOMIK NEWS"
@@ -96,6 +105,7 @@ export interface PullQuote {
   quote: string; // verbatim from the source post — never rewritten
   attribution: string; // "@buildlog, on their most-shared post this month"
   url?: string;
+  sourceIds?: string[];
 }
 
 // Page 2 (the reader's X feed) and page 3 (web news) share one layout.
@@ -111,12 +121,14 @@ export interface SectionPage {
 export interface FunFact {
   text: string;
   source?: SourceLine; // "nothing invented": a fun fact needs a source like any story
+  sourceIds?: string[];
 }
 
 export interface BackPage {
   deepDive: StoryBlock;
   deepDiveSources?: SourceLine[]; // the deep dive may cite several sources
   worthWatching: StoryBlock[]; // ranked pool; empty in the pilot (no YouTube)
+  stories?: StoryBlock[]; // ranked pool under the deep dive; fills the page when the deep dive is short
   funFact?: FunFact;
   moreThisWeek: BriefItem[]; // ranked pool
   feedback: { headline: string; text: string; url?: string };

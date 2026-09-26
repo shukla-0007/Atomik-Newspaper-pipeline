@@ -1,4 +1,6 @@
-import type { Edition, Reader, SourceItem, Story } from "../types/index.js";
+import type { Reader, SourceItem } from "../types/index.js";
+import type { Paper } from "../render/v2/types.js";
+import { printedUnits } from "../checks/paper.js";
 import { closePool, pool, withTransaction } from "../db/client.js";
 import type { IssueRecord, Store } from "./index.js";
 
@@ -44,23 +46,21 @@ function positiveIntFromEnv(name: string, fallback: number): number {
   return n;
 }
 
-// Story metadata rows, in reading order. Placeholder stories (no sources) are skipped.
-function storyRows(edition: Edition, items: SourceItem[]) {
+// Story metadata rows, in reading order: every printed unit of the paper
+// (stories, list items, quotes). Headline + source URL/type only — the brief
+// keeps this metadata longer than the full content.
+function storyRows(paper: Paper, items: SourceItem[]) {
   const byId = new Map(items.map((i) => [i.id, i]));
-  const ordered: Story[] = [
-    edition.page1.lead,
-    ...edition.page1.briefs,
-    ...edition.page2.inbox,
-    ...edition.page3.feeds,
-    edition.page4.deepDive,
-    ...edition.page4.worthWatching,
-  ];
-  return ordered
-    .filter((s) => s.sourceIds.length > 0)
-    .map((s, position) => {
-      const first = s.sourceIds.map((id) => byId.get(id)).find(Boolean);
-      return { position, section: s.section, headline: s.headline, sourceUrl: first?.url ?? null, sourceType: first?.source ?? null };
-    });
+  return printedUnits(paper).map((u, position) => {
+    const first = u.sourceIds.map((id) => byId.get(id)).find(Boolean);
+    return {
+      position,
+      section: u.path,
+      headline: (u.headline ?? u.text).slice(0, 300),
+      sourceUrl: first?.url ?? null,
+      sourceType: first?.source ?? null,
+    };
+  });
 }
 
 function isoOrNull(value: string | undefined): string | null {
@@ -119,14 +119,14 @@ export class PostgresStore implements Store {
           r.factCheck ? JSON.stringify(r.factCheck) : null,
           r.usage ? r.usage.totalCostUsd.toFixed(4) : null,
           r.usage ? JSON.stringify(r.usage) : null,
-          r.edition ? JSON.stringify(r.edition) : null,
+          r.paper ? JSON.stringify(r.paper) : null,
         ]
       );
       const issueId = rows[0].id;
 
       await client.query("delete from stories where issue_id = $1", [issueId]);
-      if (r.edition) {
-        const stories = storyRows(r.edition, r.items ?? []);
+      if (r.paper) {
+        const stories = storyRows(r.paper, r.items ?? []);
         if (stories.length > 0) {
           await client.query(
             `insert into stories (issue_id, position, section, headline, source_url, source_type)

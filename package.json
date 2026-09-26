@@ -13,7 +13,9 @@
     "design:preview": "tsx src/design/preview.ts",
     "design:stress": "tsx src/design/stress.ts",
     "design:paper": "tsx src/design/paper.ts",
-    "design:capacity": "tsx src/design/capacity.ts"
+    "design:capacity": "tsx src/design/capacity.ts",
+    "design:render": "tsx src/design/render.ts",
+    "test:guards": "tsx test-fixtures/guards-test.ts"
   },
   "devDependencies": {
     "@types/mailparser": "^3.4.6",

@@ -94,6 +94,23 @@ async function getFollowedAccounts(
   return accounts;
 }
 
+type UrlEntity = { url?: string | null; expandedUrl?: string | null; unwoundUrl?: string | null; title?: string | null; description?: string | null };
+
+// Replaces X's t.co short links with where they actually go, and appends the
+// linked page's title/description (as X reports them) so the editorial stage
+// sees what a short "look at this" post is pointing to. Marked as linked-page
+// metadata, not the author's words.
+function withLinkContext(text: string, urls: UrlEntity[]): string {
+  let out = text;
+  const linked: string[] = [];
+  for (const u of urls) {
+    const dest = u.unwoundUrl ?? u.expandedUrl;
+    if (u.url && dest) out = out.split(u.url).join(dest);
+    if (u.title || u.description) linked.push(`[Linked page: ${[u.title, u.description].filter(Boolean).join(" — ")}${dest ? ` (${dest})` : ""}]`);
+  }
+  return linked.length ? `${out}\n${linked.join("\n")}` : out;
+}
+
 async function getRecentPostsCached(
   account: { id: string; username: string },
   settings: XSettings
@@ -108,22 +125,30 @@ async function getRecentPostsCached(
     startTime: since,
     maxResults: settings.maxPostsPerAccount,
     exclude: ["replies", "retweets"], // an account's own posts, not their reply/retweet noise
-    // X returns only id + text by default; created_at must be asked for
-    // explicitly or every post's timestamp silently becomes "now".
-    postFields: ["created_at"],
+    // X returns only id + text by default, so everything else is requested:
+    //   created_at — or every post's timestamp silently becomes "now"
+    //   note_post  — "the full content of the Post, including text beyond 280
+    //                characters" (X OpenAPI spec); `text` alone truncates long posts
+    //   entities   — linked pages' title/description, extra source material for
+    //                short posts that share an article. These are fields of the
+    //                post itself; X's pricing page bills per resource returned and
+    //                doesn't mention fields — confirm on the first live X test.
+    postFields: ["created_at", "note_post", "entities"],
   });
 
   const items: SourceItem[] = [];
   for (const post of page.data ?? []) {
-    if (!post.id || !post.text) continue;
+    const body = post.notePost?.text ?? post.text;
+    if (!post.id || !body) continue;
     items.push({
       id: stableHash("x", post.id),
       source: "x",
       readerId: "", // set per-reader by fetchXForReader below — the fetch itself is shared, the item copies aren't
       url: `https://x.com/${account.username}/status/${post.id}`,
       author: `@${account.username}`,
+      publication: "X",
       publishedAt: post.createdAt ?? new Date().toISOString(),
-      text: post.text,
+      text: withLinkContext(body, post.notePost?.entities?.urls ?? post.entities?.urls ?? []),
     });
   }
 

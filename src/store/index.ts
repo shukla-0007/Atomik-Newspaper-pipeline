@@ -1,4 +1,5 @@
-import type { CheckResult, Edition, FactCheckStats, Reader, SourceItem } from "../types/index.js";
+import type { CheckResult, FactCheckStats, Reader, SourceItem } from "../types/index.js";
+import type { Paper } from "../render/v2/types.js";
 import type { UsageSummary } from "../lib/usage.js";
 import { databaseConfigured } from "../db/client.js";
 import { FileStore } from "./file.js";
@@ -24,7 +25,7 @@ export interface IssueRecord {
   checks?: CheckResult[];
   factCheck?: FactCheckStats;
   usage?: UsageSummary;
-  edition?: Edition;
+  paper?: Paper; // the fitted content that was printed
   items?: SourceItem[]; // raw items this issue was built from (short retention)
 }
 

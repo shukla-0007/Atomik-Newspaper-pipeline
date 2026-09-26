@@ -1,76 +1,73 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { PDFDocument } from "pdf-lib";
-import type { CheckResult, Edition, FactCheckStats, Reader, SourceItem } from "../types/index.js";
+import type { CheckResult, FactCheckStats, Reader, SourceItem } from "../types/index.js";
+import type { Paper } from "../render/v2/types.js";
 import { SHARED_FEEDS } from "../ingest/config.js";
 import { ingestAll } from "../ingest/index.js";
 import { fetchAllFeeds } from "../ingest/rss.js";
-import { buildEdition, buildFallbackEdition } from "../editorial/index.js";
-import { buildAIEdition, EditorialStageError, type FactCheckRevision } from "../editorial/ai.js";
-import { renderEditionToPdf } from "../render/index.js";
-import { runChecks } from "../checks/index.js";
+import { buildMockPaper } from "../editorial/paperMock.js";
+import type { LayoutEngine } from "../render/v2/render.js";
+import { fitPaper, type FittedPaper } from "../render/v2/fit.js";
+import { foreignFonts } from "../render/v2/pdfFonts.js";
+import { criticalFailure, printedUnits, runPaperChecks } from "../checks/paper.js";
 import { summarizeUsage, type ApiCallUsage, type UsageSummary } from "./usage.js";
 import { FileStore } from "../store/file.js";
 import type { Store } from "../store/index.js";
 
-// Stage 1 / Step 8: orchestrates one reader end to end, with fallback logic
-// so "no reader is ever skipped" (the brief's guarantee) actually holds —
-// not just in the mock editorial stage, but if ingestion itself fails too.
-// Step 9 (full CLI) will call this per reader instead of duplicating it.
+// One reader, end to end, for the Atomik News layout:
+//   ingest -> build the paper (AI or no-AI) -> fit every page -> render the
+//   4-page PDF -> checks -> (critically broken? rebuild as the fallback
+//   edition) -> write outputs -> record the issue in the store.
+// "No reader is ever skipped" (brief): ingestion failing, the editorial stage
+// failing, or the finished paper failing a critical check all end in the
+// fallback edition — shared web feeds only, no AI, so it can't depend on
+// whatever just failed.
 
 export interface PipelineResult {
   reader: Reader;
-  edition: Edition;
+  paper: Paper; // the fitted content that was printed
   items: SourceItem[];
   checks: CheckResult[];
   pageCount: number;
   pdfPath: string;
-  editionPath: string;
+  paperPath: string;
   checksPath: string;
   usedFallback: boolean;
   fallbackReason?: string;
-  factCheckRevisions?: FactCheckRevision[];
+  variant: Paper["front"]["variant"];
+  wordsTrimmed: number; // removed by the fit step, across all pages
   factCheckAuditPath?: string;
   usage?: UsageSummary;
   usagePath?: string;
-  // Set when the paper was built but recording it in the store failed —
-  // the PDF still exists, so the reader isn't skipped, but the run should
-  // surface it.
   persistError?: string;
 }
 
+// What the editorial stage hands back. The AI stage (step 2d part iii) plugs in here.
+export interface EditorialResult {
+  paper: Paper;
+  factCheck?: FactCheckStats;
+  factCheckAudit?: unknown[];
+  usage?: ApiCallUsage[];
+}
+export type EditorialStage = (reader: Reader, items: SourceItem[], opts: { date: string; issueNumber?: number }) => Promise<EditorialResult>;
+
 export interface PipelineOptions {
   outDir?: string;
-  // Test-only hooks to prove the fallback path actually triggers, rather
-  // than just trusting it would. Never set outside test-fixtures/.
+  // Test-only hooks proving the fallback path triggers. Never set outside tests.
   simulateFailure?: "ingest" | "editorial";
-  // Labels the edition/output filenames with this date instead of today.
-  // Honest limitation: Stage 1 has no persisted per-night source archive,
-  // so this only relabels a fresh live fetch — it does NOT actually
-  // regenerate a genuinely past night's paper from that night's data. Real
-  // regeneration-from-history is a Stage 2 item once nightly runs persist.
+  // Label the output with this date instead of today. Stage 1 has no nightly
+  // source archive, so this relabels a fresh live fetch — it doesn't replay
+  // a past night's data.
   date?: string;
-  // "mock" (default): Stage 1's deterministic, zero-cost editorial stage —
-  // never makes an API call. "ai": Stage 1.5's real Claude pipeline (select
-  // -> write -> fact-check), which DOES cost real money per run. Defaults
-  // to "mock" so a plain runPipelineForReader() call can never accidentally
-  // spend anything — the caller must explicitly opt in.
-  editorialMode?: "mock" | "ai";
-  // Where readers' issue history is read from and each night's issue is
-  // recorded (src/store/). Defaults to the local-files store.
+  // Omitted = the free, no-AI paper (source text only). The AI stage costs real money.
+  editorial?: EditorialStage;
+  // TEST RUNS ONLY: fictional sample X posts instead of live X (see ingest/sampleX.ts).
+  sampleX?: boolean;
   store?: Store;
+  engine: LayoutEngine; // one headless browser shared across the night's readers
 }
 
-function isCriticallyBroken(edition: Edition, pageCount: number): string | null {
-  if (pageCount !== 4) return `PDF has ${pageCount} page(s), expected exactly 4`;
-  if (edition.page1.lead.sourceIds.length === 0) return "lead story is a placeholder (no eligible item)";
-  if (edition.page4.deepDive.sourceIds.length === 0) return "deep-dive story is a placeholder (no eligible item)";
-  return null;
-}
-
-// Brief's masthead spec: "reader name, reader code, issue number and date."
-// A store failure here must not cost the reader their paper — the masthead
-// simply omits the number.
 async function issueNumberOrUndefined(store: Store, readerCode: string, date: string): Promise<number | undefined> {
   try {
     return await store.nextIssueNumber(readerCode, date);
@@ -81,126 +78,116 @@ async function issueNumberOrUndefined(store: Store, readerCode: string, date: st
 }
 
 async function ingestSharedOnly(reader: Reader): Promise<SourceItem[]> {
-  // Last-resort path when ingestAll() itself threw: bypass every per-reader
-  // and personal source entirely, go straight to the shared RSS pool.
   const { items } = await fetchAllFeeds(SHARED_FEEDS, reader.readerCode);
   return items;
 }
 
-async function renderAndCount(
-  edition: Edition,
-  reader: Reader,
-  items: SourceItem[],
-  pdfPath: string
-): Promise<number> {
-  await renderEditionToPdf(edition, reader, items, pdfPath);
-  const pdfBytes = await readFile(pdfPath);
-  const pdfDoc = await PDFDocument.load(pdfBytes);
-  return pdfDoc.getPageCount();
+interface Rendered {
+  fitted: FittedPaper;
+  pageCount: number;
+  checks: CheckResult[];
+  critical?: string;
 }
 
-export async function runPipelineForReader(
-  reader: Reader,
-  options: PipelineOptions = {}
-): Promise<PipelineResult> {
+async function fitRenderCheck(engine: LayoutEngine, paper: Paper, pdfPath: string, itemsById: Map<string, SourceItem>, factCheck?: FactCheckStats): Promise<Rendered> {
+  // "Curated from N sources": distinct publications and X accounts actually printed.
+  const countSources = (p: Paper) =>
+    new Set(printedUnits(p).flatMap((u) => u.sourceIds).map((id) => itemsById.get(id)).filter(Boolean).map((i) => (i!.source === "x" ? i!.author : i!.publication ?? i!.author))).size;
+  const fitted = await fitPaper(engine, paper, countSources);
+  await engine.pdf(fitted.html, pdfPath);
+  const bytes = await readFile(pdfPath);
+  const pageCount = (await PDFDocument.load(bytes)).getPageCount();
+  const unresolvedModules = (["front", "page2", "page3", "page4"] as const).flatMap((k) => fitted[k].unresolved.map((u) => `${k}:${u.module}`));
+  const checks = runPaperChecks(
+    { front: fitted.front.page, page2: fitted.page2.page, page3: fitted.page3.page, page4: fitted.page4.page },
+    { pageCount, unresolvedModules, foreignFonts: await foreignFonts(bytes) },
+    itemsById,
+    factCheck
+  );
+  return { fitted, pageCount, checks, critical: criticalFailure(checks) };
+}
+
+export async function runPipelineForReader(reader: Reader, options: PipelineOptions): Promise<PipelineResult> {
   const outDir = path.resolve(options.outDir ?? "data/output");
   await mkdir(outDir, { recursive: true });
   const store = options.store ?? new FileStore(outDir);
+  const date = options.date ?? new Date().toISOString().slice(0, 10);
+  const issueNumber = await issueNumberOrUndefined(store, reader.readerCode, date);
 
   let items: SourceItem[];
   let usedFallback = false;
   let fallbackReason: string | undefined;
-
   try {
-    if (options.simulateFailure === "ingest") {
-      throw new Error("simulated ingestion failure (test-only)");
-    }
-    items = await ingestAll(reader);
+    if (options.simulateFailure === "ingest") throw new Error("simulated ingestion failure (test-only)");
+    items = await ingestAll(reader, { sampleX: options.sampleX });
   } catch (err) {
     console.warn(`pipeline(${reader.readerCode}): ingestion failed (${String(err)}) — falling back to shared-only sources`);
     usedFallback = true;
     fallbackReason = `ingestion failed: ${String(err)}`;
     items = await ingestSharedOnly(reader);
   }
+  const itemsById = new Map(items.map((i) => [i.id, i]));
+  const fallbackPaper = () => buildMockPaper(reader, items, { date, issueNumber, fallback: true });
 
-  const mode = options.editorialMode ?? "mock";
-  let edition: Edition;
-  let factCheckStats: FactCheckStats | undefined;
-  let factCheckRevisions: FactCheckRevision[] | undefined;
+  let paper: Paper;
+  let factCheck: FactCheckStats | undefined;
+  let factCheckAudit: unknown[] | undefined;
   let apiUsage: ApiCallUsage[] | undefined;
   try {
-    if (options.simulateFailure === "editorial") {
-      throw new Error("simulated editorial-stage failure (test-only)");
-    }
+    if (options.simulateFailure === "editorial") throw new Error("simulated editorial-stage failure (test-only)");
     if (usedFallback) {
-      // Fallback always stays on the deterministic mock path, even in "ai"
-      // mode — if the AI path is what's failing (rate limit, bad key), the
-      // fallback must not depend on it too. See buildFallbackEdition's docs.
-      edition = await buildFallbackEdition(reader, items, options.date);
-    } else if (mode === "ai") {
-      const result = await buildAIEdition(reader, items, options.date);
-      edition = result.edition;
-      factCheckStats = result.factCheckStats;
-      factCheckRevisions = result.factCheckRevisions;
-      apiUsage = result.usage;
+      paper = fallbackPaper();
+    } else if (options.editorial) {
+      const r = await options.editorial(reader, items, { date, issueNumber });
+      paper = r.paper;
+      factCheck = r.factCheck;
+      factCheckAudit = r.factCheckAudit;
+      apiUsage = r.usage;
     } else {
-      edition = await buildEdition(reader, items, options.date);
+      paper = buildMockPaper(reader, items, { date, issueNumber, fallback: false });
     }
   } catch (err) {
     console.warn(`pipeline(${reader.readerCode}): editorial stage failed (${String(err)}) — falling back`);
     usedFallback = true;
     fallbackReason = fallbackReason ?? `editorial stage failed: ${String(err)}`;
-    // A real run confirmed this matters: the editorial stage can throw
-    // AFTER already making billed API calls (e.g. select succeeds, write
-    // fails validation) — EditorialStageError carries that already-spent
-    // usage so it's still reported, instead of silently reading as $0.
-    if (err instanceof EditorialStageError) apiUsage = err.partialUsage;
-    edition = await buildFallbackEdition(reader, items, options.date);
+    // The editorial stage can fail AFTER billed API calls; keep that spend visible.
+    const partial = (err as { partialUsage?: ApiCallUsage[] }).partialUsage;
+    if (partial) apiUsage = partial;
+    paper = fallbackPaper();
   }
 
-  edition.issueNumber = await issueNumberOrUndefined(store, reader.readerCode, edition.date);
-
-  const pdfPath = path.join(outDir, `${edition.date}-${reader.readerCode}.pdf`);
-  let pageCount = await renderAndCount(edition, reader, items, pdfPath);
-
-  const brokenReason = isCriticallyBroken(edition, pageCount);
-  if (brokenReason && !usedFallback) {
-    console.warn(`pipeline(${reader.readerCode}): primary edition critically broken (${brokenReason}) — rebuilding as fallback`);
+  const pdfPath = path.join(outDir, `${date}-${reader.readerCode}.pdf`);
+  let r = await fitRenderCheck(options.engine, paper, pdfPath, itemsById, factCheck);
+  if (r.critical && !usedFallback) {
+    console.warn(`pipeline(${reader.readerCode}): paper failed a critical check (${r.critical}) — rebuilding as the fallback edition`);
     usedFallback = true;
-    fallbackReason = brokenReason;
-    edition = await buildFallbackEdition(reader, items, options.date);
-    edition.issueNumber = await issueNumberOrUndefined(store, reader.readerCode, edition.date);
-    pageCount = await renderAndCount(edition, reader, items, pdfPath);
-    factCheckStats = undefined; // fallback never fact-checked
-    factCheckRevisions = undefined;
+    fallbackReason = r.critical;
+    factCheck = undefined; // the fallback is source text only, nothing was fact-checked
+    factCheckAudit = undefined;
+    r = await fitRenderCheck(options.engine, fallbackPaper(), pdfPath, itemsById);
   }
 
-  const itemsById = new Map(items.map((i) => [i.id, i]));
-  const checks = runChecks(edition, pageCount, itemsById, factCheckStats);
-
-  const editionPath = path.join(outDir, `${edition.date}-${reader.readerCode}-edition.json`);
-  await writeFile(editionPath, JSON.stringify(edition, null, 2), "utf-8");
-  const checksPath = path.join(outDir, `${edition.date}-${reader.readerCode}-checks.json`);
-  await writeFile(checksPath, JSON.stringify(checks, null, 2), "utf-8");
+  const fitted: Paper = { front: r.fitted.front.page, page2: r.fitted.page2.page, page3: r.fitted.page3.page, page4: r.fitted.page4.page };
+  const paperPath = path.join(outDir, `${date}-${reader.readerCode}-paper.json`);
+  await writeFile(paperPath, JSON.stringify(fitted, null, 2), "utf-8");
+  const checksPath = path.join(outDir, `${date}-${reader.readerCode}-checks.json`);
+  await writeFile(checksPath, JSON.stringify(r.checks, null, 2), "utf-8");
+  await writeFile(
+    path.join(outDir, `${date}-${reader.readerCode}-fit.json`),
+    JSON.stringify({ variant: r.fitted.front.variant, front: r.fitted.front.actions, page2: r.fitted.page2.actions, page3: r.fitted.page3.actions, page4: r.fitted.page4.actions }, null, 2),
+    "utf-8"
+  );
 
   let factCheckAuditPath: string | undefined;
-  if (factCheckRevisions) {
-    // Audit trail (fix requested after the first successful AI run only
-    // reported a revision COUNT): what fact-check actually changed, per
-    // story, so a high removal rate can be inspected, not just trusted.
-    factCheckAuditPath = path.join(outDir, `${edition.date}-${reader.readerCode}-factcheck-audit.json`);
-    await writeFile(factCheckAuditPath, JSON.stringify(factCheckRevisions, null, 2), "utf-8");
+  if (factCheckAudit) {
+    factCheckAuditPath = path.join(outDir, `${date}-${reader.readerCode}-factcheck-audit.json`);
+    await writeFile(factCheckAuditPath, JSON.stringify(factCheckAudit, null, 2), "utf-8");
   }
-
   let usage: UsageSummary | undefined;
   let usagePath: string | undefined;
   if (apiUsage) {
-    // Real measured cost (fix requested after every prior run just said
-    // "check your Anthropic console"): summed from response.usage on every
-    // actual API call this run made, priced with verified current rates
-    // (src/lib/usage.ts) — not estimated.
     usage = summarizeUsage(apiUsage);
-    usagePath = path.join(outDir, `${edition.date}-${reader.readerCode}-usage.json`);
+    usagePath = path.join(outDir, `${date}-${reader.readerCode}-usage.json`);
     await writeFile(usagePath, JSON.stringify(usage, null, 2), "utf-8");
   }
 
@@ -208,16 +195,16 @@ export async function runPipelineForReader(
   try {
     await store.saveIssue({
       readerCode: reader.readerCode,
-      date: edition.date,
-      issueNumber: edition.issueNumber,
+      date,
+      issueNumber,
       status: usedFallback ? "fallback" : "built",
       fallbackReason,
-      pageCount,
+      pageCount: r.pageCount,
       pdfPath,
-      checks,
-      factCheck: factCheckStats,
+      checks: r.checks,
+      factCheck,
       usage,
-      edition,
+      paper: fitted,
       items,
     });
   } catch (err) {
@@ -225,18 +212,20 @@ export async function runPipelineForReader(
     console.warn(`pipeline(${reader.readerCode}): paper built but not recorded in the ${store.kind} store (${persistError})`);
   }
 
+  const wordsTrimmed = (["front", "page2", "page3", "page4"] as const).reduce((n, k) => n + r.fitted[k].wordsRemoved, 0);
   return {
     reader,
-    edition,
+    paper: fitted,
     items,
-    checks,
-    pageCount,
+    checks: r.checks,
+    pageCount: r.pageCount,
     pdfPath,
-    editionPath,
+    paperPath,
     checksPath,
     usedFallback,
     fallbackReason,
-    factCheckRevisions,
+    variant: r.fitted.front.variant,
+    wordsTrimmed,
     factCheckAuditPath,
     usage,
     usagePath,

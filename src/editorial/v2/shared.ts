@@ -1,0 +1,114 @@
+import Anthropic from "@anthropic-ai/sdk";
+import type { SourceItem } from "../../types/index.js";
+import type { ApiCallUsage } from "../../lib/usage.js";
+
+// Shared by the AI editorial stage for the Atomik News layout.
+
+// Model IDs verified against the claude-api skill (bare current IDs). Opus 5
+// writes (it took the fact-check revision rate from ~43% to ~7% vs Sonnet 5);
+// Haiku 4.5 selects and fact-checks.
+export const MODEL_HAIKU = "claude-haiku-4-5";
+export const MODEL_WRITE = "claude-opus-5";
+
+let _client: Anthropic | undefined;
+export function client(): Anthropic {
+  // Lazy: ANTHROPIC_API_KEY is loaded from .env at CLI startup, after imports.
+  if (!_client) _client = new Anthropic();
+  return _client;
+}
+
+export function usageFrom(stage: string, model: string, response: Anthropic.Message): ApiCallUsage {
+  return {
+    stage,
+    model,
+    inputTokens: response.usage.input_tokens,
+    outputTokens: response.usage.output_tokens,
+    cacheCreationInputTokens: response.usage.cache_creation_input_tokens ?? 0,
+    cacheReadInputTokens: response.usage.cache_read_input_tokens ?? 0,
+  };
+}
+
+// Carries the usage of calls that were already billed when a stage fails,
+// so a failed paper still reports its real cost.
+export class EditorialStageError extends Error {
+  partialUsage: ApiCallUsage[];
+  constructor(message: string, partialUsage: ApiCallUsage[]) {
+    super(message);
+    this.name = "EditorialStageError";
+    this.partialUsage = partialUsage;
+  }
+}
+
+// The one tool_use block of a forced tool call, after checking why the model
+// stopped: a refusal can cut a tool call off mid-input, and a max_tokens stop
+// can leave a truncated input that still parses (claude-api skill guidance).
+export function toolInput<T>(response: Anthropic.Message, stage: string, usage: ApiCallUsage[]): T {
+  if (response.stop_reason === "refusal") throw new EditorialStageError(`${stage}: the model refused`, usage);
+  if (response.stop_reason === "max_tokens") throw new EditorialStageError(`${stage}: output hit max_tokens (tool input would be truncated)`, usage);
+  if (response.stop_reason !== "tool_use") throw new EditorialStageError(`${stage}: unexpected stop_reason "${response.stop_reason}"`, usage);
+  const block = response.content.find((b) => b.type === "tool_use");
+  if (!block || block.type !== "tool_use") throw new EditorialStageError(`${stage}: no tool_use block`, usage);
+  return block.input as T;
+}
+
+// How a source item is shown to the models — the writer and the fact-checker
+// see exactly the same text (a past bug: fact-check saw less than the writer).
+export function itemForModel(item: SourceItem): string {
+  const where = [item.source === "x" ? "X" : item.publication ?? "web", item.author, item.publishedAt.slice(0, 10)].filter(Boolean).join(" · ");
+  return `[${item.id}] (${item.source}) ${where}${item.title ? `\nTitle: ${item.title}` : ""}\n${item.text}`;
+}
+
+const segmenter = new Intl.Segmenter("en", { granularity: "sentence" });
+export const sentences = (t: string): string[] => [...segmenter.segment(t)].map((s) => s.segment.trim()).filter(Boolean);
+export const wordCount = (t: string): number => t.trim().split(/\s+/).filter(Boolean).length;
+
+// Numbers as written, normalised: "1,200" -> "1200", "$5.4bn" -> "5.4". Used to
+// require that every figure printed also appears in the cited source.
+export function numbersIn(text: string): Set<string> {
+  const out = new Set<string>();
+  for (const m of text.matchAll(/\d+(?:[.,]\d+)*/g)) {
+    const raw = m[0];
+    // "1,200" is a thousands separator; "5.4" a decimal point.
+    const n = /^\d{1,3}(,\d{3})+$/.test(raw) ? raw.replace(/,/g, "") : raw.replace(/,/g, ".");
+    out.add(n.replace(/\.0+$/, ""));
+  }
+  return out;
+}
+
+export function unsupportedFigures(written: string, sourceText: string): string[] {
+  const available = numbersIn(sourceText);
+  return [...numbersIn(written)].filter((n) => !available.has(n));
+}
+
+// Text in a script the bundled fonts can't print (anything outside Latin +
+// common punctuation/symbols) — e.g. Devanagari in a quoted post. Emoji are
+// "Common" script and are stripped separately by the renderer.
+export function hasUnprintableScript(text: string): boolean {
+  return /[^\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}]/u.test(text);
+}
+
+const normQuote = (s: string) =>
+  s.replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/[–—]/g, "-").replace(/\s+/g, " ").trim().toLowerCase();
+
+export function isVerbatim(quote: string, sourceText: string): boolean {
+  const q = normQuote(quote);
+  return q.length > 0 && normQuote(sourceText).includes(q);
+}
+
+// Runs async jobs with at most `limit` in flight (Haiku fact-check calls).
+export async function mapLimited<T, R>(items: T[], limit: number, fn: (x: T, i: number) => Promise<R>): Promise<PromiseSettledResult<R>[]> {
+  const results: PromiseSettledResult<R>[] = new Array(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const i = next++;
+      try {
+        results[i] = { status: "fulfilled", value: await fn(items[i], i) };
+      } catch (reason) {
+        results[i] = { status: "rejected", reason };
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return results;
+}

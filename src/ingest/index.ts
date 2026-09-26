@@ -5,6 +5,7 @@ import { SHARED_FEEDS, youtubeFeedsForReader } from "./config.js";
 import { ingestEmails } from "./email.js";
 import { fetchAllFeeds } from "./rss.js";
 import { fetchXForReader } from "./x.js";
+import { sampleXForReader } from "./sampleX.js";
 
 const RAW_DIR = path.resolve("data/raw");
 
@@ -17,11 +18,18 @@ const RAW_DIR = path.resolve("data/raw");
 // X handle, X_INGEST_ENABLED isn't "true", or the token is missing, so this
 // call is always safe to make and never spends anything by default. All X
 // settings come from .env (see .env.example).
-export async function ingestAll(reader: Reader): Promise<SourceItem[]> {
+export interface IngestOptions {
+  sampleX?: boolean; // TEST RUNS ONLY: fictional sample posts instead of live X (see ./sampleX.ts)
+}
+
+export async function ingestAll(reader: Reader, opts: IngestOptions = {}): Promise<SourceItem[]> {
   const feeds = [...SHARED_FEEDS, ...youtubeFeedsForReader(reader.youtubeChannelIds)];
   const { items: feedItems, errors } = await fetchAllFeeds(feeds, reader.readerCode);
-  const emailItems = await ingestEmails(reader.readerCode);
-  const xItems = await fetchXForReader(reader);
+  // Email intake is a later stage (pilot inputs: X + RSS, decided 2026-09-26).
+  // Until then only the local .eml test fixtures exist, and they must not end
+  // up in pilot papers — so email is off unless EMAIL_INGEST_ENABLED=true.
+  const emailItems = process.env.EMAIL_INGEST_ENABLED?.trim() === "true" ? await ingestEmails(reader.readerCode) : [];
+  const xItems = opts.sampleX ? await sampleXForReader(reader) : await fetchXForReader(reader);
 
   if (errors.length > 0) {
     console.warn(`ingest: ${errors.length} feed(s) failed:`);

@@ -187,6 +187,11 @@ body {
 .main > *:first-child { padding-left: 0; }
 .main > *:last-child { padding-right: 0; }
 .main > * + * { border-left: 0.4pt solid var(--rule); }
+/* No VC wire (no sourced funding items tonight): the lead takes the wire's column
+   rather than leaving it blank. */
+.main.no-wire { grid-template-columns: 1fr 3fr; }
+.main.no-wire.lead-first { grid-template-columns: 3fr 1fr; }
+.main.no-wire .lead .body { column-count: 3; }
 
 /* ---------- stories ---------- */
 .headline { font-family: var(--display); font-weight: 700; line-height: 1.08; margin: 0.6mm 0 1mm; text-wrap: balance; letter-spacing: -0.003em; }
@@ -293,17 +298,19 @@ body {
 .inside-grid > *:first-child { padding-left: 0; }
 .inside-grid > *:last-child { padding-right: 0; border-left: 0.4pt solid var(--rule); }
 
-/* Section pages: lead (3 cols) beside the rail, sized to the lead's content up
-   to ~62% of the page; stories run full width in 4 columns underneath. The
-   rail is size-contained so a long rail can't stretch the row — it overflows
-   (and gets fitted) instead. */
+/* Pages 2-4 share one grid: the lead (or deep dive) sized to its content up to
+   a cap, stories in 3 columns underneath it, and a full-height rail on the
+   right. The rail is size-contained so its own length can't stretch the rows —
+   it overflows (and gets fitted) instead; full height means a short lead can't
+   squeeze it out. */
 .section-grid {
   display: grid; grid-template-columns: 3fr 1fr; grid-template-rows: fit-content(62%) minmax(0, 1fr);
   min-height: 0; padding: 2.4mm 0 2.2mm;
 }
-.section-grid > .section-lead { grid-column: 1; grid-row: 1; padding-right: var(--gutter); }
-.section-grid > .inside-rail { grid-column: 2; grid-row: 1; contain: size; overflow: hidden; padding: 0 0 2.4mm var(--gutter); border-left: 0.4pt solid var(--rule); }
-.section-grid > .story-columns { grid-column: 1 / -1; grid-row: 2; }
+.back-page .section-grid { grid-template-rows: fit-content(100%) minmax(0, 1fr); }
+.section-grid > .section-lead, .section-grid > .deep-dive { grid-column: 1; grid-row: 1; padding-right: var(--gutter); }
+.section-grid > .inside-rail { grid-column: 2; grid-row: 1 / -1; contain: size; overflow: hidden; padding: 0 0 0 var(--gutter); border-left: 0.4pt solid var(--rule); }
+.section-grid > .story-columns { grid-column: 1; grid-row: 2; padding-right: var(--gutter); }
 .section-lead { display: flex; flex-direction: column; min-height: 0; overflow: hidden; padding-bottom: 2.4mm; }
 .section-lead .headline { font-weight: 800; font-size: 20pt; line-height: 1.02; letter-spacing: -0.01em; margin: 0.8mm 0 1.4mm; }
 .section-lead .dek { font-size: 9.2pt; }
@@ -318,7 +325,7 @@ body {
 
 .story-columns { min-height: 0; overflow: hidden; border-top: 1.2pt solid var(--ink); padding-top: 2.2mm; }
 .story-columns .flow {
-  height: 100%; column-count: 4; column-gap: calc(var(--gutter) * 2);
+  height: 100%; column-count: 3; column-gap: calc(var(--gutter) * 2);
   column-rule: 0.4pt solid var(--rule); column-fill: balance;
 }
 .col-story { break-inside: avoid; padding-bottom: 2mm; margin-bottom: 2.4mm; border-bottom: 0.4pt solid var(--rule); }

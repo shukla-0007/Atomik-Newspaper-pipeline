@@ -227,8 +227,9 @@ export async function fitFrontPage(engine: LayoutEngine, page: FrontPage): Promi
 // sentence ends, headlines / quotes / fun facts / feedback never touched.
 //   section lead  -> shrink image, then trim sentences (floor 3)
 //   story columns -> trim the last story's sentences -> drop its image -> drop it (floor 1)
-//   rail          -> drop quick hits from the bottom
+//   rail          -> drop quick hits from the bottom, then the pull quote (whole, never shortened)
 //   deep dive     -> shrink image, then trim sentences (floor 5); grows its image back if short
+//   back stories  -> like story columns, but may drop to none (they only fill a short deep dive's space)
 //   back rail     -> drop "more this week", then "worth watching", from the bottom
 
 export interface PageFitOutcome<T> {
@@ -296,7 +297,14 @@ export async function fitSectionPage(engine: LayoutEngine, front: FrontPage, sou
         return shrinkStoryList(page.stories, 1, act);
       case "rail": {
         const x = page.quickHits.pop();
-        return x !== undefined && act("drop-item", `quick hit: ${x.text}`, wordCount(x.text), 1);
+        if (x !== undefined) return act("drop-item", `quick hit: ${x.text}`, wordCount(x.text), 1);
+        // Last resort: the pull quote is dropped whole (never shortened — it's verbatim).
+        if (page.quote) {
+          const q = page.quote;
+          delete page.quote;
+          return act("drop-item", `pull quote: ${q.quote.slice(0, 50)}`, wordCount(q.quote), 1);
+        }
+        return false;
       }
       default:
         return false;
@@ -314,6 +322,9 @@ export async function fitBackPage(engine: LayoutEngine, front: FrontPage, source
     switch (module) {
       case "deep-dive":
         return shrinkImageOrTrim(page.deepDive, s, act, INSIDE_IMAGE.deep, 5);
+      case "stories":
+        // May drop to zero: stories only fill space the deep dive leaves.
+        return shrinkStoryList((page.stories ??= []), 0, act);
       case "back-rail": {
         const more = page.moreThisWeek.pop();
         if (more) return act("drop-item", `more this week: ${more.text}`, wordCount(more.text), 1);
@@ -351,11 +362,14 @@ export interface FittedPaper {
 }
 
 // Fits every page (pages are independent) and returns the print-ready HTML.
-export async function fitPaper(engine: LayoutEngine, paper: Paper): Promise<FittedPaper> {
+// `countSources`, if given, recomputes the masthead's "Curated from N sources"
+// from what survived the fit — it must describe what's actually printed.
+export async function fitPaper(engine: LayoutEngine, paper: Paper, countSources?: (fitted: Paper) => number): Promise<FittedPaper> {
   const front = (await fitFrontPage(engine, paper.front)).chosen;
   const page2 = await fitSectionPage(engine, front.page, paper.page2, 2);
   const page3 = await fitSectionPage(engine, front.page, paper.page3, 3);
   const page4 = await fitBackPage(engine, front.page, paper.page4);
+  if (countSources) front.page.masthead.sourceCount = countSources({ front: front.page, page2: page2.page, page3: page3.page, page4: page4.page });
   const html = [
     await frontPageHtml(front.page, front.layout),
     await sectionPageHtml(front.page, page2.page, 2, page2.layout),

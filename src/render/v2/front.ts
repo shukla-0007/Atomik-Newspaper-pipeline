@@ -167,8 +167,8 @@ export async function frontPageHtml(p: FrontPage, layout: LayoutOptions = {}): P
         <h2>${escapeHtml(s.headline)}</h2>
         ${s.dek ? `<p class="dek">${escapeHtml(s.dek)}</p>` : ""}
       </div>
-      <main class="main">
-        ${wireModule(p)}
+      <main class="main${p.wire.length ? "" : " no-wire lead-first"}">
+        ${p.wire.length ? wireModule(p) : ""}
         ${await leadModule(p, { withHeadline: false })}
         ${feedModule(p, true)}
       </main>
@@ -183,10 +183,10 @@ export async function frontPageHtml(p: FrontPage, layout: LayoutOptions = {}): P
   return `<section class="page front variant-classic" data-page="1"${knobStyle(layout)}>
     ${mastheadHtml(p)}
     ${p.stats.length ? `<div class="stats" data-module="stats" style="grid-template-columns:repeat(${p.stats.length},1fr)">${p.stats.map(stat).join("")}</div>` : "<div></div>"}
-    <main class="main">
+    <main class="main${p.wire.length ? "" : " no-wire"}">
       ${feedModule(p, false)}
       ${await leadModule(p, { withHeadline: true })}
-      ${wireModule(p)}
+      ${p.wire.length ? wireModule(p) : ""}
     </main>
     <div class="band band-classic">
       ${p.anchor ? await anchorModule(p.anchor) : "<div></div>"}

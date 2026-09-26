@@ -43,7 +43,9 @@ export async function fetchFeed(
   return (parsed.items ?? []).map((item) => {
     const url = item.link ?? feed.url;
     const publishedAt = item.isoDate ?? item.pubDate ?? new Date().toISOString();
-    const rawText = item.contentSnippet ?? item.content ?? item.summary ?? "";
+    // The HTML body first: rss-parser's contentSnippet strips tags but keeps the
+    // text inside <script> blocks, which stripHtml removes properly.
+    const rawText = item.content ?? item.contentSnippet ?? item.summary ?? "";
 
     return {
       id: stableHash(source, url, publishedAt),
@@ -52,10 +54,23 @@ export async function fetchFeed(
       url,
       author: item.creator ?? item.author ?? feed.label,
       publishedAt,
-      title: item.title,
-      text: stripHtml(rawText),
+      title: item.title ? stripHtml(item.title) : undefined,
+      text: stripFeedMetadata(stripHtml(rawText)),
+      publication: feed.label,
     } satisfies SourceItem;
   });
+}
+
+// Aggregator feeds put link/score metadata where the article text would be
+// (seen: hnrss.org — "Article URL: … Comments URL: … Points: 198 # Comments:
+// 83"). It's not content: removed, leaving just the title for such items.
+function stripFeedMetadata(text: string): string {
+  return text
+    .replace(/\b(Article URL|Comments URL|URL):\s*\S+/gi, " ")
+    .replace(/\bPoints:\s*\d+/gi, " ")
+    .replace(/#\s*Comments:\s*\d+/gi, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 export async function fetchAllFeeds(

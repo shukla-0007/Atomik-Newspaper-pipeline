@@ -11,6 +11,7 @@ export interface SourceItem {
   publishedAt: string; // ISO
   title?: string;
   text: string; // cleaned plain text
+  publication?: string; // where it was published, for source lines: a feed name ("BBC World News") or "X"
 }
 
 export interface Reader {
@@ -30,31 +31,6 @@ export interface Reader {
   xHandle?: string;
   status: "active" | "paused";
   forwardConfirmed: boolean;
-}
-
-export interface Story {
-  section: string;
-  headline: string;
-  dek?: string;
-  body: string;
-  sourceIds: string[];
-}
-
-export interface Edition {
-  readerCode: string;
-  date: string; // ISO date
-  // Sequential count of editions this reader has received, per the brief's
-  // masthead spec ("reader name, reader code, issue number and date").
-  // Optional because the editorial modules (mock + AI) build Editions
-  // without filesystem access — pipeline.ts is the only place that knows
-  // the output directory, so it's the only place that sets this, right
-  // after an Edition is constructed and before it's rendered.
-  issueNumber?: number;
-  page1: { lead: Story; briefs: [Story, Story] };
-  page2: { inbox: Story[] };
-  page3: { feeds: Story[] };
-  page4: { deepDive: Story; worthWatching: Story[]; funFact: string };
-  isFallback: boolean;
 }
 
 export interface FactCheckStats {
