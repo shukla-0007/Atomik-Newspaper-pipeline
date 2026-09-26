@@ -55,9 +55,10 @@ function briefItem(b: BriefItem, i: number): string {
   return `<p class="brief-item" data-item="${i}"><b>${escapeHtml(b.lead)}</b> ${prose(b.text)}</p>`;
 }
 
+// Empty sections render as blank space, never as a lone heading.
 function feedModule(p: FrontPage, withInBrief: boolean): string {
   return `<aside class="rail feed" data-module="feed">
-    <div class="label">Today in your feed</div>
+    ${p.feed.length ? `<div class="label">Today in your feed</div>` : ""}
     ${p.feed.map(railItem).join("")}
     ${withInBrief && p.inBrief.length ? `<div class="label" style="margin-top:1mm;color:var(--accent)">In brief</div>${p.inBrief.map(briefItem).join("")}` : ""}
   </aside>`;
@@ -65,7 +66,7 @@ function feedModule(p: FrontPage, withInBrief: boolean): string {
 
 function wireModule(p: FrontPage): string {
   return `<aside class="rail wire" data-module="wire">
-    <div class="label strong">The VC Wire</div>
+    ${p.wire.length ? `<div class="label strong">The VC Wire</div>` : ""}
     ${p.wire.map(wireItem).join("")}
   </aside>`;
 }
@@ -86,9 +87,11 @@ async function anchorModule(a: StoryBlock): Promise<string> {
     <h3 class="headline">${escapeHtml(a.headline)}</h3>
     <div class="split">
       <div>${figure(a.image)}</div>
-      <div class="body" data-flow="anchor-body">${paragraphs(a.paragraphs)}</div>
+      <div class="anchor-text">
+        <div class="body" data-flow="anchor-body">${paragraphs(a.paragraphs)}</div>
+        ${await sourceRow(a.source)}
+      </div>
     </div>
-    ${await sourceRow(a.source)}
   </section>`;
 }
 
@@ -101,7 +104,7 @@ function shortVersionModule(l: NumberedList): string {
 
 function inBriefModule(items: BriefItem[]): string {
   return `<section class="in-brief" data-module="in-brief">
-    <div class="label">In brief</div>
+    ${items.length ? `<div class="label">In brief</div>` : ""}
     ${items.map(briefItem).join("")}
   </section>`;
 }
@@ -136,12 +139,26 @@ function mastheadHtml(p: FrontPage): string {
     </div>`;
 }
 
-export async function frontPageHtml(p: FrontPage): Promise<string> {
+// Layout knobs the fit step adjusts. Absent = the design defaults in styles.ts.
+export interface LayoutOptions {
+  leadImageMm?: number;
+  anchorImageMm?: number;
+}
+
+function knobStyle(l: LayoutOptions): string {
+  const vars = [
+    l.leadImageMm !== undefined ? `--lead-img:${l.leadImageMm}mm` : "",
+    l.anchorImageMm !== undefined ? `--anchor-img:${l.anchorImageMm}mm` : "",
+  ].filter(Boolean);
+  return vars.length ? ` style="${vars.join(";")}"` : "";
+}
+
+export async function frontPageHtml(p: FrontPage, layout: LayoutOptions = {}): Promise<string> {
   const footer = `<footer class="page-footer"><span>${escapeHtml(p.footer.left)}</span><span>Page 1</span></footer>`;
 
   if (p.variant === "banner") {
     const s = p.lead;
-    return `<section class="page front variant-banner" data-page="1">
+    return `<section class="page front variant-banner" data-page="1"${knobStyle(layout)}>
       ${mastheadHtml(p)}
       <div class="banner" data-module="banner">
         ${s.kicker ? `<div class="kicker">${escapeHtml(s.kicker)}</div>` : ""}
@@ -161,7 +178,7 @@ export async function frontPageHtml(p: FrontPage): Promise<string> {
     </section>`;
   }
 
-  return `<section class="page front variant-classic" data-page="1">
+  return `<section class="page front variant-classic" data-page="1"${knobStyle(layout)}>
     ${mastheadHtml(p)}
     ${p.stats.length ? `<div class="stats" data-module="stats" style="grid-template-columns:repeat(${p.stats.length},1fr)">${p.stats.map(stat).join("")}</div>` : "<div></div>"}
     <main class="main">

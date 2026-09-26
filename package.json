@@ -10,7 +10,8 @@
     "test:checks": "tsx test-fixtures/checks-selftest.ts",
     "db:migrate": "tsx src/db/migrate.ts",
     "db:import-readers": "tsx src/db/import-readers.ts",
-    "design:preview": "tsx src/design/preview.ts"
+    "design:preview": "tsx src/design/preview.ts",
+    "design:stress": "tsx src/design/stress.ts"
   },
   "devDependencies": {
     "@types/mailparser": "^3.4.6",
@@ -23,6 +24,8 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^0.128.0",
     "@fontsource/inter": "^5.3.0",
+    "@fontsource/noto-sans-symbols": "^5.3.0",
+    "@fontsource/noto-sans-symbols-2": "^5.3.0",
     "@fontsource/playfair-display": "^5.3.0",
     "@fontsource/source-serif-4": "^5.3.0",
     "@xdevplatform/xdk": "^0.6.6",

@@ -14,16 +14,15 @@ import { fontFaceCss } from "./fonts.js";
 // previews only; printed pages leave the page white so the paper stock
 // provides the colour and no ink is spent tinting every page.
 
-export interface StyleOptions {
-  paperTint: boolean; // true for screen previews, false for print PDFs
-}
-
-export function stylesheet(opts: StyleOptions): string {
+// One stylesheet for print and preview: previews add class "tint" to <html>
+// for the cream paper colour, so the layout geometry is identical in both.
+export function stylesheet(): string {
   return `
 ${fontFaceCss()}
 
+html.tint { --paper: #f7f5ef; }
 :root {
-  --paper: ${opts.paperTint ? "#f7f5ef" : "#ffffff"};
+  --paper: #ffffff;
   --ink: #12100c;
   --ink-2: #3a372f;       /* deks, secondary text */
   --muted: #6b675e;       /* labels, source lines */
@@ -32,9 +31,10 @@ ${fontFaceCss()}
   --placeholder: #57544b;
   --placeholder-text: #cfcac0;
 
-  --display: "Playfair Display", Georgia, serif;
-  --serif: "Source Serif 4", Georgia, serif;
-  --sans: "Inter", Helvetica, Arial, sans-serif;
+  /* "Noto Sans Symbols 2" catches symbols the main faces lack. */
+  --display: "Playfair Display", "Noto Sans Symbols 2", "Noto Sans Symbols", serif;
+  --serif: "Source Serif 4", "Noto Sans Symbols 2", "Noto Sans Symbols", serif;
+  --sans: "Inter", "Noto Sans Symbols 2", "Noto Sans Symbols", sans-serif;
 
   --page-w: 210mm;
   --page-h: 297mm;
@@ -63,6 +63,7 @@ body {
   line-height: var(--body-leading);
   font-kerning: normal;
   font-variant-ligatures: common-ligatures;
+  overflow-wrap: break-word; /* long URLs/handles wrap instead of pushing past a column */
   -webkit-print-color-adjust: exact;
   print-color-adjust: exact;
 }
@@ -208,7 +209,8 @@ body {
 .figure .img img { width: 100%; height: 100%; object-fit: cover; filter: grayscale(1); display: block; }
 .figure .img .ph { font-family: var(--sans); font-size: 5pt; letter-spacing: 0.12em; color: var(--placeholder-text); text-transform: uppercase; }
 .figure figcaption { font-style: italic; font-size: 6.3pt; line-height: 1.3; color: var(--muted); margin-top: 0.8mm; }
-.lead .figure .img { height: 44mm; }
+/* Image heights are fit-step knobs (set inline on .page by the fit step). */
+.lead .figure .img { height: var(--lead-img, 44mm); }
 
 .rail .item { padding-bottom: 2mm; margin-bottom: 2.2mm; border-bottom: 0.4pt solid var(--rule); }
 .rail .item:last-child { border-bottom: 0; }
@@ -242,8 +244,10 @@ body {
 .anchor .headline { text-wrap: pretty; font-weight: 800; font-size: 17pt; line-height: 1.04; margin: 0.8mm 0 2mm; letter-spacing: -0.008em; }
 .anchor .split { display: grid; grid-template-columns: 40% 1fr; gap: calc(var(--gutter) * 1.6); }
 .band-banner .anchor .split { grid-template-columns: 30% 1fr; }
+.band-banner .anchor .headline { font-size: 15pt; margin-bottom: 1.4mm; }
 .band-banner .anchor .body { column-count: 2; column-gap: calc(var(--gutter) * 2); }
-.anchor .figure .img { height: 32mm; }
+.anchor .figure .img { height: var(--anchor-img, 32mm); }
+.anchor .anchor-text { min-width: 0; }
 .anchor .body p { font-size: var(--small-size); line-height: 1.34; }
 
 .boxed-inner { border: 0.8pt solid var(--ink); padding: 2mm 2.4mm; }
@@ -252,11 +256,12 @@ body {
 .shortlist li { counter-increment: n; font-size: 7.6pt; line-height: 1.3; margin-bottom: 0.9mm; display: grid; grid-template-columns: 4mm 1fr; }
 .shortlist li::before { content: counter(n) "."; font-weight: 700; }
 
-.ad-slot .boxed-inner { border-width: 1.2pt; padding: 2.4mm 2.8mm; }
+.ad-slot .boxed-inner { border-width: 1.2pt; padding: 2mm 2.4mm; }
+.ad-slot .qr { width: 9mm; height: 9mm; }
 .ad-slot .ad-label { font-family: var(--sans); font-size: 4.8pt; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
-.ad-slot .ad-headline { font-family: var(--display); font-weight: 800; font-size: 15pt; line-height: 1.02; margin: 1.2mm 0 1.4mm; }
-.ad-slot .ad-text { font-size: 7.8pt; line-height: 1.3; }
-.ad-slot .cta { display: flex; gap: 2mm; align-items: center; margin-top: 2mm; font-family: var(--sans); font-weight: 700; font-size: 6.6pt; }
+.ad-slot .ad-headline { font-family: var(--display); font-weight: 800; font-size: 12pt; line-height: 1.02; margin: 1mm 0 1.2mm; }
+.ad-slot .ad-text { font-size: 7.4pt; line-height: 1.28; margin: 0; }
+.ad-slot .cta { display: flex; gap: 2mm; align-items: center; margin-top: 1.4mm; font-family: var(--sans); font-weight: 700; font-size: 6.6pt; }
 .pull-quote { font-family: var(--display); font-style: italic; font-weight: 700; font-size: 12pt; line-height: 1.2; }
 
 .qr { flex: none; width: 11mm; height: 11mm; }

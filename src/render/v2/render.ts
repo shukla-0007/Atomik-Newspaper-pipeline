@@ -1,82 +1,138 @@
-import { chromium } from "playwright";
+import { chromium, type Browser, type Page } from "playwright";
 import type { FrontPage } from "./types.js";
-import { frontPageHtml } from "./front.js";
+import { frontPageHtml, type LayoutOptions } from "./front.js";
 import { stylesheet } from "./styles.js";
 
-// Renders the Atomik News layout to PDF (print) and/or PNG (preview), and
-// measures every module for overflow — the input the fit step (2b) will act
-// on. Overflow is never silently clipped: it's reported, and outlined in
-// red on previews.
+// Render engine for the Atomik News layout. One headless page is loaded once
+// with the stylesheet and fonts; each render swaps only the page body, so the
+// fit step can re-measure dozens of times per paper in milliseconds instead
+// of reloading ~0.5MB of inlined fonts every time.
+//
+// Overflow is never silently clipped: every module is measured, and previews
+// outline overflowing modules in red.
 
 export interface ModuleFit {
   module: string;
   overflowMm: number; // vertical overflow; 0 = fits
-  hiddenColumnText: boolean; // multi-column body pushed text into columns outside the box
-  items?: { total: number; fullyVisible: number }; // for list modules (feed, wire, in-brief...)
+  hiddenColumnText: boolean; // a multi-column body pushed text past its last column
+  spareMm: number; // empty space left at the bottom of the module (flows: in the last column)
+  items?: { total: number; fullyVisible: number }; // list modules
 }
 
-export interface RenderResult {
-  fits: ModuleFit[];
-  pageCount?: number;
+export function isOverflowing(f: ModuleFit): boolean {
+  return f.overflowMm > 0 || f.hiddenColumnText;
 }
 
 const PX_PER_MM = 96 / 25.4;
 
-export function documentHtml(bodyHtml: string, opts: { paperTint: boolean; title: string }): string {
-  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8" /><title>${opts.title}</title>
-<style>${stylesheet({ paperTint: opts.paperTint })}</style></head><body>${bodyHtml}</body></html>`;
+function shellHtml(): string {
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8" /><title>Atomik News</title>
+<style>${stylesheet()}</style></head><body></body></html>`;
 }
 
-export async function renderFrontPage(
-  page: FrontPage,
-  out: { pdfPath?: string; pngPath?: string; markOverflow?: boolean }
-): Promise<RenderResult> {
-  const body = await frontPageHtml(page);
-  const browser = await chromium.launch();
-  try {
-    const result: RenderResult = { fits: [] };
+export class LayoutEngine {
+  private constructor(
+    private readonly browser: Browser,
+    private readonly tab: Page
+  ) {}
 
-    const measureAndMaybeMark = async (tab: import("playwright").Page, mark: boolean) =>
-      tab.evaluate(
-        ({ pxPerMm, mark }) => {
-          const fits: ModuleFit[] = [];
-          for (const el of Array.from(document.querySelectorAll<HTMLElement>("[data-module]"))) {
-            const box = el.getBoundingClientRect();
-            const overflowPx = Math.max(0, el.scrollHeight - el.clientHeight);
-            let hiddenColumnText = false;
-            for (const flow of Array.from(el.querySelectorAll<HTMLElement>("[data-flow]"))) {
-              const f = flow.getBoundingClientRect();
-              const last = flow.lastElementChild?.getBoundingClientRect();
-              if (flow.scrollWidth > flow.clientWidth + 1 || (last && (last.right > f.right + 1 || last.bottom > f.bottom + 1))) hiddenColumnText = true;
+  static async open(): Promise<LayoutEngine> {
+    const browser = await chromium.launch();
+    const tab = await browser.newPage({ viewport: { width: 794, height: 1123 }, deviceScaleFactor: 2 }); // A4 at 96dpi
+    await tab.setContent(shellHtml(), { waitUntil: "load" });
+    return new LayoutEngine(browser, tab);
+  }
+
+  async close(): Promise<void> {
+    await this.browser.close();
+  }
+
+  private async load(page: FrontPage, layout: LayoutOptions, tint: boolean): Promise<void> {
+    const body = await frontPageHtml(page, layout);
+    await this.tab.evaluate(
+      ({ body, tint }) => {
+        document.documentElement.classList.toggle("tint", tint);
+        document.body.innerHTML = body;
+      },
+      { body, tint }
+    );
+    await this.tab.evaluate(() => document.fonts.ready);
+  }
+
+  async measure(page: FrontPage, layout: LayoutOptions = {}, opts: { markOverflow?: boolean } = {}): Promise<ModuleFit[]> {
+    await this.load(page, layout, false);
+    return this.tab.evaluate(
+      ({ pxPerMm, mark }) => {
+        // No named inner functions in here: tsx wraps them in a __name() helper that
+        // doesn't exist inside the browser page.
+        const fits: ModuleFit[] = [];
+        for (const el of Array.from(document.querySelectorAll<HTMLElement>("[data-module]"))) {
+          const box = el.getBoundingClientRect();
+          const overflowPx = Math.max(0, el.scrollHeight - el.clientHeight);
+
+          let hiddenColumnText = false;
+          let flowSparePx: number | undefined;
+          for (const flow of Array.from(el.querySelectorAll<HTMLElement>("[data-flow]"))) {
+            const f = flow.getBoundingClientRect();
+            // The last LINE of text, not the last element's box: a paragraph split across
+            // columns has a bounding box spanning all of them.
+            let last: DOMRect | undefined;
+            if (flow.lastElementChild) {
+              const range = document.createRange();
+              range.selectNodeContents(flow.lastElementChild);
+              const lines = Array.from(range.getClientRects()).filter((r) => r.width > 0 && r.height > 0);
+              last = lines[lines.length - 1];
             }
-            const itemEls = Array.from(el.querySelectorAll<HTMLElement>("[data-item]"));
-            const fit: ModuleFit = { module: el.dataset.module!, overflowMm: Math.round((overflowPx / pxPerMm) * 10) / 10, hiddenColumnText };
-            if (itemEls.length) fit.items = { total: itemEls.length, fullyVisible: itemEls.filter((i) => i.getBoundingClientRect().bottom <= box.bottom + 0.5).length };
-            if (mark && (fit.overflowMm > 0 || hiddenColumnText)) el.classList.add("overflowing");
-            fits.push(fit);
+            if (flow.scrollWidth > flow.clientWidth + 1 || (last && (last.right > f.right + 1 || last.bottom > f.bottom + 1))) {
+              hiddenColumnText = true;
+            }
+            if (last && getComputedStyle(flow).columnCount !== "auto") {
+              // Text ending in an earlier column leaves every later column empty.
+              const cols = Number(getComputedStyle(flow).columnCount) || 1;
+              const colWidth = f.width / cols;
+              const lastCol = Math.min(cols - 1, Math.floor((last.left - f.left + 1) / colWidth));
+              flowSparePx = Math.max(0, f.bottom - last.bottom) + (cols - 1 - lastCol) * f.height;
+            }
           }
-          return fits;
-        },
-        { pxPerMm: PX_PER_MM, mark }
-      );
 
-    if (out.pdfPath) {
-      const tab = await browser.newPage();
-      await tab.setContent(documentHtml(body, { paperTint: false, title: page.masthead.title }), { waitUntil: "load" });
-      await tab.evaluate(() => document.fonts.ready);
-      result.fits = await measureAndMaybeMark(tab, false);
-      await tab.pdf({ path: out.pdfPath, preferCSSPageSize: true, printBackground: true });
-    }
-    if (out.pngPath) {
-      const tab = await browser.newPage({ viewport: { width: 794, height: 1123 }, deviceScaleFactor: 2 }); // A4 at 96dpi, rendered 2x
-      await tab.setContent(documentHtml(body, { paperTint: true, title: page.masthead.title }), { waitUntil: "load" });
-      await tab.evaluate(() => document.fonts.ready);
-      const fits = await measureAndMaybeMark(tab, out.markOverflow ?? true);
-      if (!out.pdfPath) result.fits = fits;
-      await tab.locator(".page").first().screenshot({ path: out.pngPath });
-    }
-    return result;
-  } finally {
-    await browser.close();
+          // Spare space: module bottom minus the lowest visible content.
+          let contentBottom = box.top;
+          for (const child of Array.from(el.querySelectorAll<HTMLElement>("p, li, h2, h3, figure, .wire-item, .item, .source-row, .source, .boxed-inner, .label, .stat"))) {
+            const r = child.getBoundingClientRect();
+            if (r.height > 0 && r.bottom <= box.bottom + 0.5) contentBottom = Math.max(contentBottom, r.bottom);
+          }
+          const sparePx = flowSparePx ?? Math.max(0, box.bottom - contentBottom);
+
+          const itemEls = Array.from(el.querySelectorAll<HTMLElement>("[data-item]"));
+          const fit: ModuleFit = {
+            module: el.dataset.module!,
+            overflowMm: Math.round((overflowPx / pxPerMm) * 10) / 10,
+            hiddenColumnText,
+            spareMm: Math.round((sparePx / pxPerMm) * 10) / 10,
+          };
+          if (itemEls.length) {
+            fit.items = { total: itemEls.length, fullyVisible: itemEls.filter((i) => i.getBoundingClientRect().bottom <= box.bottom + 0.5).length };
+          }
+          if (mark && (fit.overflowMm > 0 || hiddenColumnText)) el.classList.add("overflowing");
+          fits.push(fit);
+        }
+        return fits;
+      },
+      { pxPerMm: PX_PER_MM, mark: opts.markOverflow ?? false }
+    );
+  }
+
+  // Print PDF: white page (the paper stock gives the colour).
+  async pdf(page: FrontPage, layout: LayoutOptions, path: string): Promise<void> {
+    await this.load(page, layout, false);
+    await this.tab.pdf({ path, preferCSSPageSize: true, printBackground: true });
+  }
+
+  // Screen preview: cream paper, overflowing modules outlined in red.
+  async png(page: FrontPage, layout: LayoutOptions, path: string): Promise<ModuleFit[]> {
+    const fits = await this.measure(page, layout, { markOverflow: true });
+    await this.tab.evaluate(() => document.documentElement.classList.add("tint"));
+    await this.tab.locator(".page").first().screenshot({ path });
+    return fits;
   }
 }
