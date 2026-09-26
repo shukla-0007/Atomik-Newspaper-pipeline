@@ -7,11 +7,14 @@ import { candidatesFor, selectItems } from "./select.js";
 import { writePaper, type Draft, type DraftBrief, type DraftStory } from "./write.js";
 import { applyGuards } from "./guards.js";
 import { factCheckDraft } from "./factcheck.js";
+import { findGaps, mergeRefill, refillDraft } from "./refill.js";
 import { EditorialStageError, wordCount } from "./shared.js";
 
 // The AI editorial stage for the Atomik News layout:
 //   select (Haiku, skipped for small pools) -> write (Opus 5, whole paper) ->
-//   guards (code) -> fact-check (Haiku) -> guards again -> assemble the Paper.
+//   guards (code, lenient) -> refill (Opus 5, only the slots left short, only
+//   when worth a call) -> guards (strict) -> fact-check (Haiku) -> guards
+//   again -> assemble the Paper.
 // Everything the model doesn't need to decide — page labels, source lines,
 // quote attributions, masthead, feedback box — is set here in code from the
 // source items, so it can't be misattributed. Any failure throws an
@@ -103,10 +106,33 @@ export async function buildAIPaper(reader: Reader, items: SourceItem[], opts: { 
     // A thin X night: page 2 becomes honestly-labelled web stories (user decision, 2026-09-26).
     const xPage = selected.filter((i) => i.source === "x" && wordCount(i.text) >= 12).length >= MIN_X_POSTS_FOR_X_PAGE;
 
-    const { draft, usage: writeUsage } = await writePaper(reader, selected, { xPage });
+    const { draft, usage: writeUsage, shapeIssues } = await writePaper(reader, selected, { xPage });
     usage.push(writeUsage);
+    for (const issue of shapeIssues) console.warn(`write: dropped malformed part — ${issue}`);
 
-    const first = applyGuards(draft, byId, { xPage }, usage);
+    // Lenient: a page lead or deep dive that can't print is left for refill
+    // rather than failing the paper; the strict pass below enforces it.
+    const lenient = applyGuards(draft, byId, { xPage, lenient: true }, usage);
+    const refillAudit: Record<string, unknown>[] = [];
+    let refilled = lenient.draft;
+    const { gaps, worthCalling } = findGaps(lenient.draft, lenient.missing, selected, { xPage });
+    if (gaps.length) refillAudit.push({ stage: "refill-gaps", called: worthCalling, gaps });
+    if (worthCalling) {
+      try {
+        const r = await refillDraft(reader, lenient.draft, lenient.missing, gaps, selected, { xPage });
+        usage.push(r.usage);
+        const merged = mergeRefill(lenient.draft, lenient.missing, gaps, r.output, selected);
+        refilled = merged.draft;
+        refillAudit.push(...merged.notes.map((n) => ({ stage: "refill", ...n })));
+      } catch (err) {
+        // Best effort: without it the paper prints with its gaps — unless a
+        // required slot is missing, in which case the strict pass fails the stage.
+        if (err instanceof EditorialStageError) for (const u of err.partialUsage) if (!usage.includes(u)) usage.push(u);
+        refillAudit.push({ stage: "refill", action: "failed", detail: String(err) });
+        console.warn(`refill failed (${String(err)}) — printing with the gaps`);
+      }
+    }
+    const first = applyGuards(refilled, byId, { xPage }, usage);
     const checked = await factCheckDraft(first.draft, byId);
     usage.push(...checked.usage);
     // Again after fact-check: its revisions must meet the same exact rules.
@@ -117,7 +143,10 @@ export async function buildAIPaper(reader: Reader, items: SourceItem[], opts: { 
       paper,
       factCheck: { totalStories: checked.checkedUnits, revisedStories: checked.changedUnits },
       factCheckAudit: [
-        ...first.actions.map((a) => ({ stage: "guards", ...a })),
+        ...shapeIssues.map((issue) => ({ stage: "shape-check", issue })),
+        ...lenient.actions.map((a) => ({ stage: "guards", ...a })),
+        ...refillAudit,
+        ...first.actions.map((a) => ({ stage: "guards-after-refill", ...a })),
         ...checked.entries.map((e) => ({ stage: "fact-check", ...e })),
         ...second.actions.map((a) => ({ stage: "guards-after-fact-check", ...a })),
       ],

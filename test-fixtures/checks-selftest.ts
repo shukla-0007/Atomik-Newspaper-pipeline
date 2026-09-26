@@ -22,7 +22,7 @@ const good: Paper = {
   page3: { label: "", lead: story("Page three lead", ["b"]), stories: [], quickHits: [] },
   page4: { deepDive: story("Deep dive", ["a", "b"]), worthWatching: [], moreThisWeek: [], feedback: { headline: "", text: "" }, colophon: "" },
 };
-const cleanRender = { pageCount: 4, unresolvedModules: [], foreignFonts: [] };
+const cleanRender = { pageCount: 4, unresolvedModules: [], foreignFonts: [], moduleSpace: [{ module: "page3:stories", spareMm: 12 }] };
 
 let failures = 0;
 const expect = (ok: boolean, what: string) => {
@@ -43,7 +43,8 @@ broken.page3.stories = [
   story("Bad link", ["c"]),
 ];
 broken.page2.quote = { quote: "words that were never said", attribution: "x", sourceIds: ["a"] };
-const names = failed(broken, { pageCount: 5, unresolvedModules: ["page3:stories"], foreignFonts: ["HAAAAA+SomeSystemFont"] });
+broken.page4.stories = [story("Unsourced back story", [])];
+const names = failed(broken, { pageCount: 5, unresolvedModules: ["page3:stories"], foreignFonts: ["HAAAAA+SomeSystemFont"], moduleSpace: [{ module: "page3:stories", spareMm: 174 }] });
 for (const [check, what] of [
   ["exactly-4-pages", "a 5-page PDF"],
   ["everything-fits", "a module still overflowing after fitting"],
@@ -55,9 +56,11 @@ for (const [check, what] of [
   ["quote-verbatim:page2.quote", "a quote not found word for word in its source"],
   ["no-sensitive-content", "an OTP in printed text"],
   ["qr-urls-valid", "a non-http(s) source URL"],
+  ["pages-filled", "a module left 174mm empty"],
+  ["sourced:page4.stories[0]", "an unsourced back-page story"],
 ] as const) expect(names.some((n) => n.startsWith(check)), `catches ${what} (${check})`);
 
-expect(criticalFailure(runPaperChecks(broken, { pageCount: 5, unresolvedModules: [], foreignFonts: [] }, byId))?.startsWith("exactly-4-pages") === true, "a wrong page count is a critical failure (triggers the fallback edition)");
+expect(criticalFailure(runPaperChecks(broken, { ...cleanRender, pageCount: 5 }, byId))?.startsWith("exactly-4-pages") === true, "a wrong page count is a critical failure (triggers the fallback edition)");
 const emptyLead: Paper = structuredClone(good);
 emptyLead.front.lead = { headline: "Empty", paragraphs: [] };
 expect(criticalFailure(runPaperChecks(emptyLead, cleanRender, byId))?.startsWith("has-content:front.lead") === true, "an empty front lead is a critical failure");

@@ -1,0 +1,79 @@
+// Tests for the refill stage's code (src/editorial/v2/refill.ts): which gaps
+// it asks for, and what it accepts back. Free — no API calls (the model's
+// output is hand-built). Run: npm run test:refill
+import type { SourceItem } from "../src/types/index.js";
+import type { Draft, DraftStory } from "../src/editorial/v2/write.js";
+import { findGaps, mergeRefill, usedSourceIds, type RefillOutput } from "../src/editorial/v2/refill.js";
+
+let failures = 0;
+const expect = (ok: boolean, what: string) => {
+  console.log(`${ok ? "ok  " : "FAIL"} ${what}`);
+  if (!ok) failures++;
+};
+
+const long = Array.from({ length: 30 }, () => "The company said the product now serves more customers.").join(" ");
+const web = (id: string, text = "A short web article."): SourceItem => ({ id, source: "rss", readerId: "R000", url: `https://example.com/${id}`, author: "A", publication: "Example", publishedAt: "2026-09-25T00:00:00Z", title: `Title ${id}`, text });
+const post = (id: string): SourceItem => ({ id, source: "x", readerId: "R000", url: `https://x.com/a/status/${id}`, author: "@a", publication: "X", publishedAt: "2026-09-25T00:00:00Z", text: "A post of a dozen or so words about a product launch today." });
+const items = [web("w1", long), web("w2"), web("w3"), web("w4", long), web("w5"), web("w6"), web("w7"), post("x1"), post("x2")];
+const st = (headline: string, ids: string[], words = 30): DraftStory => ({ kicker: "", headline, paragraphs: [Array.from({ length: words }, () => "word").join(" ")], sourceIds: ids });
+
+// Tonight's paper after the guards: page 3 was emptied down to a short promoted lead (the first paid run).
+const draft: Draft = {
+  front: { lead: st("Front lead", ["w1"], 150), feed: [st("F1", ["x1"])], wire: [], stats: [], anchor: st("Anchor", ["w2"]), shortVersion: { title: "", items: [] }, inBrief: [] },
+  page2: { lead: st("P2 lead", ["x2"], 40), stories: [], quickHits: [] },
+  page3: { lead: st("P3 short lead", ["w3"], 42), stories: [], quickHits: [] },
+  page4: { deepDive: st("Deep", ["w1", "w2"], 440), stories: [], moreThisWeek: [] },
+};
+
+const used = usedSourceIds(draft);
+expect(["w1", "w2", "w3", "x1", "x2"].every((id) => used.has(id)) && !used.has("w4"), "usedSourceIds: every printed story/lead/brief source, nothing else");
+expect(!usedSourceIds(draft, ["page3.lead"]).has("w3"), "usedSourceIds: a slot left for refill doesn't count as using its source");
+
+const { gaps, worthCalling } = findGaps(draft, [], items, { xPage: true });
+const gap = (slot: string) => gaps.find((g) => g.slot === slot);
+expect(worthCalling, "a half-empty page is worth a refill call");
+expect(gap("page3.lead")?.count === 1, "a 42-word page lead with a substantial unused item gets a new lead requested");
+expect(Boolean(gap("page3.stories")) && gap("page3.stories")!.count <= 4, "page 3 stories requested, capped by the unused web items available (4)");
+expect(!gap("page2.stories") && !gap("page2.quickHits"), "no page-2 (X) gaps requested when no unused X posts are left");
+expect(Boolean(gap("front.feed")) && Boolean(gap("front.inBrief")), "front feed short of 3 and In Brief short of 4 are requested");
+expect(!gap("page4.stories"), "no back-page stories requested under a full deep dive");
+
+// A nearly full paper: each slot is one or two short, with unused items that could fill them.
+const briefs = (n: number, tag: string) => Array.from({ length: n }, (_, i) => ({ lead: "", text: "t", sourceId: `${tag}${i}` }));
+const full: Draft = structuredClone(draft);
+full.front.feed.push(st("F2", ["w5"]), st("F3", ["w6"]));
+full.front.inBrief = briefs(3, "fb"); // 3 of 4
+full.page3.lead = st("P3 long lead", ["w3"], 260);
+full.page3.stories = [st("S1", ["w4"]), st("S2", ["w7"])]; // 2 of 3
+full.page3.quote = { quote: "q", sourceId: "w3" };
+full.page3.quickHits = briefs(11, "qh"); // 11 of 13
+full.page4.moreThisWeek = briefs(11, "mw"); // 11 of 13
+const small = findGaps(full, [], [...items, web("w8"), web("w9")], { xPage: true });
+expect(small.gaps.length >= 3 && !small.worthCalling, `small shortfalls alone aren't worth a call (gaps: ${small.gaps.map((g) => g.slot).join(", ")})`);
+
+const out: RefillOutput = {
+  stories: [
+    { slot: "page3.lead", kicker: "", headline: "New P3 lead", dek: "", paragraphs: ["A long lead."], sourceIds: ["w4"] },
+    { slot: "page3.stories", kicker: "", headline: "Uses a front source", dek: "", paragraphs: ["Text."], sourceIds: ["w2"] },
+    { slot: "page3.stories", kicker: "", headline: "Good story", dek: "", paragraphs: ["Text."], sourceIds: ["w5"] },
+    { slot: "page3.stories", kicker: "", headline: "Reuses a refill source", dek: "", paragraphs: ["Text."], sourceIds: ["w4"] },
+    { slot: "page2.stories", kicker: "", headline: "Unrequested slot", dek: "", paragraphs: ["Text."], sourceIds: ["w6"] },
+    { slot: "page3.stories", kicker: "", headline: "Invented id", dek: "", paragraphs: ["Text."], sourceIds: ["nope"] },
+  ],
+  briefs: [{ slot: "front.inBrief", lead: "", text: "A brief.", sourceId: "w7" }],
+};
+const merged = mergeRefill(draft, [], gaps, out, items);
+const m = merged.draft;
+const ignored = (h: string) => merged.notes.some((n) => n.action === "ignored" && n.detail.startsWith(h));
+expect(m.page3.lead.headline === "New P3 lead" && m.page3.stories[0]?.headline === "P3 short lead", "a new page lead goes on top; the old short lead moves down to the stories");
+expect(m.page3.stories.some((s) => s.headline === "Good story"), "a story from an unused item is added");
+expect(ignored("Uses a front source") && ignored("Reuses a refill source") && ignored("Invented id"), "refill can't use a source already in the paper, reuse its own, or cite an unknown id");
+expect(ignored("Unrequested slot") && m.page2.stories.length === 0, "output for a slot that wasn't requested is ignored");
+expect(m.front.inBrief.length === 1, "a brief for a requested slot is added");
+
+const deepOut: RefillOutput = { stories: [{ slot: "page4.deepDive", kicker: "", headline: "Re-tells the front", dek: "", paragraphs: ["Text."], sourceIds: ["w1", "w4"] }, { slot: "page4.deepDive", kicker: "", headline: "New deep dive", dek: "", paragraphs: ["Text."], sourceIds: ["w2", "w4"] }], briefs: [] };
+const deep = mergeRefill(draft, ["page4.deepDive"], [{ slot: "page4.deepDive", count: 1, why: "" }], deepOut, items);
+expect(deep.draft.page4.deepDive.headline === "New deep dive" && deep.notes.some((n) => n.action === "ignored" && n.detail.startsWith("Re-tells the front")), "a refilled deep dive may reuse items already in the paper, but never the front lead's");
+
+console.log(failures ? `\n${failures} refill test(s) FAILED` : "\nall refill tests passed");
+if (failures) process.exitCode = 1;

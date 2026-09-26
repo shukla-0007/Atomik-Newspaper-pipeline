@@ -98,9 +98,10 @@ async function fitRenderCheck(engine: LayoutEngine, paper: Paper, pdfPath: strin
   const bytes = await readFile(pdfPath);
   const pageCount = (await PDFDocument.load(bytes)).getPageCount();
   const unresolvedModules = (["front", "page2", "page3", "page4"] as const).flatMap((k) => fitted[k].unresolved.map((u) => `${k}:${u.module}`));
+  const moduleSpace = (["front", "page2", "page3", "page4"] as const).flatMap((k) => fitted[k].final.map((m) => ({ module: `${k}:${m.module}`, spareMm: m.spareMm })));
   const checks = runPaperChecks(
     { front: fitted.front.page, page2: fitted.page2.page, page3: fitted.page3.page, page4: fitted.page4.page },
-    { pageCount, unresolvedModules, foreignFonts: await foreignFonts(bytes) },
+    { pageCount, unresolvedModules, foreignFonts: await foreignFonts(bytes), moduleSpace },
     itemsById,
     factCheck
   );

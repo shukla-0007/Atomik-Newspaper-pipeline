@@ -15,7 +15,8 @@
     "design:paper": "tsx src/design/paper.ts",
     "design:capacity": "tsx src/design/capacity.ts",
     "design:render": "tsx src/design/render.ts",
-    "test:guards": "tsx test-fixtures/guards-test.ts"
+    "test:guards": "tsx test-fixtures/guards-test.ts",
+    "test:refill": "tsx test-fixtures/refill-test.ts"
   },
   "devDependencies": {
     "@types/mailparser": "^3.4.6",

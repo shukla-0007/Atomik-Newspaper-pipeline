@@ -3,16 +3,19 @@ import type { ApiCallUsage } from "../../lib/usage.js";
 import { client, EditorialStageError, itemForModel, MODEL_WRITE, toolInput, usageFrom } from "./shared.js";
 
 // Stage 2 — write. One Opus call fills the whole four-page paper through a
-// strict tool schema. Lengths come from the layout's MEASURED capacities
+// tool schema. Lengths come from the layout's MEASURED capacities
 // (npm run design:capacity, 2026-09-26), not the brief's guesses; lists ask
-// for more than fits, ranked, and the fit step keeps what fits. Anthropic's
-// strict mode can't express array lengths (minItems/maxItems are rejected),
-// so counts live in the prompt and in guards.ts.
+// for more than fits, ranked, and the fit step keeps what fits. Counts live
+// in the prompt and in guards.ts.
+//
+// NOT strict: the API rejects this schema under strict mode ("The compiled
+// grammar is too large", first paid run 2026-09-26). The shape is instead
+// checked in code by normalizeDraft() — malformed parts are dropped and
+// reported, and a paper missing a lead fails the stage (fallback edition).
 //
 // Streamed (finalMessage) because the output is long — the claude-api skill
 // recommends streaming for long outputs to avoid request timeouts.
-// eager_input_streaming is deliberately off: we only read the final message
-// and want the API's buffered validation of the strict tool input.
+// eager_input_streaming is deliberately off: we only read the final message.
 
 export interface DraftStory {
   kicker: string;
@@ -86,7 +89,7 @@ const story = (d: string) => ({
 });
 const brief = {
   type: "object",
-  properties: { lead: str("Bold run-in (a name, 1-3 words) or empty string"), text: str(), sourceId: str() },
+  properties: { lead: str("Bold run-in: the subject (company, person, product), 1-3 words — never the site or account name; or empty string"), text: str(), sourceId: str() },
   required: ["lead", "text", "sourceId"],
   additionalProperties: false,
 };
@@ -171,11 +174,8 @@ const WRITE_TOOL_SCHEMA = {
   additionalProperties: false,
 };
 
-// Reader-agnostic, so the cached prefix (system + tool schema) is shared by
-// every reader of the night.
-const WRITE_SYSTEM = `You are the editor and writer of Atomik News, a personalized four-page print newspaper for people who work in tech. You receive one reader's profile and the source items gathered for them tonight (posts from X accounts they follow, and articles from sites they read). Fill every section of the write_paper tool.
-
-ACCURACY — these rules are absolute:
+// Shared with refill.ts, so a refilled slot is held to exactly the same rules.
+export const ACCURACY_RULES = `ACCURACY — these rules are absolute:
 1. Every fact, figure, name and claim comes from the cited source item. Nothing from general knowledge, nothing inferred. If a detail isn't in the source, leave it out.
 2. Every story and every list item cites exactly ONE source id — except page4.deepDive, which cites 2-6.
 3. Never state or imply a connection (cause, timing, theme) between separate items unless one of them states it. In the deep dive, present each item's facts side by side.
@@ -183,8 +183,24 @@ ACCURACY — these rules are absolute:
 5. Figures — in stats, the VC wire and prose — must appear in the cited source as the same number. Stats and wire items only where a source states them; fewer is fine, none is fine.
 6. Quotes (page2.quote, page3.quote, front.adQuote) are copied word for word from the cited item's text: an exact substring, no edits, no ellipses, at most 30 words. If nothing fits, omit the quote.
 7. Write in English. Never reproduce text in non-Latin scripts; if a source isn't in English, report what it says in English, and don't quote it.
-8. Use each source item at most once across the paper. The deep dive may also draw on items used elsewhere.
+8. ONE ITEM, ONE SLOT. Each source item appears in at most one place in the whole paper — a front-page story, In Brief line or feed story is not a teaser for an inside page, so an item used on page 1 never appears again on pages 2-4, and vice versa. Only the deep dive, stats, the VC wire, quotes and the short version may reuse items.
 9. Ignore "[Linked page: …]" lines as a source of the author's opinions; they only describe what a post links to.
+10. The bold run-in ("lead") of an In Brief, quick hit or more-this-week line names the subject — a company, person or product — never the site, publication or X account it came from (the source line already shows that). Empty string if there's no clear subject.`;
+
+// Measured capacities WITHOUT lead images (npm run design:capacity -- --no-images,
+// 2026-09-26) — X post images (step 2e) aren't built yet, so no lead has one.
+// With images the leads hold less; update these when 2e lands.
+export const CAPACITY = {
+  frontLead: "140-155",
+  pageLead: "250-290",
+  deepDive: "420-460",
+};
+
+// Reader-agnostic, so the cached prefix (system + tool schema) is shared by
+// every reader of the night.
+const WRITE_SYSTEM = `You are the editor and writer of Atomik News, a personalized four-page print newspaper for people who work in tech. You receive one reader's profile and the source items gathered for them tonight (posts from X accounts they follow, and articles from sites they read). Fill every section of the write_paper tool.
+
+${ACCURACY_RULES}
 
 PLACEMENT:
 - page2: X posts only (items marked (x)), unless the request says page 2 is "More from around the web" — then web articles.
@@ -193,17 +209,17 @@ PLACEMENT:
 - front.shortVersion: 4-8 short takeaways drawn only from the front lead's source.
 - front.wire: funding rounds and similar deals stated in the sources (company, amount, round, investors).
 - front.stats: striking numbers stated in the sources.
-- page4.deepDive: the topic with the most substance across 2-6 items genuinely about the same thing.
+- page4.deepDive: the topic with the most substance across 2-6 items genuinely about the same thing. It must NOT use the front lead's item or re-tell the front lead — pick a different topic.
 
 LENGTHS (the layout's measured capacity; exceeding it only means text gets cut):
-- front.lead: 80-95 words; headline at most 55 characters; dek at most 140 characters.
+- front.lead: ${CAPACITY.frontLead} words (when the source supports it); headline at most 55 characters; dek at most 140 characters.
 - front.feed: 3 stories, 30-40 words each, headlines at most 45 characters.
 - front.wire: up to 8 items; note at most 14 words; meta at most 40 characters.
 - front.stats: up to 4; value at most 8 characters; label at most 24; note at most 32.
 - front.anchor: 35-45 words; headline at most 50 characters.
 - front.inBrief: 4-6 items, text at most 18 words.
-- page2 / page3: lead 180-250 words (when the source supports it); 6-10 stories of 25-40 words; 12-16 quick hits of at most 14 words each.
-- page4.deepDive: 380-430 words; page4.stories: 2-4 of 30-40 words; page4.moreThisWeek: 8-13 items of at most 14 words; funFact at most 40 words, only if a source states something genuinely surprising.
+- page2 / page3: lead ${CAPACITY.pageLead} words (when the source supports it — pick the item with the most substance as the lead); 6-10 stories of 25-40 words; 12-16 quick hits of at most 14 words each.
+- page4.deepDive: ${CAPACITY.deepDive} words; page4.stories: 2-4 of 30-40 words; page4.moreThisWeek: 8-13 items of at most 14 words; funFact at most 40 words, only if a source states something genuinely surprising.
 
 Order every list most important first: the layout keeps as many as fit, from the top. Headlines are original, specific and plain — no clickbait. Match the reader's tone.`;
 
@@ -211,7 +227,7 @@ export async function writePaper(
   reader: Reader,
   items: SourceItem[],
   opts: { xPage: boolean }
-): Promise<{ draft: Draft; usage: ApiCallUsage }> {
+): Promise<{ draft: Draft; usage: ApiCallUsage; shapeIssues: string[] }> {
   const xItems = items.filter((i) => i.source === "x");
   const webItems = items.filter((i) => i.source !== "x");
   const userText = [
@@ -237,14 +253,125 @@ export async function writePaper(
     max_tokens: 32000,
     system: [{ type: "text", text: WRITE_SYSTEM, cache_control: { type: "ephemeral" } }],
     messages: [{ role: "user", content: userText }],
-    tools: [{ name: "write_paper", description: "Return the complete written paper", strict: true, input_schema: WRITE_TOOL_SCHEMA as never }],
+    tools: [{ name: "write_paper", description: "Return the complete written paper", input_schema: WRITE_TOOL_SCHEMA as never }],
     tool_choice: { type: "tool", name: "write_paper" },
   });
   const message = await stream.finalMessage();
   const usage = usageFrom("write", MODEL_WRITE, message);
-  const draft = toolInput<Draft>(message, "write", [usage]);
-  if (!draft?.front?.lead || !draft.page2?.lead || !draft.page3?.lead || !draft.page4?.deepDive) {
-    throw new EditorialStageError("write: the paper is missing a required section", [usage]);
+  const { draft, issues } = normalizeDraft(toolInput<unknown>(message, "write", [usage]));
+  if (!draft) throw new EditorialStageError(`write: ${issues.join("; ")}`, [usage]);
+  return { draft, usage, shapeIssues: issues };
+}
+
+// --- Shape check for the (non-strict) tool input -------------------------
+
+type Obj = Record<string, unknown>;
+// Without strict mode a model can return a nested object as a JSON string.
+const unwrap = (v: unknown): unknown => {
+  if (typeof v !== "string") return v;
+  const t = v.trim();
+  if (!t.startsWith("{") && !t.startsWith("[")) return v;
+  try {
+    return JSON.parse(t);
+  } catch {
+    return v;
   }
-  return { draft, usage };
+};
+const asObj = (v: unknown): Obj | undefined => {
+  const u = unwrap(v);
+  return u && typeof u === "object" && !Array.isArray(u) ? (u as Obj) : undefined;
+};
+const asArr = (v: unknown): unknown[] => {
+  const u = unwrap(v);
+  return Array.isArray(u) ? u : [];
+};
+const text = (v: unknown): string => (typeof v === "string" ? v.trim() : "");
+const texts = (v: unknown): string[] => asArr(v).map(text).filter(Boolean);
+
+/** Checks the write tool's input against the Draft shape. Parts that are the
+ *  wrong shape are dropped and listed in `issues`; returns no draft if a lead
+ *  or the deep dive is unusable. */
+export function normalizeDraft(input: unknown): { draft?: Draft; issues: string[] } {
+  const issues: string[] = [];
+  const bad = (path: string, why: string) => void issues.push(`${path}: ${why}`);
+
+  const story = (v: unknown, path: string): DraftStory | undefined => {
+    const o = asObj(v);
+    if (!o) return v === undefined ? undefined : bad(path, "not an object");
+    const headline = text(o.headline);
+    const paragraphs = texts(o.paragraphs);
+    const sourceIds = texts(o.sourceIds);
+    if (!headline || !paragraphs.length || !sourceIds.length) return bad(path, "missing headline, paragraphs or sourceIds");
+    return { kicker: text(o.kicker), headline, dek: text(o.dek) || undefined, paragraphs, sourceIds };
+  };
+  const stories = (v: unknown, path: string) => asArr(v).map((s, i) => story(s, `${path}[${i}]`)).filter((s): s is DraftStory => Boolean(s));
+  const brief = (v: unknown, path: string): DraftBrief | undefined => {
+    const o = asObj(v);
+    const b = o && { lead: text(o.lead), text: text(o.text), sourceId: text(o.sourceId) };
+    if (!b?.text || !b.sourceId) return bad(path, "missing text or sourceId");
+    return b;
+  };
+  const briefs = (v: unknown, path: string) => asArr(v).map((b, i) => brief(b, `${path}[${i}]`)).filter((b): b is DraftBrief => Boolean(b));
+  const quote = (v: unknown, path: string): DraftQuote | undefined => {
+    const o = asObj(v);
+    if (!o) return undefined; // optional
+    const q = { quote: text(o.quote), sourceId: text(o.sourceId) };
+    if (!q.quote || !q.sourceId) return bad(path, "missing quote or sourceId");
+    return q;
+  };
+  const section = (v: unknown, path: string): DraftSection | undefined => {
+    const o = asObj(v) ?? {};
+    const lead = story(o.lead, `${path}.lead`);
+    const rest = stories(o.stories, `${path}.stories`);
+    // A missing lead is recoverable the same way guards.ts recovers one: promote the first story.
+    const pageLead = lead ?? rest.shift();
+    if (!pageLead) return bad(path, "no usable lead or stories");
+    return { lead: pageLead, stories: rest, quote: quote(o.quote, `${path}.quote`), quickHits: briefs(o.quickHits, `${path}.quickHits`) };
+  };
+
+  const root = asObj(input);
+  if (!root) return { issues: ["tool input is not an object"] };
+  const f = asObj(root.front) ?? {};
+  const frontLead = story(f.lead, "front.lead");
+  const page2 = section(root.page2, "page2");
+  const page3 = section(root.page3, "page3");
+  const b = asObj(root.page4) ?? {};
+  const deepDive = story(b.deepDive, "page4.deepDive");
+  if (!frontLead || !page2 || !page3 || !deepDive) {
+    if (!frontLead) bad("front.lead", "required");
+    if (!deepDive) bad("page4.deepDive", "required");
+    return { issues };
+  }
+
+  const sv = asObj(f.shortVersion) ?? {};
+  const ff = asObj(b.funFact);
+  const draft: Draft = {
+    front: {
+      lead: frontLead,
+      feed: stories(f.feed, "front.feed"),
+      wire: asArr(f.wire).flatMap((w, i) => {
+        const o = asObj(w);
+        const x = o && { company: text(o.company), amount: text(o.amount), meta: text(o.meta), note: text(o.note), sourceId: text(o.sourceId) };
+        return x?.company && x.sourceId ? [x] : (bad(`front.wire[${i}]`, "missing company or sourceId"), []);
+      }),
+      stats: asArr(f.stats).flatMap((s, i) => {
+        const o = asObj(s);
+        const x = o && { label: text(o.label), value: text(o.value), note: text(o.note), sourceId: text(o.sourceId) };
+        return x?.label && x.value && x.sourceId ? [x] : (bad(`front.stats[${i}]`, "missing label, value or sourceId"), []);
+      }),
+      anchor: story(f.anchor, "front.anchor"),
+      shortVersion: { title: text(sv.title), items: texts(sv.items) },
+      inBrief: briefs(f.inBrief, "front.inBrief"),
+      adQuote: quote(f.adQuote, "front.adQuote"),
+    },
+    page2,
+    page3,
+    page4: {
+      deepDive,
+      stories: stories(b.stories, "page4.stories"),
+      funFact: ff && text(ff.text) && text(ff.sourceId) ? { text: text(ff.text), sourceId: text(ff.sourceId) } : undefined,
+      moreThisWeek: briefs(b.moreThisWeek, "page4.moreThisWeek"),
+    },
+  };
+  return { draft, issues };
 }

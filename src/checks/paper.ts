@@ -10,11 +10,16 @@ import { SENSITIVE_PATTERNS } from "../lib/text.js";
 
 const HEADLINE_MAX_LEN = 120;
 const FACT_CHECK_REVISION_RATE_LIMIT = 0.3; // brief: "removed less than a set share of claims"
+// A module with more empty space than this at the bottom reads as a hole in
+// the page (40mm is ~6 lines of body text in a column). Not critical: the
+// paper still prints, but the operator should see it.
+export const UNDERFILL_LIMIT_MM = 40;
 
 export interface RenderFacts {
   pageCount: number;
   unresolvedModules: string[]; // "page2:stories" — still overflowing after the fit step
   foreignFonts: string[]; // fonts in the PDF that aren't the bundled design fonts
+  moduleSpace: { module: string; spareMm: number }[]; // "page3:stories" — empty space left after the fit step
 }
 
 interface Unit {
@@ -50,6 +55,7 @@ export function printedUnits(p: Paper): Unit[] {
     briefs(`${key}.quickHits`, page.quickHits);
   }
   story("page4.deepDive", p.page4.deepDive);
+  p.page4.stories?.forEach((s, i) => story(`page4.stories[${i}]`, s));
   p.page4.worthWatching.forEach((s, i) => story(`page4.worthWatching[${i}]`, s));
   if (p.page4.funFact) units.push({ path: "page4.funFact", text: p.page4.funFact.text, sourceIds: p.page4.funFact.sourceIds ?? [] });
   briefs("page4.moreThisWeek", p.page4.moreThisWeek);
@@ -79,6 +85,13 @@ export function runPaperChecks(p: Paper, render: RenderFacts, itemsById: Map<str
     name: "bundled-fonts-only",
     passed: render.foreignFonts.length === 0,
     detail: render.foreignFonts.length ? `non-bundled fonts embedded (some text used a system font): ${render.foreignFonts.join(", ")}` : undefined,
+  });
+
+  const holes = render.moduleSpace.filter((m) => m.spareMm > UNDERFILL_LIMIT_MM);
+  results.push({
+    name: "pages-filled",
+    passed: holes.length === 0,
+    detail: holes.length ? `modules with over ${UNDERFILL_LIMIT_MM}mm empty (summed over empty columns): ${holes.map((m) => `${m.module} ${Math.round(m.spareMm)}mm`).join(", ")}` : undefined,
   });
 
   for (const [path, lead] of [["front.lead", p.front.lead], ["page2.lead", p.page2.lead], ["page3.lead", p.page3.lead], ["page4.deepDive", p.page4.deepDive]] as const) {

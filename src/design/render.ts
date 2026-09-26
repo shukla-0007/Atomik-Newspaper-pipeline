@@ -25,6 +25,8 @@ try {
   const paths = [1, 2, 3, 4].map((n) => path.join(outDir, `${base}-page-${n}.png`));
   await engine.png(fitted.html, paths);
   console.log(paths.map((p) => path.relative(process.cwd(), p)).join("\n"));
+  // Empty space left at the bottom of each module (mm), for spotting thin pages.
+  for (const k of ["front", "page2", "page3", "page4"] as const) console.log(`spare ${k}: ${fitted[k].final.map((m) => `${m.module} ${m.spareMm}`).join(" · ")}`);
 } finally {
   await engine.close();
 }

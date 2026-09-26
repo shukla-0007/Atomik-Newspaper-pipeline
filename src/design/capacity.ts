@@ -13,14 +13,23 @@ import { sectionPageHtml } from "../render/v2/inside.js";
 // average-prose estimates (long words and many short paragraphs hold less).
 // Free: no API calls.
 //
-//   npm run design:capacity
+//   npm run design:capacity                 (leads with images, as designed)
+//   npm run design:capacity -- --no-images  (until X images exist, 2e)
 
 const SENTENCE = "The team shipped a small change that made the product noticeably faster for customers.";
 const para = (n: number) => Array.from({ length: n }, () => SENTENCE).join(" ");
 const words = (ps: string[]) => ps.join(" ").split(/\s+/).filter(Boolean).length;
 
+const noImages = process.argv.includes("--no-images");
 const front = JSON.parse(await readFile("test-fixtures/layout/front-sample.json", "utf-8")) as FrontPage;
 const inside = JSON.parse(await readFile("test-fixtures/layout/inside-sample.json", "utf-8")) as Omit<Paper, "front">;
+if (noImages) {
+  delete front.lead.image;
+  delete inside.page2.lead.image;
+  delete inside.page3.lead.image;
+  delete inside.page4.deepDive.image;
+}
+const img = (mm?: number) => (noImages ? "no image" : `with ${mm}mm image`);
 
 function story(n: number, sentences: number, withImage = false): StoryBlock {
   return {
@@ -47,7 +56,7 @@ try {
     const o = await fitVariant(engine, p, variant);
     await engine.png(await frontPageHtml(o.page, o.layout), [path.resolve(`data/design-preview/capacity-front-${variant}.png`)]);
     const pg = `1 (${variant})`;
-    rows.push({ page: pg, module: "lead", holds: `~${words(o.page.lead.paragraphs)} words (with ${o.layout.leadImageMm}mm image)` });
+    rows.push({ page: pg, module: "lead", holds: `~${words(o.page.lead.paragraphs)} words (${img(o.layout.leadImageMm)})` });
     if (o.page.anchor) rows.push({ page: pg, module: "anchor", holds: `~${words(o.page.anchor.paragraphs)} words` });
     rows.push({ page: pg, module: "feed", holds: `${o.page.feed.length} stories of ~39 words (+ headline, source)` });
     rows.push({ page: pg, module: "wire", holds: `${o.page.wire.length} items` });
@@ -69,17 +78,29 @@ try {
     const o = await fitSectionPage(engine, front, sp, 2);
     await engine.png(await sectionPageHtml(front, o.page, 2, o.layout), [path.resolve(`data/design-preview/capacity-section-${withQuote ? "quote" : "noquote"}.png`)]);
     const pg = `2-3 (${withQuote ? "with quote" : "no quote"})`;
-    rows.push({ page: pg, module: "section lead", holds: `~${words(o.page.lead.paragraphs)} words (with ${o.layout.leadImageMm}mm image)` });
+    rows.push({ page: pg, module: "section lead", holds: `~${words(o.page.lead.paragraphs)} words (${img(o.layout.leadImageMm)})` });
     rows.push({ page: pg, module: "stories", holds: `${o.page.stories.length} stories of ~39 words` });
     rows.push({ page: pg, module: "quick hits", holds: `${o.page.quickHits.length} items` });
+  }
+
+  // Section page whose lead is short (a promoted story, or a short X post): stories fill the rest.
+  {
+    const sp: SectionPage = structuredClone(inside.page2);
+    sp.lead.paragraphs = [para(3)];
+    delete sp.lead.image;
+    sp.stories = Array.from({ length: 40 }, (_, i) => story(i + 1, 3));
+    const o = await fitSectionPage(engine, front, sp, 2);
+    rows.push({ page: "2-3 (short lead)", module: "stories", holds: `${o.page.stories.length} stories of ~39 words under a ~39-word lead` });
   }
 
   // Back page.
   const bp: BackPage = structuredClone(inside.page4);
   bp.deepDive.paragraphs = Array.from({ length: 20 }, () => para(5));
+  bp.stories = Array.from({ length: 12 }, (_, i) => story(i + 1, 3));
   bp.moreThisWeek = Array.from({ length: 30 }, (_, i) => ({ lead: "", text: `More-this-week item ${i + 1} is one line of about twelve words`, source: "Newsletter" }));
   const o4 = await fitBackPage(engine, front, bp);
-  rows.push({ page: "4", module: "deep dive", holds: `~${words(o4.page.deepDive.paragraphs)} words (with ${o4.layout.leadImageMm}mm image)` });
+  rows.push({ page: "4", module: "deep dive", holds: `~${words(o4.page.deepDive.paragraphs)} words (${img(o4.layout.leadImageMm)})` });
+  rows.push({ page: "4", module: "stories", holds: `${o4.page.stories?.length ?? 0} stories of ~39 words (under a full deep dive)` });
   rows.push({ page: "4", module: "more this week", holds: `${o4.page.moreThisWeek.length} items (with fun fact)` });
 } finally {
   await engine.close();
@@ -88,4 +109,4 @@ try {
 for (const r of rows) console.log(`page ${r.page.padEnd(20)} ${r.module.padEnd(22)} ${r.holds}`);
 const out = path.resolve("data/design-preview");
 await mkdir(out, { recursive: true });
-await writeFile(path.join(out, "capacity.json"), JSON.stringify(rows, null, 2));
+await writeFile(path.join(out, noImages ? "capacity-no-images.json" : "capacity.json"), JSON.stringify(rows, null, 2));

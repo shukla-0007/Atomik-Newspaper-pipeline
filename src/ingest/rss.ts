@@ -39,6 +39,9 @@ export async function fetchFeed(
 ): Promise<SourceItem[]> {
   const parsed = await parseWithRetry(feed.url);
   const source: SourceType = feed.source === "youtube" ? "youtube" : "rss";
+  // A YouTube channel feed names its channel in <title> ("Google for
+  // Developers"); the configured label only knows the channel id.
+  const publication = (feed.source === "youtube" && parsed.title?.trim()) || feed.label;
 
   return (parsed.items ?? []).map((item) => {
     const url = item.link ?? feed.url;
@@ -52,11 +55,11 @@ export async function fetchFeed(
       source,
       readerId,
       url,
-      author: item.creator ?? item.author ?? feed.label,
+      author: item.creator ?? item.author ?? publication,
       publishedAt,
       title: item.title ? stripHtml(item.title) : undefined,
       text: stripFeedMetadata(stripHtml(rawText)),
-      publication: feed.label,
+      publication,
     } satisfies SourceItem;
   });
 }
