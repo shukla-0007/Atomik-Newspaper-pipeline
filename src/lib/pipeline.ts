@@ -1,4 +1,4 @@
-import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { PDFDocument } from "pdf-lib";
 import type { CheckResult, Edition, FactCheckStats, Reader, SourceItem } from "../types/index.js";
@@ -10,6 +10,8 @@ import { buildAIEdition, EditorialStageError, type FactCheckRevision } from "../
 import { renderEditionToPdf } from "../render/index.js";
 import { runChecks } from "../checks/index.js";
 import { summarizeUsage, type ApiCallUsage, type UsageSummary } from "./usage.js";
+import { FileStore } from "../store/file.js";
+import type { Store } from "../store/index.js";
 
 // Stage 1 / Step 8: orchestrates one reader end to end, with fallback logic
 // so "no reader is ever skipped" (the brief's guarantee) actually holds —
@@ -31,6 +33,10 @@ export interface PipelineResult {
   factCheckAuditPath?: string;
   usage?: UsageSummary;
   usagePath?: string;
+  // Set when the paper was built but recording it in the store failed —
+  // the PDF still exists, so the reader isn't skipped, but the run should
+  // surface it.
+  persistError?: string;
 }
 
 export interface PipelineOptions {
@@ -50,6 +56,9 @@ export interface PipelineOptions {
   // to "mock" so a plain runPipelineForReader() call can never accidentally
   // spend anything — the caller must explicitly opt in.
   editorialMode?: "mock" | "ai";
+  // Where readers' issue history is read from and each night's issue is
+  // recorded (src/store/). Defaults to the local-files store.
+  store?: Store;
 }
 
 function isCriticallyBroken(edition: Edition, pageCount: number): string | null {
@@ -60,27 +69,15 @@ function isCriticallyBroken(edition: Edition, pageCount: number): string | null 
 }
 
 // Brief's masthead spec: "reader name, reader code, issue number and date."
-// Stage 1 has no database (see the `date` param docs above), so this counts
-// distinct dates already on disk for this reader — the same "relabel what
-// actually exists locally, don't pretend to have real history" honesty
-// this file already applies to the `date` option. Assumes readerCode has no
-// regex metacharacters, true for every reader code the loader accepts
-// (e.g. "R000").
-async function computeIssueNumber(outDir: string, readerCode: string, date: string): Promise<number> {
-  const pattern = new RegExp(`^(\\d{4}-\\d{2}-\\d{2})-${readerCode}-edition\\.json$`);
-  let entries: string[];
+// A store failure here must not cost the reader their paper — the masthead
+// simply omits the number.
+async function issueNumberOrUndefined(store: Store, readerCode: string, date: string): Promise<number | undefined> {
   try {
-    entries = await readdir(outDir);
-  } catch {
-    entries = []; // outDir doesn't exist yet on a reader's very first run
+    return await store.nextIssueNumber(readerCode, date);
+  } catch (err) {
+    console.warn(`pipeline(${readerCode}): couldn't compute issue number (${String(err)}) — masthead will omit it`);
+    return undefined;
   }
-  const dates = new Set<string>([date]);
-  for (const entry of entries) {
-    const match = pattern.exec(entry);
-    if (match) dates.add(match[1]);
-  }
-  const sorted = [...dates].sort();
-  return sorted.indexOf(date) + 1;
 }
 
 async function ingestSharedOnly(reader: Reader): Promise<SourceItem[]> {
@@ -108,6 +105,7 @@ export async function runPipelineForReader(
 ): Promise<PipelineResult> {
   const outDir = path.resolve(options.outDir ?? "data/output");
   await mkdir(outDir, { recursive: true });
+  const store = options.store ?? new FileStore(outDir);
 
   let items: SourceItem[];
   let usedFallback = false;
@@ -160,7 +158,7 @@ export async function runPipelineForReader(
     edition = await buildFallbackEdition(reader, items, options.date);
   }
 
-  edition.issueNumber = await computeIssueNumber(outDir, reader.readerCode, edition.date);
+  edition.issueNumber = await issueNumberOrUndefined(store, reader.readerCode, edition.date);
 
   const pdfPath = path.join(outDir, `${edition.date}-${reader.readerCode}.pdf`);
   let pageCount = await renderAndCount(edition, reader, items, pdfPath);
@@ -171,7 +169,7 @@ export async function runPipelineForReader(
     usedFallback = true;
     fallbackReason = brokenReason;
     edition = await buildFallbackEdition(reader, items, options.date);
-    edition.issueNumber = await computeIssueNumber(outDir, reader.readerCode, edition.date);
+    edition.issueNumber = await issueNumberOrUndefined(store, reader.readerCode, edition.date);
     pageCount = await renderAndCount(edition, reader, items, pdfPath);
     factCheckStats = undefined; // fallback never fact-checked
     factCheckRevisions = undefined;
@@ -206,6 +204,27 @@ export async function runPipelineForReader(
     await writeFile(usagePath, JSON.stringify(usage, null, 2), "utf-8");
   }
 
+  let persistError: string | undefined;
+  try {
+    await store.saveIssue({
+      readerCode: reader.readerCode,
+      date: edition.date,
+      issueNumber: edition.issueNumber,
+      status: usedFallback ? "fallback" : "built",
+      fallbackReason,
+      pageCount,
+      pdfPath,
+      checks,
+      factCheck: factCheckStats,
+      usage,
+      edition,
+      items,
+    });
+  } catch (err) {
+    persistError = String(err);
+    console.warn(`pipeline(${reader.readerCode}): paper built but not recorded in the ${store.kind} store (${persistError})`);
+  }
+
   return {
     reader,
     edition,
@@ -221,5 +240,6 @@ export async function runPipelineForReader(
     factCheckAuditPath,
     usage,
     usagePath,
+    persistError,
   };
 }

@@ -18,8 +18,8 @@
 import { existsSync } from "node:fs";
 import { parseArgs } from "node:util";
 import path from "node:path";
-import { loadAllReaders, loadActiveReaders } from "./lib/readers.js";
 import { runPipelineForReader } from "./lib/pipeline.js";
+import { openStore } from "./store/index.js";
 import type { Reader } from "./types/index.js";
 
 if (existsSync(".env")) process.loadEnvFile();
@@ -62,17 +62,30 @@ const requestedCodes = values.readers
   .map((s) => s.trim())
   .filter(Boolean);
 
+// Readers and issue history live in Postgres when DATABASE_URL is set,
+// otherwise in the local files (src/store/).
+const store = openStore();
+const storeLabel = store.kind === "postgres" ? "the database" : "data/readers/*.json";
+
 let readers: Reader[];
-if (requestedCodes && requestedCodes.length > 0) {
-  const all = await loadAllReaders();
-  const missing = requestedCodes.filter((code) => !all.some((r) => r.readerCode === code));
-  if (missing.length > 0) {
-    console.error(`No reader record found for: ${missing.join(", ")} (looked in data/readers/*.json)`);
-    process.exit(1);
+try {
+  if (requestedCodes && requestedCodes.length > 0) {
+    const all = await store.listReaders();
+    const missing = requestedCodes.filter((code) => !all.some((r) => r.readerCode === code));
+    if (missing.length > 0) {
+      console.error(`No reader record found for: ${missing.join(", ")} (looked in ${storeLabel})`);
+      process.exit(1);
+    }
+    readers = requestedCodes.map((code) => all.find((r) => r.readerCode === code)!);
+  } else {
+    readers = await store.listReaders({ activeOnly: true });
   }
-  readers = requestedCodes.map((code) => all.find((r) => r.readerCode === code)!);
-} else {
-  readers = await loadActiveReaders();
+} catch (err) {
+  // Without the reader list there's nothing to build. Fail loudly so the
+  // operator alert fires, rather than silently producing zero papers.
+  console.error(`Could not load readers from ${storeLabel}: ${String(err)}`);
+  await store.close();
+  process.exit(1);
 }
 
 if (readers.length === 0) {
@@ -81,6 +94,7 @@ if (readers.length === 0) {
 }
 
 console.log(`Newspaper MVP — running ${readers.length} reader(s): ${readers.map((r) => r.readerCode).join(", ")}`);
+console.log(`Store: ${store.kind === "postgres" ? "Postgres (DATABASE_URL)" : "local files (DATABASE_URL not set)"}`);
 if (values.date) console.log(`Date label: ${values.date}`);
 if (values.ai) console.log(`Editorial mode: AI (Stage 1.5 — real Claude API calls, real cost)`);
 else console.log(`Editorial mode: mock (Stage 1 — free, no API calls)`);
@@ -106,6 +120,7 @@ for (const [i, reader] of readers.entries()) {
       simulateFailure,
       date: values.date,
       editorialMode: values.ai ? "ai" : "mock",
+      store,
     });
 
     console.log(`  Status: ${result.usedFallback ? "FALLBACK" : "built"}${result.fallbackReason ? ` (${result.fallbackReason})` : ""}`);
@@ -138,6 +153,11 @@ for (const [i, reader] of readers.entries()) {
       console.log(`  Full usage log: ${path.relative(process.cwd(), result.usagePath!)}`);
     }
 
+    if (result.persistError) {
+      console.log(`  WARNING: paper built but not recorded in the ${store.kind} store: ${result.persistError}`);
+      process.exitCode = 1;
+    }
+
     summary.push({
       readerCode: reader.readerCode,
       status: result.usedFallback ? "fallback" : "built",
@@ -149,6 +169,14 @@ for (const [i, reader] of readers.entries()) {
     // unexpected crash still can't take down the rest of the night's run.
     console.error(`  UNEXPECTED FAILURE for ${reader.readerCode}: ${String(err)}`);
     summary.push({ readerCode: reader.readerCode, status: "failed", detail: String(err) });
+    await store
+      .saveIssue({
+        readerCode: reader.readerCode,
+        date: values.date ?? new Date().toISOString().slice(0, 10),
+        status: "failed",
+        fallbackReason: String(err),
+      })
+      .catch((e) => console.error(`  (also couldn't record the failure: ${String(e)})`));
   }
 }
 
@@ -166,5 +194,12 @@ console.log(
     ? `Total cost: $${totalCostUsd.toFixed(4)} — measured from actual API usage, not estimated`
     : `Cost: $0 (mock editorial stage — no API calls made)`
 );
+
+try {
+  console.log(await store.purgeExpired());
+} catch (err) {
+  console.warn(`retention purge failed (${String(err)}) — will retry on the next run`);
+}
+await store.close();
 
 if (failed > 0) process.exitCode = 1;

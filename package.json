@@ -7,11 +7,14 @@
   "scripts": {
     "run": "tsx src/run.ts",
     "typecheck": "tsc --noEmit",
-    "test:checks": "tsx test-fixtures/checks-selftest.ts"
+    "test:checks": "tsx test-fixtures/checks-selftest.ts",
+    "db:migrate": "tsx src/db/migrate.ts",
+    "db:import-readers": "tsx src/db/import-readers.ts"
   },
   "devDependencies": {
     "@types/mailparser": "^3.4.6",
     "@types/node": "^22.10.0",
+    "@types/pg": "^8.23.1",
     "@types/qrcode": "^1.5.6",
     "tsx": "^4.19.0",
     "typescript": "^5.7.0"
@@ -21,6 +24,7 @@
     "@xdevplatform/xdk": "^0.6.6",
     "mailparser": "^3.9.28",
     "pdf-lib": "^1.17.1",
+    "pg": "^8.23.0",
     "playwright": "^1.63.0",
     "qrcode": "^1.5.4",
     "rss-parser": "^3.13.0"

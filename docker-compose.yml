@@ -1,0 +1,23 @@
+# Local development database only: Postgres 17, the same major version new
+# Supabase projects run. Bound to 127.0.0.1, so the throwaway password below
+# is never reachable from outside this machine. Production uses Supabase and
+# its own credentials (DATABASE_URL in .env / GitHub secrets).
+#
+#   docker compose up -d        # start
+#   npm run db:migrate          # create/upgrade tables
+#   npm run db:import-readers   # copy data/readers/*.json into the DB
+services:
+  db:
+    image: postgres:17
+    container_name: newspaper-db
+    environment:
+      POSTGRES_USER: newspaper
+      POSTGRES_PASSWORD: newspaper_local_dev
+      POSTGRES_DB: newspaper
+    ports:
+      - "127.0.0.1:54317:5432" # 54317, not 5432: a Homebrew Postgres already listens on 5432 here
+    volumes:
+      - newspaper-db-data:/var/lib/postgresql/data
+
+volumes:
+  newspaper-db-data:

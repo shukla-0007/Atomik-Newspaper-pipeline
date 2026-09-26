@@ -1,0 +1,185 @@
+import type { Edition, Reader, SourceItem, Story } from "../types/index.js";
+import { closePool, pool, withTransaction } from "../db/client.js";
+import type { IssueRecord, Store } from "./index.js";
+
+// Postgres-backed store (schema: db/migrations/). Retention follows the
+// brief — raw items 48h, full edition content 30 days, story metadata kept —
+// with both windows tunable in .env.
+
+interface ReaderRow {
+  reader_code: string;
+  name: string;
+  plus_address: string | null;
+  time_zone: string;
+  interests: string[];
+  topics_to_skip: string[];
+  tone: string;
+  x_handle: string | null;
+  youtube_channel_ids: string[];
+  status: "active" | "paused";
+  forward_confirmed: boolean;
+}
+
+function toReader(row: ReaderRow): Reader {
+  return {
+    readerCode: row.reader_code,
+    name: row.name,
+    plusAddress: row.plus_address ?? "", // email intake is a later stage
+    timeZone: row.time_zone,
+    interests: row.interests,
+    topicsToSkip: row.topics_to_skip,
+    tone: row.tone,
+    youtubeChannelIds: row.youtube_channel_ids,
+    ...(row.x_handle ? { xHandle: row.x_handle } : {}),
+    status: row.status,
+    forwardConfirmed: row.forward_confirmed,
+  };
+}
+
+function positiveIntFromEnv(name: string, fallback: number): number {
+  const raw = process.env[name]?.trim();
+  if (!raw) return fallback;
+  const n = Number(raw);
+  if (!Number.isInteger(n) || n < 1) throw new Error(`${name}="${raw}" is invalid — must be a whole number of at least 1`);
+  return n;
+}
+
+// Story metadata rows, in reading order. Placeholder stories (no sources) are skipped.
+function storyRows(edition: Edition, items: SourceItem[]) {
+  const byId = new Map(items.map((i) => [i.id, i]));
+  const ordered: Story[] = [
+    edition.page1.lead,
+    ...edition.page1.briefs,
+    ...edition.page2.inbox,
+    ...edition.page3.feeds,
+    edition.page4.deepDive,
+    ...edition.page4.worthWatching,
+  ];
+  return ordered
+    .filter((s) => s.sourceIds.length > 0)
+    .map((s, position) => {
+      const first = s.sourceIds.map((id) => byId.get(id)).find(Boolean);
+      return { position, section: s.section, headline: s.headline, sourceUrl: first?.url ?? null, sourceType: first?.source ?? null };
+    });
+}
+
+function isoOrNull(value: string | undefined): string | null {
+  if (!value) return null;
+  const t = Date.parse(value);
+  return Number.isNaN(t) ? null : new Date(t).toISOString();
+}
+
+export class PostgresStore implements Store {
+  readonly kind = "postgres" as const;
+
+  async listReaders(opts: { activeOnly?: boolean } = {}): Promise<Reader[]> {
+    const { rows } = await pool().query<ReaderRow>(
+      `select * from readers ${opts.activeOnly ? "where status = 'active'" : ""} order by reader_code`
+    );
+    return rows.map(toReader);
+  }
+
+  async nextIssueNumber(readerCode: string, date: string): Promise<number> {
+    const { rows } = await pool().query<{ n: number }>(
+      `select count(*)::int as n from issues
+        where reader_code = $1 and edition_date < $2 and status <> 'failed'`,
+      [readerCode, date]
+    );
+    return rows[0].n + 1;
+  }
+
+  async saveIssue(r: IssueRecord): Promise<void> {
+    const checks = r.checks ?? [];
+    const checksFailed = checks.filter((c) => !c.passed && !c.skipped).length;
+
+    await withTransaction(async (client) => {
+      const { rows } = await client.query<{ id: string }>(
+        `insert into issues (reader_code, edition_date, issue_number, status, fallback_reason, page_count, pdf_path,
+                             checks, checks_passed, checks_failed, fact_check, cost_usd, usage, edition)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+         on conflict (reader_code, edition_date) do update set
+           issue_number = excluded.issue_number, status = excluded.status,
+           fallback_reason = excluded.fallback_reason, page_count = excluded.page_count,
+           pdf_path = excluded.pdf_path, checks = excluded.checks,
+           checks_passed = excluded.checks_passed, checks_failed = excluded.checks_failed,
+           fact_check = excluded.fact_check, cost_usd = excluded.cost_usd,
+           usage = excluded.usage, edition = excluded.edition, updated_at = now()
+         returning id`,
+        [
+          r.readerCode,
+          r.date,
+          r.issueNumber ?? null,
+          r.status,
+          r.fallbackReason ?? null,
+          r.pageCount ?? null,
+          r.pdfPath ?? null,
+          r.checks ? JSON.stringify(r.checks) : null,
+          r.checks ? checks.length - checksFailed : null,
+          r.checks ? checksFailed : null,
+          r.factCheck ? JSON.stringify(r.factCheck) : null,
+          r.usage ? r.usage.totalCostUsd.toFixed(4) : null,
+          r.usage ? JSON.stringify(r.usage) : null,
+          r.edition ? JSON.stringify(r.edition) : null,
+        ]
+      );
+      const issueId = rows[0].id;
+
+      await client.query("delete from stories where issue_id = $1", [issueId]);
+      if (r.edition) {
+        const stories = storyRows(r.edition, r.items ?? []);
+        if (stories.length > 0) {
+          await client.query(
+            `insert into stories (issue_id, position, section, headline, source_url, source_type)
+             select $1, * from unnest($2::int[], $3::text[], $4::text[], $5::text[], $6::text[])`,
+            [
+              issueId,
+              stories.map((s) => s.position),
+              stories.map((s) => s.section),
+              stories.map((s) => s.headline),
+              stories.map((s) => s.sourceUrl),
+              stories.map((s) => s.sourceType),
+            ]
+          );
+        }
+      }
+
+      await client.query("delete from source_items where reader_code = $1 and edition_date = $2", [r.readerCode, r.date]);
+      const items = [...new Map((r.items ?? []).map((i) => [i.id, i])).values()]; // one row per item id
+      if (items.length > 0) {
+        await client.query(
+          `insert into source_items (reader_code, edition_date, item_id, source, url, author, title, body, published_at)
+           select $1, $2, * from unnest($3::text[], $4::text[], $5::text[], $6::text[], $7::text[], $8::text[], $9::timestamptz[])`,
+          [
+            r.readerCode,
+            r.date,
+            items.map((i) => i.id),
+            items.map((i) => i.source),
+            items.map((i) => i.url ?? null),
+            items.map((i) => i.author ?? null),
+            items.map((i) => i.title ?? null),
+            items.map((i) => i.text),
+            items.map((i) => isoOrNull(i.publishedAt)),
+          ]
+        );
+      }
+    });
+  }
+
+  async purgeExpired(): Promise<string> {
+    const rawHours = positiveIntFromEnv("RAW_RETENTION_HOURS", 48);
+    const editionDays = positiveIntFromEnv("EDITION_RETENTION_DAYS", 30);
+    const raw = await pool().query(
+      "delete from source_items where fetched_at < now() - make_interval(hours => $1)",
+      [rawHours]
+    );
+    const editions = await pool().query(
+      "update issues set edition = null where edition is not null and created_at < now() - make_interval(days => $1)",
+      [editionDays]
+    );
+    return `retention: removed ${raw.rowCount} raw item(s) older than ${rawHours}h, cleared ${editions.rowCount} edition(s) older than ${editionDays} days`;
+  }
+
+  async close(): Promise<void> {
+    await closePool();
+  }
+}
