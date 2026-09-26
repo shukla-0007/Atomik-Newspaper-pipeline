@@ -36,6 +36,7 @@ interface Scenario {
   expectUnresolved: string[]; // modules allowed/expected to remain unresolved
   expectVariant?: FrontPage["variant"];
   expectForeignFonts?: boolean; // the font guard must fire
+  expectAnchorDropped?: boolean; // the fit step's last resort for the anchor
 }
 
 const scenarios: Scenario[] = [
@@ -91,6 +92,18 @@ const scenarios: Scenario[] = [
     const p = clone();
     p.feed[0].paragraphs = ["A founder quoted in Hindi: नमस्ते दुनिया — the post went viral."];
     return { name: "uncovered-script-guard", page: p, expectUnresolved: [], expectForeignFonts: true };
+  })(),
+  (() => {
+    // A single sentence too long for the anchor under a long headline (an
+    // aggregator summary, fallback edition, 2026-09-27): it can't be trimmed
+    // below one sentence, so the anchor is dropped whole rather than overflow.
+    const p = clone();
+    if (p.anchor) {
+      delete p.anchor.image;
+      p.anchor.headline = "An anchor headline long enough to take four full lines at this size in the band";
+      p.anchor.paragraphs = [Array.from({ length: 12 }, (_, i) => `clause number ${i} keeps the one sentence going without a full stop`).join(", ") + "."];
+    }
+    return { name: "anchor-one-giant-sentence", page: p, expectUnresolved: [], expectAnchorDropped: true };
   })(),
 ];
 
@@ -148,6 +161,8 @@ try {
       ["anchor", sc.page.anchor, out.anchor],
       ...sc.page.feed.map((f, i) => [`feed[${i}]`, f, out.feed[i]] as [string, StoryBlock, StoryBlock | undefined]),
     ];
+    if (sc.expectAnchorDropped && out.anchor) errors.push("anchor: expected to be dropped as a last resort, but kept");
+    if (!sc.expectAnchorDropped && sc.page.anchor && !out.anchor) errors.push("anchor: dropped unexpectedly");
     for (const [name, orig, fit] of stories) {
       if (!orig || !fit) continue;
       if (fit.headline !== orig.headline) errors.push(`${name}: headline changed`);

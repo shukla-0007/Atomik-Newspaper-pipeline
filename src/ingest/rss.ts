@@ -33,11 +33,29 @@ async function parseWithRetry(url: string, maxAttempts = 3): Promise<Awaited<Ret
   throw lastErr;
 }
 
+// Once per night: each feed URL is fetched once per process (= one nightly
+// run) and every reader shares the result — before this, each reader re-fetched
+// every shared feed, and Hacker News answered the second reader with 429s. A
+// failed fetch is shared too, so a down feed isn't hammered once per reader.
+const fetched = new Map<string, ReturnType<typeof parseWithRetry>>();
+function parseOnce(url: string): ReturnType<typeof parseWithRetry> {
+  let p = fetched.get(url);
+  if (!p) {
+    p = parseWithRetry(url);
+    fetched.set(url, p);
+  }
+  return p;
+}
+/** Feeds actually requested from the network in this run. */
+export function feedsFetched(): number {
+  return fetched.size;
+}
+
 export async function fetchFeed(
   feed: FeedConfig,
   readerId: string
 ): Promise<SourceItem[]> {
-  const parsed = await parseWithRetry(feed.url);
+  const parsed = await parseOnce(feed.url);
   const source: SourceType = feed.source === "youtube" ? "youtube" : "rss";
   // A YouTube channel feed names its channel in <title> ("Google for
   // Developers"); the configured label only knows the channel id.
@@ -53,20 +71,41 @@ export async function fetchFeed(
     // The HTML body first: rss-parser's contentSnippet strips tags but keeps the
     // text inside <script> blocks, which stripHtml removes properly.
     const rawText = item.content ?? item.contentSnippet ?? item.summary ?? "";
+    const { title, credit, text } = splitCredit(item.title ? stripHtml(item.title) : undefined, stripFeedMetadata(stripHtml(rawText)));
 
     return {
       id: stableHash(source, url, publishedAt),
       source,
       readerId,
       url,
-      author: item.creator ?? item.author ?? publication,
+      author: credit ?? item.creator ?? item.author ?? publication,
       publishedAt,
-      title: item.title ? stripHtml(item.title) : undefined,
-      text: stripFeedMetadata(stripHtml(rawText)),
+      title,
+      text,
       publication,
     } satisfies SourceItem as SourceItem;
   });
 }
+
+// Aggregators credit the original story in the title and text (seen: Techmeme —
+// title "Automattic CEO … (Sarah Perez/TechCrunch)", text "Sarah Perez /
+// TechCrunch : Automattic CEO …"). The credit moves to the author field, so
+// the source line reads "Techmeme · Sarah Perez/TechCrunch", and the title
+// and text keep just the story. (The 184-character title overflowed the
+// fallback edition's front page, 2026-09-27.)
+export function splitCredit(title: string | undefined, text: string): { title: string | undefined; credit?: string; text: string } {
+  const m = title?.match(/^(.*\S)\s*\(([^()]{2,80}\/[^()]{2,60})\)\s*$/);
+  if (!m) return { title, text };
+  const credit = m[2].trim();
+  const [who, outlet] = credit.split("/").map((x) => x.trim());
+  const prefix = new RegExp(`^\\s*${esc(who)}\\s*/\\s*${esc(outlet)}\\s*:\\s*`, "i");
+  let body = text.replace(prefix, "");
+  // The text then repeats the headline before " — summary": keep the summary.
+  const norm = (x: string) => x.replace(/[“”]/g, '"').replace(/[‘’]/g, "'").toLowerCase();
+  if (norm(body).startsWith(norm(m[1]))) body = body.slice(m[1].length).replace(/^\s*[—–:-]\s*/, "");
+  return { title: m[1], credit, text: body || text };
+}
+const esc = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 // Aggregator feeds put link/score metadata where the article text would be
 // (seen: hnrss.org — "Article URL: … Comments URL: … Points: 198 # Comments:

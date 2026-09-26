@@ -3,7 +3,7 @@ import path from "node:path";
 import { PDFDocument } from "pdf-lib";
 import type { CheckResult, FactCheckStats, Reader, SourceItem } from "../types/index.js";
 import type { Paper } from "../render/v2/types.js";
-import { SHARED_FEEDS } from "../ingest/config.js";
+import { sharedFeeds } from "../ingest/config.js";
 import { ingestAll } from "../ingest/index.js";
 import { fetchAllFeeds } from "../ingest/rss.js";
 import { buildMockPaper } from "../editorial/paperMock.js";
@@ -79,7 +79,7 @@ async function issueNumberOrUndefined(store: Store, readerCode: string, date: st
 }
 
 async function ingestSharedOnly(reader: Reader): Promise<SourceItem[]> {
-  const { items } = await fetchAllFeeds(SHARED_FEEDS, reader.readerCode);
+  const { items } = await fetchAllFeeds(sharedFeeds(), reader.readerCode);
   return items;
 }
 

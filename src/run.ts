@@ -19,6 +19,7 @@ import { openStore, type Store } from "./store/index.js";
 import { LayoutEngine } from "./render/v2/render.js";
 import { buildAIPaper } from "./editorial/v2/index.js";
 import { editionDate, paperTimeZone } from "./lib/editionDate.js";
+import { feedsFetched } from "./ingest/rss.js";
 import type { Reader } from "./types/index.js";
 
 if (existsSync(".env")) process.loadEnvFile();
@@ -154,6 +155,7 @@ const failed = summary.filter((s) => s.status === "failed").length;
 console.log(`\n=== Run summary ===`);
 for (const s of summary) console.log(`  ${s.readerCode}: ${s.status}${s.detail ? ` — ${s.detail}` : ""}`);
 console.log(`\nBuilt: ${built}  Fallback: ${fallback}  Failed: ${failed}  (of ${summary.length} reader(s))`);
+console.log(`Feeds fetched: ${feedsFetched()} (each once, shared across readers)`);
 console.log(editorial ? `Total cost: $${totalCostUsd.toFixed(4)} — measured from actual API usage` : "Cost: $0 (no API calls made)");
 
 try {

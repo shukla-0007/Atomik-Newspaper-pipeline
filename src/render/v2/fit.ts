@@ -11,7 +11,7 @@ import { isOverflowing, type LayoutEngine, type ModuleFit } from "./render.js";
 //                           its image, then drop the story
 //   wire, in brief, short version -> drop the lowest-ranked item
 //   lead, anchor -> shrink the image a little (to a floor), then trim trailing
-//                   sentences; the anchor may finally drop its image
+//                   sentences; the anchor may drop its image, then itself
 //   headlines, deks, pull quotes, ads -> never touched; if they don't fit, it's reported
 //
 // Prose is only cut at sentence boundaries (Intl.Segmenter), from the end —
@@ -143,10 +143,15 @@ function shrinkModule(module: string, s: State): boolean {
       const cut = trimLastSentence(p.anchor, 1);
       if (cut !== null) return act("trim-sentence", cut, wordCount(cut));
       if (p.anchor.image) {
-        delete p.anchor.image; // last resort: images are optional, the story isn't
+        delete p.anchor.image; // images are optional, the story isn't
         return act("drop-item", "anchor image");
       }
-      return false;
+      // Last resort: a one-sentence anchor that still doesn't fit (a 55-word
+      // aggregator sentence under a long headline, fallback edition,
+      // 2026-09-27) is dropped whole — an empty cell beats text past the page.
+      const gone = p.anchor;
+      delete p.anchor;
+      return act("drop-item", `anchor: ${gone.headline}`, wordCount([gone.headline, ...gone.paragraphs].join(" ")), 1);
     }
     default:
       return false; // stats, banner, ad-slot: never altered

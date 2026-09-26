@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { Reader, SourceItem } from "../types/index.js";
-import { SHARED_FEEDS, youtubeFeedsForReader } from "./config.js";
+import { sharedFeeds, youtubeFeedsForReader } from "./config.js";
 import { ingestEmails } from "./email.js";
 import { fetchAllFeeds } from "./rss.js";
 import { fetchXForReader } from "./x.js";
@@ -23,7 +23,7 @@ export interface IngestOptions {
 }
 
 export async function ingestAll(reader: Reader, opts: IngestOptions = {}): Promise<SourceItem[]> {
-  const feeds = [...SHARED_FEEDS, ...youtubeFeedsForReader(reader.youtubeChannelIds)];
+  const feeds = [...sharedFeeds(), ...youtubeFeedsForReader(reader.youtubeChannelIds)];
   const { items: feedItems, errors } = await fetchAllFeeds(feeds, reader.readerCode);
   // Email intake is a later stage (pilot inputs: X + RSS, decided 2026-09-26).
   // Until then only the local .eml test fixtures exist, and they must not end

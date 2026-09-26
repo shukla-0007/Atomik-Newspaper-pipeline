@@ -1,7 +1,7 @@
-// Shared feed list (same for every reader — this is the brief's "union fetch"
-// pattern: shared sources are fetched once, not per reader). Per-reader
-// YouTube channels come from the reader's own record (Step 4) instead, via
-// youtubeFeedUrl() below.
+// Shared feed list (same for every reader). Each feed is fetched once per
+// night and shared across readers (rss.ts, the brief's "union fetch").
+// Per-reader YouTube channels come from the reader's own record (Step 4)
+// instead, via youtubeFeedUrl() below.
 
 export interface FeedConfig {
   url: string;
@@ -9,11 +9,37 @@ export interface FeedConfig {
   label: string; // human-readable name, used as `author` fallback
 }
 
-export const SHARED_FEEDS: FeedConfig[] = [
+// Mainly tech, plus world news (user decision, 2026-09-27: keep the BBC, keep
+// it mainly tech, add the "global tech" group). Each URL was fetched and
+// checked on 2026-09-27; most of these feeds carry a 12-25-word summary rather
+// than the article, so they add breadth (stories, briefs) more than long
+// leads. Not added: VentureBeat (429 on first fetch), Entrackr (feed 404).
+const BASE_FEEDS: FeedConfig[] = [
   { url: "https://hnrss.org/frontpage", source: "rss", label: "Hacker News" },
   { url: "https://feeds.bbci.co.uk/news/world/rss.xml", source: "rss", label: "BBC World News" },
   { url: "https://www.theverge.com/rss/index.xml", source: "rss", label: "The Verge" },
+  { url: "https://techcrunch.com/feed/", source: "rss", label: "TechCrunch" },
+  { url: "https://feeds.arstechnica.com/arstechnica/index", source: "rss", label: "Ars Technica" },
+  { url: "https://www.wired.com/feed/rss", source: "rss", label: "Wired" },
+  { url: "https://www.engadget.com/rss.xml", source: "rss", label: "Engadget" },
+  { url: "https://www.techmeme.com/feed.xml", source: "rss", label: "Techmeme" },
+  { url: "https://www.theregister.com/headlines.atom", source: "rss", label: "The Register" },
+  { url: "https://feeds.bbci.co.uk/news/technology/rss.xml", source: "rss", label: "BBC Technology" },
+  { url: "https://www.technologyreview.com/feed/", source: "rss", label: "MIT Technology Review" },
 ];
+
+// The shared list plus any added in .env without a code change:
+//   EXTRA_RSS_FEEDS=Nieman Lab|https://www.niemanlab.org/feed/,Inc42|https://inc42.com/feed/
+export function sharedFeeds(): FeedConfig[] {
+  const raw = process.env.EXTRA_RSS_FEEDS?.trim();
+  if (!raw) return BASE_FEEDS;
+  const extra = raw.split(",").map((entry) => {
+    const [label, url] = entry.split("|").map((x) => x?.trim());
+    if (!label || !url || !/^https?:\/\/\S+$/.test(url)) throw new Error(`EXTRA_RSS_FEEDS entry "${entry.trim()}" is invalid — use Label|https://feed-url`);
+    return { url, source: "rss" as const, label };
+  });
+  return [...BASE_FEEDS, ...extra.filter((f) => !BASE_FEEDS.some((b) => b.url === f.url))];
+}
 
 // Per the brief: https://www.youtube.com/feeds/videos.xml?channel_id=<id> —
 // free, no quota, no auth needed.

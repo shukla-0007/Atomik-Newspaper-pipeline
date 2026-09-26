@@ -34,8 +34,22 @@ function excerpt(text: string, maxSentences: number): string[] {
   return kept ? [kept] : [];
 }
 
+// A headline can't be trimmed by the fit step, so a feed title too long for
+// the layout is cut at its first natural break (a colon, dash or semicolon
+// after the first few words), else at a word, marked "…". Removal only.
+const MAX_HEADLINE_CHARS = 90;
+export function clampHeadline(t: string): string {
+  if (t.length <= MAX_HEADLINE_CHARS) return t;
+  for (const re of [/: /, / — /, / – /, /; /, / \| /, / - /]) {
+    const i = t.search(re);
+    if (i >= 25 && i <= MAX_HEADLINE_CHARS) return t.slice(0, i);
+  }
+  const cut = t.slice(0, MAX_HEADLINE_CHARS);
+  return `${cut.slice(0, cut.lastIndexOf(" "))}…`;
+}
+
 function headlineFor(item: SourceItem): string {
-  if (item.title?.trim()) return item.title.trim();
+  if (item.title?.trim()) return clampHeadline(item.title.trim());
   const first = sentences(item.text.split("\n")[0])[0] ?? item.text;
   const w = words(first);
   return w.length <= 12 ? first.replace(/[.!?]+$/, "") : `${w.slice(0, 12).join(" ")}…`;
