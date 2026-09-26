@@ -179,7 +179,8 @@ export const ACCURACY_RULES = `ACCURACY — these rules are absolute:
 1. Every fact, figure, name and claim comes from the cited source item. Nothing from general knowledge, nothing inferred. If a detail isn't in the source, leave it out.
 2. Every story and every list item cites exactly ONE source id — except page4.deepDive, which cites 2-6.
 3. Never state or imply a connection (cause, timing, theme) between separate items unless one of them states it. In the deep dive, present each item's facts side by side.
-4. A story is never longer than its source supports. From a short post, write a short item. Never pad, never add context that isn't there.
+4. A story is never longer than its source supports. From a short post, write a short item. Never pad, never add context that isn't there. REPORT, DON'T ANALYSE: no commentary, opinion, interpretation, "why it matters", predictions or implications of your own ("the framing matters because…", "if a court accepts it…", "that's the interesting part for…") — only what the source itself says. A length target is a maximum, never a reason to add analysis; if the source runs out, stop.
+4b. An item that is only a title (little or no text, e.g. a bare Hacker News or YouTube link) goes in a one-line brief or quick hit — never a story.
 5. Figures — in stats, the VC wire and prose — must appear in the cited source as the same number. Stats and wire items only where a source states them; fewer is fine, none is fine.
 6. Quotes (page2.quote, page3.quote, front.adQuote) are copied word for word from the cited item's text: an exact substring, no edits, no ellipses, at most 30 words. If nothing fits, omit the quote.
 7. Write in English. Never reproduce text in non-Latin scripts; if a source isn't in English, report what it says in English, and don't quote it.

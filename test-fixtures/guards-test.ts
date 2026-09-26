@@ -93,6 +93,11 @@ leadWins.page3.lead.headline = "Visa desk opens";
 const lw = applyGuards(leadWins, byId, { xPage: true }, []);
 expect(lw.draft.page3.lead.headline === "Visa desk opens" && !lw.draft.front.anchor && lw.actions.some((a) => a.path === "front.anchor" && /already used in page3\.lead/.test(a.reason)), "a page lead keeps its source over the front anchor (first paid run: page 3 was emptied the other way round)");
 
+const titleOnly: any = structuredClone(draft);
+titleOnly.page3.stories.push(s("Padded from a bare title", ["A write-up is circulating on Hacker News."], ["w5"]));
+const to = applyGuards(titleOnly, new Map([...byId, ["w5", { ...web[0], id: "w5", url: "https://example.com/w5", title: "Details revealed of how agents hacked a site", text: "" }]]), { xPage: true }, []);
+expect(to.actions.some((a) => /only a title/.test(a.reason)) && !to.draft.page3.stories.some((x: any) => x.headline === "Padded from a bare title"), "a story written from a title-only item (bare HN link) is dropped — brief material only");
+
 const retell: any = structuredClone(draft);
 retell.page4.deepDive.sourceIds = ["w1", "w2"];
 let retellThrew = false;

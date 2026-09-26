@@ -2,7 +2,7 @@ import type { Reader, SourceItem } from "../../types/index.js";
 import type { ApiCallUsage } from "../../lib/usage.js";
 import type { Draft, DraftBrief, DraftStory } from "./write.js";
 import { ACCURACY_RULES, CAPACITY } from "./write.js";
-import type { RequiredSlot } from "./guards.js";
+import { TITLE_ONLY_WORDS, type RequiredSlot } from "./guards.js";
 import { client, EditorialStageError, itemForModel, MODEL_WRITE, toolInput, usageFrom, wordCount } from "./shared.js";
 
 // Stage 2b — refill (user decision, 2026-09-26). After the first guard pass,
@@ -71,7 +71,9 @@ export function findGaps(d: Draft, missing: RequiredSlot[], items: SourceItem[],
   let worthCalling = missing.length > 0;
   const want = (slot: Gap["slot"], have: number, target: number, margin: number, significant: number) => {
     const short = target - have;
-    const available = eligible(pageOf(slot)).length;
+    // Stories need an item with body text; a bare title only makes a brief.
+    const isStory = (STORY_SLOTS as readonly string[]).includes(slot);
+    const available = eligible(pageOf(slot)).filter((i) => !isStory || wordCount(i.text) >= TITLE_ONLY_WORDS).length;
     if (short <= 0 || available === 0) return;
     gaps.push({ slot, count: Math.min(short + margin, available), why: `${have} of ~${target}` });
     if (short >= significant) worthCalling = true;

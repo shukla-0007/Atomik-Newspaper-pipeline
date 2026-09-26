@@ -14,6 +14,7 @@ import type { ApiCallUsage } from "../../lib/usage.js";
 //     one-liner never empties an inside page (first paid run, 2026-09-26)
 //   - the deep dive doesn't re-tell the front lead (may not cite its source)
 //   - a brief's bold run-in that only repeats the site/account name is removed
+//   - an item that's only a title (bare HN/YouTube link) can't be a story
 //   - every figure printed appears in the cited source; a prose sentence with
 //     an unsupported figure is removed, a list item with one is dropped
 //   - a story is never much longer than its source (sentences trimmed from the end)
@@ -33,6 +34,8 @@ export interface GuardAction {
 }
 
 type Page = "front" | "page2" | "page3" | "page4";
+// Below this many words of body text, an item is effectively just a title.
+export const TITLE_ONLY_WORDS = 12;
 /** Slots the lenient pass may leave for refill.ts instead of failing. */
 export type RequiredSlot = "page2.lead" | "page3.lead" | "page4.deepDive";
 
@@ -87,6 +90,8 @@ export function applyGuards(
     const [min, max] = opt.multi ? [1, 6] : [1, 1];
     if (ids.length < min || ids.length > max) return void log(path, "dropped", `needs ${min === max ? "exactly 1" : `${min}-${max}`} valid source(s), has ${ids.length}`, s.headline);
     if (ids.some((id) => !pageAllows(page, byId.get(id)!))) return void log(path, "dropped", `cites a source that doesn't belong on ${page}`, s.headline);
+    // A bare title (Hacker News / YouTube links carry no text) is a one-liner, not a story.
+    if (!opt.multi && wordCount(byId.get(ids[0])!.text) < TITLE_ONLY_WORDS) return void log(path, "dropped", "source is only a title — brief material, not a story", s.headline);
     const reused = !opt.multi && reuse(ids[0], path);
     if (reused) return void log(path, "dropped", reused, s.headline);
     if (opt.exclude && ids.some((id) => opt.exclude!.includes(id))) return void log(path, "dropped", "cites the front lead's source (would re-tell the front page)", s.headline);
