@@ -57,9 +57,23 @@ export function toolInput<T>(response: Anthropic.Message, stage: string, usage: 
 
 // How a source item is shown to the models — the writer and the fact-checker
 // see exactly the same text (a past bug: fact-check saw less than the writer).
+// What the models see of an item's body. A normal article is well under 500
+// words; the fourth paid run (2026-09-26) got a 14,179-word podcast transcript
+// in The Verge's feed, which tripled the writer's input. Past this cap the text
+// is cut at a sentence end and marked, so nothing is quoted from a cut-off.
+export const MAX_ITEM_WORDS = 1200;
+export function textForModel(item: SourceItem): string {
+  const words = item.text.split(/\s+/).filter(Boolean);
+  if (words.length <= MAX_ITEM_WORDS) return item.text;
+  const head = words.slice(0, MAX_ITEM_WORDS).join(" ");
+  const cut = sentences(head);
+  const whole = cut.length > 1 ? cut.slice(0, -1).join(" ") : head;
+  return `${whole} [text cut here — the full piece is ${words.length.toLocaleString("en-US")} words]`;
+}
+
 export function itemForModel(item: SourceItem): string {
   const where = [item.source === "x" ? "X" : item.publication ?? "web", item.author, item.publishedAt.slice(0, 10)].filter(Boolean).join(" · ");
-  return `[${item.id}] (${item.source}) ${where}${item.title ? `\nTitle: ${item.title}` : ""}\n${item.text}`;
+  return `[${item.id}] (${item.source}) ${where}${item.title ? `\nTitle: ${item.title}` : ""}\n${textForModel(item)}`;
 }
 
 const segmenter = new Intl.Segmenter("en", { granularity: "sentence" });

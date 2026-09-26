@@ -245,11 +245,12 @@ export function mergeRefill(d0: Draft, missing: RequiredSlot[], gaps: Gap[], out
   const used = usedSourceIds(d0, missing);
   const ids = new Set(items.map((i) => i.id));
   const frontLead = new Set(d0.front.lead.sourceIds);
+  const titleOnly = new Set(items.filter((i) => wordCount(i.text) < TITLE_ONLY_WORDS).map((i) => i.id));
   const left = new Map(gaps.map((g) => [g.slot, g.count]));
   const take = (slot: string, detail: string, sourceIds: string[]): boolean => {
     const n = left.get(slot as Gap["slot"]) ?? 0;
     const deep = slot === "page4.deepDive";
-    const bad = sourceIds.find((id) => !ids.has(id) || (deep ? frontLead.has(id) : used.has(id)));
+    const bad = sourceIds.find((id) => !ids.has(id) || (deep ? frontLead.has(id) || titleOnly.has(id) : used.has(id)));
     let why: string | undefined;
     if (n <= 0) why = "slot not requested, or already filled";
     else if (!sourceIds.length || bad !== undefined) why = `source ${bad ?? "(none)"} wasn't available for this slot`;

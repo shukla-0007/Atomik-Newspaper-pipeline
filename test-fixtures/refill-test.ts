@@ -12,7 +12,7 @@ const expect = (ok: boolean, what: string) => {
 };
 
 const long = Array.from({ length: 30 }, () => "The company said the product now serves more customers.").join(" ");
-const web = (id: string, text = "A short web article."): SourceItem => ({ id, source: "rss", readerId: "R000", url: `https://example.com/${id}`, author: "A", publication: "Example", publishedAt: "2026-09-25T00:00:00Z", title: `Title ${id}`, text });
+const web = (id: string, text = "A short web article with enough body text to count as a real story."): SourceItem => ({ id, source: "rss", readerId: "R000", url: `https://example.com/${id}`, author: "A", publication: "Example", publishedAt: "2026-09-25T00:00:00Z", title: `Title ${id}`, text });
 const post = (id: string): SourceItem => ({ id, source: "x", readerId: "R000", url: `https://x.com/a/status/${id}`, author: "@a", publication: "X", publishedAt: "2026-09-25T00:00:00Z", text: "A post of a dozen or so words about a product launch today." });
 const items = [web("w1", long), web("w2"), web("w3"), web("w4", long), web("w5"), web("w6"), web("w7"), post("x1"), post("x2")];
 const st = (headline: string, ids: string[], words = 30): DraftStory => ({ kicker: "", headline, paragraphs: [Array.from({ length: words }, () => "word").join(" ")], sourceIds: ids });
@@ -74,6 +74,11 @@ expect(m.front.inBrief.length === 1, "a brief for a requested slot is added");
 const deepOut: RefillOutput = { stories: [{ slot: "page4.deepDive", kicker: "", headline: "Re-tells the front", dek: "", paragraphs: ["Text."], sourceIds: ["w1", "w4"] }, { slot: "page4.deepDive", kicker: "", headline: "New deep dive", dek: "", paragraphs: ["Text."], sourceIds: ["w2", "w4"] }], briefs: [] };
 const deep = mergeRefill(draft, ["page4.deepDive"], [{ slot: "page4.deepDive", count: 1, why: "" }], deepOut, items);
 expect(deep.draft.page4.deepDive.headline === "New deep dive" && deep.notes.some((n) => n.action === "ignored" && n.detail.startsWith("Re-tells the front")), "a refilled deep dive may reuse items already in the paper, but never the front lead's");
+
+const bareItem: SourceItem = { ...web("yt1"), source: "youtube", text: "" };
+const bareOut: RefillOutput = { stories: [{ slot: "page4.deepDive", kicker: "", headline: "Built from a bare title", dek: "", paragraphs: ["Text."], sourceIds: ["w4", "yt1"] }], briefs: [] };
+const bareDeep = mergeRefill(draft, ["page4.deepDive"], [{ slot: "page4.deepDive", count: 1, why: "" }], bareOut, [...items, bareItem]);
+expect(bareDeep.notes.some((n) => n.action === "ignored" && n.detail.startsWith("Built from a bare title")), "a refilled deep dive can't cite a title-only item");
 
 console.log(failures ? `\n${failures} refill test(s) FAILED` : "\nall refill tests passed");
 if (failures) process.exitCode = 1;

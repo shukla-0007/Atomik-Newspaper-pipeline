@@ -5,7 +5,8 @@
 import { sampleXForReader } from "../src/ingest/sampleX.js";
 import { applyGuards } from "../src/editorial/v2/guards.js";
 import { normalizeDraft } from "../src/editorial/v2/write.js";
-import { factCheckModelFor } from "../src/editorial/v2/factcheck.js";
+import { factCheckModelFor, removalOnly } from "../src/editorial/v2/factcheck.js";
+import { MAX_ITEM_WORDS, textForModel } from "../src/editorial/v2/shared.js";
 
 let failures = 0;
 const expect = (ok: boolean, what: string) => {
@@ -125,6 +126,27 @@ const srcW = `${web[0].title} ${web[0].text}`.split(/\s+/).length;
 expect(mxText(pd.draft.front.lead).split(/\s+/).length <= srcW + 15, `a lead is capped at its source's length + 15 words (${srcW} + 15)`);
 
 expect(factCheckModelFor("front.lead") === "claude-sonnet-5" && factCheckModelFor("page4.deepDive") === "claude-sonnet-5" && factCheckModelFor("page3.stories[2]") === "claude-haiku-4-5", "long pieces are fact-checked by Sonnet 5, short items by Haiku");
+
+// Fourth paid run: a 14,179-word transcript; a deep dive built from bare YouTube titles; a fact-check that added text.
+const transcript = { ...web[0], text: Array.from({ length: 2000 }, (_, i) => `Sentence number ${i} of the long interview goes here.`).join(" ") };
+const capped = textForModel(transcript);
+expect(capped.split(/\s+/).length <= MAX_ITEM_WORDS + 12 && /text cut here — the full piece is [\d,]+ words/.test(capped) && /here\. \[text cut/.test(capped), `an oversized item is cut at a sentence end near ${MAX_ITEM_WORDS} words, and marked`);
+expect(textForModel(web[0]) === web[0].text, "a normal-length item is untouched");
+
+const yt = { ...web[0], id: "yt1", url: "https://example.com/yt1", source: "youtube", publication: "Google for Developers", author: "Google for Developers", title: "Understand the Gemma 4 model family", text: "" };
+const titleDeep: any = structuredClone(draft);
+titleDeep.page4.deepDive.sourceIds = ["w2", "yt1"];
+const td = applyGuards(titleDeep, new Map<string, any>([...byId, [yt.id, yt]]), { xPage: true, lenient: true }, []);
+expect(td.missing.includes("page4.deepDive") && td.actions.some((a) => a.path === "page4.deepDive" && /only a title/.test(a.reason)), "a deep dive citing a title-only item (bare YouTube link) can't print — left for refill");
+
+const orig = { kicker: "", headline: "H", paragraphs: ["One founder said the CFO paid for herself in month one. Clean books matter."], sourceIds: ["x"] };
+const longer = { ...orig, paragraphs: ["One founder said the CFO paid for herself in month one by catching a mistake that would have shown up in diligence. Clean books matter."] };
+const shorter = { ...orig, paragraphs: ["Clean books matter."] };
+expect(JSON.stringify(removalOnly(orig, shorter)?.paragraphs) === JSON.stringify(shorter.paragraphs), "a fact-check revision that only removes is accepted as is");
+const softened = { ...orig, paragraphs: ["One founder said the CFO paid for herself. Clean books matter."] };
+expect(JSON.stringify(removalOnly(orig, softened)?.paragraphs) === JSON.stringify(softened.paragraphs), "a sentence with words cut out (softened) is accepted");
+expect(JSON.stringify(removalOnly(orig, longer)?.paragraphs) === JSON.stringify(["Clean books matter."]), "a revision that adds text keeps only the sentences already in the original");
+expect(removalOnly(orig, { ...orig, paragraphs: ["Entirely new, much longer text that the checker wrote itself from scratch here."] }) === undefined, "a revision with nothing of the original left is rejected");
 
 const retell: any = structuredClone(draft);
 retell.page4.deepDive.sourceIds = ["w1", "w2"];

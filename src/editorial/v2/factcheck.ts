@@ -1,7 +1,7 @@
 import type { SourceItem } from "../../types/index.js";
 import type { ApiCallUsage } from "../../lib/usage.js";
 import type { Draft, DraftBrief, DraftStory } from "./write.js";
-import { client, itemForModel, mapLimited, MODEL_CHECK_LONG, MODEL_HAIKU, toolInput, usageFrom } from "./shared.js";
+import { client, itemForModel, mapLimited, MODEL_CHECK_LONG, MODEL_HAIKU, sentences, toolInput, usageFrom } from "./shared.js";
 
 // Stage 3 — fact-check. The long pieces (front lead, page leads, deep dive)
 // are checked by Sonnet 5, everything else by Haiku. Every story is compared with its cited
@@ -13,7 +13,7 @@ import { client, itemForModel, mapLimited, MODEL_CHECK_LONG, MODEL_HAIKU, toolIn
 
 export interface FactCheckEntry {
   path: string;
-  kind: "revised" | "dropped" | "check-failed";
+  kind: "revised" | "dropped" | "check-failed" | "revision-rejected";
   before: string;
   after?: string;
 }
@@ -31,6 +31,31 @@ const LONG_PIECES = new Set(["front.lead", "page2.lead", "page3.lead", "page4.de
 export const factCheckModelFor = (path: string): string => (LONG_PIECES.has(path) ? MODEL_CHECK_LONG : MODEL_HAIKU);
 
 const LIST_SYSTEM = `You are a newspaper fact-checker. For each numbered item, decide whether EVERYTHING it says is supported by its cited source text (facts, figures, names). Be strict: if any part is not stated in the source, it is unsupported. Call the check_items tool with one result per item.`;
+
+const tokens = (t: string) => t.toLowerCase().replace(/[“”‘’"']/g, "").match(/[\p{L}\p{N}$%.,-]+/gu)?.map((w) => w.replace(/[.,]+$/, "")) ?? [];
+// A little grammar is allowed when a clause is cut ("is" -> "was", "and"); a
+// new clause is not.
+const MAX_NEW_WORDS = 2;
+const onlyRemoves = (revisedSentence: string, originals: string[]) => {
+  const words = tokens(revisedSentence);
+  return originals.some((o) => {
+    const had = new Set(tokens(o));
+    return words.filter((w) => !had.has(w)).length <= MAX_NEW_WORDS;
+  });
+};
+
+/** The fact-check may only REMOVE. On the fourth paid run Haiku's revisions
+ *  added text ("…that would have shown up in diligence", a whole new sentence
+ *  about the glasses' light). Each revised sentence must be an original
+ *  sentence with words taken out (up to 2 new words for
+ *  grammar); any other sentence is dropped. Returns undefined if nothing is left. */
+export function removalOnly(original: DraftStory, revised: DraftStory): DraftStory | undefined {
+  const originals = original.paragraphs.flatMap(sentences);
+  const paragraphs = revised.paragraphs.map((p) => sentences(p).filter((x) => onlyRemoves(x, originals)).join(" ")).filter(Boolean);
+  if (!paragraphs.length) return undefined;
+  const dek = revised.dek && original.dek && onlyRemoves(revised.dek, [original.dek]) ? revised.dek : undefined;
+  return { ...revised, dek, paragraphs };
+}
 
 async function checkStory(s: DraftStory, byId: Map<string, SourceItem>, path: string): Promise<{ story: DraftStory; entry?: FactCheckEntry; usage: ApiCallUsage }> {
   const userText = [
@@ -74,8 +99,12 @@ async function checkStory(s: DraftStory, byId: Map<string, SourceItem>, path: st
   const r = toolInput<{ fullySupported: boolean; headline: string; dek: string; paragraphs: string[] }>(response, `factcheck:${path}`, [usage]);
   const paragraphs = r.paragraphs.map((p) => p.trim()).filter(Boolean);
   if (r.fullySupported || !paragraphs.length || !r.headline.trim()) return { story: s, usage };
-  const revised: DraftStory = { ...s, headline: r.headline.trim(), dek: r.dek.trim() || undefined, paragraphs };
+  const proposed: DraftStory = { ...s, headline: r.headline.trim(), dek: r.dek.trim() || undefined, paragraphs };
   const flat = (x: DraftStory) => [x.headline, x.dek, ...x.paragraphs].filter(Boolean).join(" | ");
+  const revised = removalOnly(s, proposed);
+  // Nothing of the original survived the remove-only rule: keep the original
+  // (already through the guards) and flag it in the audit rather than print added text.
+  if (!revised) return { story: s, entry: { path, kind: "revision-rejected", before: flat(s), after: flat(proposed) }, usage };
   return { story: revised, entry: { path, kind: "revised", before: flat(s), after: flat(revised) }, usage };
 }
 

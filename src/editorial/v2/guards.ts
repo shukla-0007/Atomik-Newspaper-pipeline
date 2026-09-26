@@ -1,6 +1,6 @@
 import type { SourceItem } from "../../types/index.js";
 import type { Draft, DraftBrief, DraftQuote, DraftStory } from "./write.js";
-import { EditorialStageError, hasUnprintableScript, isVerbatim, sentences, unsupportedFigures, wordCount } from "./shared.js";
+import { EditorialStageError, hasUnprintableScript, isVerbatim, sentences, textForModel, unsupportedFigures, wordCount } from "./shared.js";
 import type { ApiCallUsage } from "../../lib/usage.js";
 
 // Deterministic checks on the written draft — the "nothing invented" rules
@@ -79,7 +79,8 @@ export function applyGuards(
   // Figures are checked against what the source SAYS (title + text) — not the
   // header line the model also sees, whose date ("2026-09-25") would otherwise
   // make an invented "25%" look supported. (Found by the guards test.)
-  const said = (item: SourceItem) => `${item.title ?? ""}\n${item.text}`;
+  // (Capped as the models see it — a fact past the cap can't have come from the source.)
+  const said = (item: SourceItem) => `${item.title ?? ""}\n${textForModel(item)}`;
   const sourceText = (ids: string[]) => ids.map((id) => said(byId.get(id)!)).join("\n");
   // Outlets and X accounts in tonight's pool, with short forms ("BBC" for
   // "BBC World News", "Verge" for "The Verge"), for spotting a sentence that
@@ -128,7 +129,9 @@ export function applyGuards(
     if (ids.length < min || ids.length > max) return void log(path, "dropped", `needs ${min === max ? "exactly 1" : `${min}-${max}`} valid source(s), has ${ids.length}`, s.headline);
     if (ids.some((id) => !pageAllows(page, byId.get(id)!))) return void log(path, "dropped", `cites a source that doesn't belong on ${page}`, s.headline);
     // A bare title (Hacker News / YouTube links carry no text) is a one-liner, not a story.
-    if (!opt.multi && wordCount(byId.get(ids[0])!.text) < TITLE_ONLY_WORDS) return void log(path, "dropped", "source is only a title — brief material, not a story", s.headline);
+    // (The deep dive too: on the fourth paid run it was built from six bare YouTube titles and padded from upload dates.)
+    const bare = ids.find((id) => wordCount(byId.get(id)!.text) < TITLE_ONLY_WORDS);
+    if (bare) return void log(path, "dropped", `cites ${bare}, which is only a title — brief material, not a story`, s.headline);
     const reused = !opt.multi && reuse(ids[0], path);
     if (reused) return void log(path, "dropped", reused, s.headline);
     if (opt.exclude && ids.some((id) => opt.exclude!.includes(id))) return void log(path, "dropped", "cites the front lead's source (would re-tell the front page)", s.headline);
@@ -165,7 +168,7 @@ export function applyGuards(
       .filter(Boolean);
 
     // Never much longer than what the source says (a short post makes a short item).
-    const srcWords = ids.reduce((n, id) => n + wordCount(`${byId.get(id)!.title ?? ""} ${byId.get(id)!.text}`), 0);
+    const srcWords = ids.reduce((n, id) => n + wordCount(said(byId.get(id)!)), 0);
     // Leads: the source's length + a sentence — the lead's word target must never be met from elsewhere.
     const cap = opt.lead ? Math.max(40, srcWords + 15) : Math.max(40, Math.round(srcWords * 1.3) + 15);
     while (paragraphs.length && wordCount(paragraphs.join(" ")) > cap) {
