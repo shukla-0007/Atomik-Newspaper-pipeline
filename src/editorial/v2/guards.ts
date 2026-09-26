@@ -15,6 +15,12 @@ import type { ApiCallUsage } from "../../lib/usage.js";
 //   - the deep dive doesn't re-tell the front lead (may not cite its source)
 //   - a brief's bold run-in that only repeats the site/account name is removed
 //   - an item that's only a title (bare HN/YouTube link) can't be a story
+//   - a sentence naming an outlet or X account from a DIFFERENT item than the
+//     ones cited ("Separately, the BBC reports…" in a Verge story) is removed,
+//     unless the cited source itself names it (third paid run, 2026-09-26)
+//   - leads are capped at the source's length + 15 words (a short source
+//     can't be padded to the lead's target from elsewhere)
+//   - a sentence quoting text the feed cut off mid-word ("…reco…") is removed
 //   - every figure printed appears in the cited source; a prose sentence with
 //     an unsupported figure is removed, a list item with one is dropped
 //   - a story is never much longer than its source (sentences trimmed from the end)
@@ -75,6 +81,37 @@ export function applyGuards(
   // make an invented "25%" look supported. (Found by the guards test.)
   const said = (item: SourceItem) => `${item.title ?? ""}\n${item.text}`;
   const sourceText = (ids: string[]) => ids.map((id) => said(byId.get(id)!)).join("\n");
+  // Outlets and X accounts in tonight's pool, with short forms ("BBC" for
+  // "BBC World News", "Verge" for "The Verge"), for spotting a sentence that
+  // reports another item's news.
+  const esc = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const mentions = (text: string, name: string) => new RegExp(`${name.startsWith("@") ? "" : "\\b"}${esc(name)}\\b`, "i").test(text);
+  const poolNames = [
+    ...new Set(
+      [...byId.values()].flatMap((it) => {
+        if (it.source === "x") return it.author?.startsWith("@") ? [it.author] : [];
+        const pub = it.publication?.trim();
+        if (!pub || pub === "X") return [];
+        const bare = pub.replace(/^the\s+/i, "");
+        const first = bare.split(/\s+/)[0];
+        return [pub, bare, ...(/^[A-Z]{2,}$/.test(first) ? [first] : [])];
+      })
+    ),
+  ].filter((n) => n.replace(/^@/, "").length >= 3);
+  const ownText = (ids: string[]) => ids.map((id) => { const it = byId.get(id)!; return `${said(it)} ${it.publication ?? ""} ${it.author ?? ""}`; }).join("\n");
+  const foreignSource = (text: string, ids: string[]) => {
+    const own = ownText(ids);
+    return poolNames.find((n) => mentions(text, n) && !mentions(own, n));
+  };
+  // A feed summary cut off mid-word ("…from the copied reco…"): quoting its tail prints a broken word.
+  const quotesCutOff = (sentence: string, ids: string[]) => {
+    const tails = ids
+      .map((id) => byId.get(id)!.text.trimEnd())
+      .filter((t) => /(…|\.\.\.)$/.test(t))
+      .map((t) => t.replace(/(…|\.\.\.)$/, "").split(/\s+/).pop()!.toLowerCase());
+    return tails.length > 0 && [...sentence.matchAll(/([\p{L}\p{N}'’-]+)(…|\.\.\.)/gu)].some((m) => tails.includes(m[1].toLowerCase()));
+  };
+
   // Filled below, once cleanStory/cleanBrief exist: source id -> the slot that keeps it.
   const owner = new Map<string, string>();
   const reuse = (id: string, path: string) => {
@@ -84,7 +121,7 @@ export function applyGuards(
   };
 
   // Returns the cleaned story, or undefined if it can't be printed.
-  const cleanStory = (s: DraftStory | undefined, path: string, page: Page, opt: { multi?: boolean; exclude?: string[] } = {}): DraftStory | undefined => {
+  const cleanStory = (s: DraftStory | undefined, path: string, page: Page, opt: { multi?: boolean; exclude?: string[]; lead?: boolean } = {}): DraftStory | undefined => {
     if (!s) return undefined;
     const ids = [...new Set((s.sourceIds ?? []).filter((id) => byId.has(id)))];
     const [min, max] = opt.multi ? [1, 6] : [1, 1];
@@ -101,26 +138,36 @@ export function applyGuards(
     if (badHeadlineFigures.length) return void log(path, "dropped", `headline figure(s) not in the source: ${badHeadlineFigures.join(", ")}`, s.headline);
 
     let dek = s.dek;
-    if (dek && (hasUnprintableScript(dek) || unsupportedFigures(dek, src).length)) {
-      log(path, "sentence-removed", "dek had an unsupported figure or unprintable script", dek);
+    if (dek && (hasUnprintableScript(dek) || unsupportedFigures(dek, src).length || foreignSource(dek, ids))) {
+      log(path, "sentence-removed", "dek had an unsupported figure, another item's source, or unprintable script", dek);
       dek = undefined;
     }
     const paragraphs = s.paragraphs
-      .map((p) =>
-        sentences(p)
+      .map((p) => {
+        // Once a paragraph turns to another outlet's reporting, the sentences
+        // after it carry that report on without naming it — cut them too.
+        let turned: string | undefined;
+        return sentences(p)
           .filter((sent) => {
+            if (turned) return !log(path, "sentence-removed", `continues ${turned}'s report (not a cited source)`, sent);
             const bad = unsupportedFigures(sent, src);
+            const foreign = foreignSource(sent, ids);
+            if (foreign) turned = foreign;
+            const cutOff = quotesCutOff(sent, ids);
             if (bad.length) log(path, "sentence-removed", `figure(s) not in the source: ${bad.join(", ")}`, sent);
+            else if (foreign) log(path, "sentence-removed", `names ${foreign}, which isn't a cited source`, sent);
+            else if (cutOff) log(path, "sentence-removed", "quotes text the feed cut off mid-word", sent);
             else if (hasUnprintableScript(sent)) log(path, "sentence-removed", "script the fonts can't print", sent);
-            return !bad.length && !hasUnprintableScript(sent);
+            return !bad.length && !foreign && !cutOff && !hasUnprintableScript(sent);
           })
-          .join(" ")
-      )
+          .join(" ");
+      })
       .filter(Boolean);
 
     // Never much longer than what the source says (a short post makes a short item).
     const srcWords = ids.reduce((n, id) => n + wordCount(`${byId.get(id)!.title ?? ""} ${byId.get(id)!.text}`), 0);
-    const cap = Math.max(40, Math.round(srcWords * 1.3) + 15);
+    // Leads: the source's length + a sentence — the lead's word target must never be met from elsewhere.
+    const cap = opt.lead ? Math.max(40, srcWords + 15) : Math.max(40, Math.round(srcWords * 1.3) + 15);
     while (paragraphs.length && wordCount(paragraphs.join(" ")) > cap) {
       const last = sentences(paragraphs[paragraphs.length - 1]);
       const cut = last.pop()!;
@@ -143,6 +190,8 @@ export function applyGuards(
       b.lead = "";
     }
     const text = `${b.lead} ${b.text}`;
+    const foreign = foreignSource(text, [b.sourceId]);
+    if (foreign) return !log(path, "dropped", `names ${foreign}, which isn't the cited source`, b.text);
     const bad = unsupportedFigures(text, said(item));
     if (bad.length) return !log(path, "dropped", `figure(s) not in the source: ${bad.join(", ")}`, b.text);
     if (hasUnprintableScript(text)) return !log(path, "dropped", "script the fonts can't print", b.text);
@@ -157,6 +206,7 @@ export function applyGuards(
     if (!item) return void log(path, "dropped", "unknown source id", q.quote);
     if (!pageAllows(page, item)) return void log(path, "dropped", `source doesn't belong on ${page}`, q.quote);
     if (wordCount(q.quote) > 30) return void log(path, "dropped", "longer than 30 words", q.quote);
+    if (/(…|\.\.\.)\s*["”’']?\s*$/.test(q.quote)) return void log(path, "dropped", "ends in an ellipsis (cut-off text)", q.quote);
     if (hasUnprintableScript(q.quote)) return void log(path, "dropped", "script the fonts can't print", q.quote);
     if (!isVerbatim(q.quote, own)) return void log(path, "dropped", "not word for word in the source", q.quote);
     return q;
@@ -196,7 +246,7 @@ export function applyGuards(
   probing = false;
 
   const f = d.front;
-  f.lead = required(cleanStory(f.lead, "front.lead", "front"), "front.lead");
+  f.lead = required(cleanStory(f.lead, "front.lead", "front", { lead: true }), "front.lead");
   f.feed = f.feed.map((s, i) => cleanStory(s, `front.feed[${i}]`, "front")).filter((s): s is DraftStory => Boolean(s));
   f.anchor = cleanStory(f.anchor, "front.anchor", "front");
   f.wire = f.wire.filter((w, i) => {
@@ -228,7 +278,7 @@ export function applyGuards(
   for (const key of ["page2", "page3"] as const) {
     const p = d[key];
     const raw = p.lead;
-    const lead = cleanStory(p.lead, `${key}.lead`, key);
+    const lead = cleanStory(p.lead, `${key}.lead`, key, { lead: true });
     p.stories = p.stories.map((s, i) => cleanStory(s, `${key}.stories[${i}]`, key)).filter((s): s is DraftStory => Boolean(s));
     if (lead) p.lead = lead;
     else {

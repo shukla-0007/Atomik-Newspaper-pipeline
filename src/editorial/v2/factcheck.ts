@@ -1,9 +1,10 @@
 import type { SourceItem } from "../../types/index.js";
 import type { ApiCallUsage } from "../../lib/usage.js";
 import type { Draft, DraftBrief, DraftStory } from "./write.js";
-import { client, itemForModel, mapLimited, MODEL_HAIKU, toolInput, usageFrom } from "./shared.js";
+import { client, itemForModel, mapLimited, MODEL_CHECK_LONG, MODEL_HAIKU, toolInput, usageFrom } from "./shared.js";
 
-// Stage 3 — fact-check (Haiku). Every story is compared with its cited
+// Stage 3 — fact-check. The long pieces (front lead, page leads, deep dive)
+// are checked by Sonnet 5, everything else by Haiku. Every story is compared with its cited
 // source(s) and revised if anything is unsupported; short list items (wire,
 // stats, briefs, quick hits, takeaways, fun fact) are checked in one call per
 // module and DROPPED if unsupported — a one-liner isn't worth rewriting.
@@ -17,7 +18,17 @@ export interface FactCheckEntry {
   after?: string;
 }
 
-const STORY_SYSTEM = `You are a newspaper fact-checker. Compare the story with its cited source text. Every claim in the headline, dek and paragraphs must be supported by the source: facts, figures, names, attributions, and any connection drawn between things. The writer's own commentary is also unsupported — analysis, opinion, interpretation, "why it matters", predictions or implications that the source doesn't itself state: remove those sentences. If everything is supported, return it unchanged. If not, remove or soften ONLY the unsupported parts — never add new facts, never add words not needed to fix the problem. Call the fact_check tool.`;
+const STORY_SYSTEM = `You are a newspaper fact-checker. Compare the story with its cited source text, sentence by sentence. Every claim in the headline, dek and paragraphs must be supported by the cited source: facts, figures, names, attributions, and any connection drawn between things. In particular, these are UNSUPPORTED and must be removed:
+- a fact that isn't in the cited source text, even if it sounds true or comes from another outlet ("Separately, the BBC reports…" when the BBC item isn't cited);
+- with several cited sources, a fact attached to the wrong company, person or item (check each fact against the specific source it came from);
+- time spans, counts or dates the source doesn't state ("in two days", "four rounds");
+- links drawn between separate items ("in the same direction", "part of a trend") unless a source states the link;
+- the writer's own commentary — analysis, opinion, interpretation, "why it matters", predictions or implications the source doesn't itself state.
+If everything is supported, return it unchanged. If not, remove or soften ONLY the unsupported parts — never add new facts, never add words not needed to fix the problem. Call the fact_check tool.`;
+
+// The long pieces get the stronger checker (user decision, 2026-09-26).
+const LONG_PIECES = new Set(["front.lead", "page2.lead", "page3.lead", "page4.deepDive"]);
+export const factCheckModelFor = (path: string): string => (LONG_PIECES.has(path) ? MODEL_CHECK_LONG : MODEL_HAIKU);
 
 const LIST_SYSTEM = `You are a newspaper fact-checker. For each numbered item, decide whether EVERYTHING it says is supported by its cited source text (facts, figures, names). Be strict: if any part is not stated in the source, it is unsupported. Call the check_items tool with one result per item.`;
 
@@ -31,9 +42,12 @@ async function checkStory(s: DraftStory, byId: Map<string, SourceItem>, path: st
     `Cited source text:`,
     ...s.sourceIds.map((id) => itemForModel(byId.get(id)!)),
   ].filter(Boolean).join("\n");
-  const response = await client().messages.create({
-    model: MODEL_HAIKU,
-    max_tokens: 4096,
+  const model = factCheckModelFor(path);
+  // Streamed: Sonnet 5 thinks by default (adaptive), and thinking counts
+  // against max_tokens, so its ceiling is higher than Haiku's.
+  const response = await client().messages.stream({
+    model,
+    max_tokens: model === MODEL_HAIKU ? 4096 : 16000,
     system: [{ type: "text", text: STORY_SYSTEM, cache_control: { type: "ephemeral" } }],
     messages: [{ role: "user", content: userText }],
     tools: [
@@ -55,8 +69,8 @@ async function checkStory(s: DraftStory, byId: Map<string, SourceItem>, path: st
       },
     ],
     tool_choice: { type: "tool", name: "fact_check" },
-  });
-  const usage = usageFrom(`factcheck:${path}`, MODEL_HAIKU, response);
+  }).finalMessage();
+  const usage = usageFrom(`factcheck:${path}`, model, response);
   const r = toolInput<{ fullySupported: boolean; headline: string; dek: string; paragraphs: string[] }>(response, `factcheck:${path}`, [usage]);
   const paragraphs = r.paragraphs.map((p) => p.trim()).filter(Boolean);
   if (r.fullySupported || !paragraphs.length || !r.headline.trim()) return { story: s, usage };

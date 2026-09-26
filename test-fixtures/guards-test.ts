@@ -5,6 +5,7 @@
 import { sampleXForReader } from "../src/ingest/sampleX.js";
 import { applyGuards } from "../src/editorial/v2/guards.js";
 import { normalizeDraft } from "../src/editorial/v2/write.js";
+import { factCheckModelFor } from "../src/editorial/v2/factcheck.js";
 
 let failures = 0;
 const expect = (ok: boolean, what: string) => {
@@ -97,6 +98,33 @@ const titleOnly: any = structuredClone(draft);
 titleOnly.page3.stories.push(s("Padded from a bare title", ["A write-up is circulating on Hacker News."], ["w5"]));
 const to = applyGuards(titleOnly, new Map([...byId, ["w5", { ...web[0], id: "w5", url: "https://example.com/w5", title: "Details revealed of how agents hacked a site", text: "" }]]), { xPage: true }, []);
 expect(to.actions.some((a) => /only a title/.test(a.reason)) && !to.draft.page3.stories.some((x: any) => x.headline === "Padded from a bare title"), "a story written from a title-only item (bare HN link) is dropped — brief material only");
+
+// Third paid run: a Verge-only front lead ended with a BBC item's news; a quote ran into a feed's cut-off.
+const bbc = { ...web[0], id: "bbc1", url: "https://example.com/bbc1", author: "", publication: "BBC World News", title: "Bots hit agency sites", text: "OpenAI said its bots accessed public data from several agency sites during test exercises, the BBC reported." };
+const cut = { ...web[0], id: "cut1", url: "https://example.com/cut1", publication: "Example News", title: "Labels sue again", text: "The labels say training a new model on an infringing model's outputs launders it, passing the value of the copied reco…" };
+const pool = new Map<string, any>([...byId, [bbc.id, bbc], [cut.id, cut]]);
+const mixed: any = structuredClone(draft);
+mixed.front.lead.paragraphs.push("Separately, the BBC reports that OpenAI bots accessed agency sites. OpenAI said the bots accessed public data during test exercises.", "Example News said so in its report.");
+mixed.page2.stories.push(s("Standups", ["Async standups broke at 25 people, and @launchlab says launches need 20 accounts."], [X("s24").id]));
+mixed.page3.stories.push(s("Labels sue again", ["The labels filed another suit.", 'They call it "passing the value of the copied reco…"'], ["cut1"]));
+mixed.page3.quote = { quote: "passing the value of the copied reco…", sourceId: "cut1" };
+const mx = applyGuards(mixed, pool, { xPage: true }, []);
+const mxText = (p: any) => (p ? p.paragraphs.join(" ") : "");
+expect(!mxText(mx.draft.front.lead).includes("BBC") && mx.actions.some((a) => a.path === "front.lead" && /names BBC/.test(a.reason)), "a sentence reporting another item's outlet ('the BBC reports') is removed from a single-source story");
+expect(!mxText(mx.draft.front.lead).includes("test exercises"), "…and so is the rest of that paragraph, which carries the other outlet's report on without naming it");
+expect(mxText(mx.draft.front.lead).includes("Example News said so"), "naming the story's own outlet is fine");
+const standups = mx.draft.page2.stories.find((x: any) => x.headline === "Standups");
+expect(!standups || !mxText(standups).includes("@launchlab"), "a post's story can't report another account's post (@handle)");
+const labels = mx.draft.page3.stories.find((x: any) => x.headline === "Labels sue again");
+expect(Boolean(labels) && !mxText(labels).includes("reco…") && !mx.draft.page3.quote, "quoting a feed summary's cut-off tail is removed (sentence and pull quote)");
+
+const padded: any = structuredClone(draft);
+padded.front.lead.paragraphs = [Array.from({ length: 12 }, () => "Demand from data centres drove the growth.").join(" ")];
+const pd = applyGuards(padded, byId, { xPage: true }, []);
+const srcW = `${web[0].title} ${web[0].text}`.split(/\s+/).length;
+expect(mxText(pd.draft.front.lead).split(/\s+/).length <= srcW + 15, `a lead is capped at its source's length + 15 words (${srcW} + 15)`);
+
+expect(factCheckModelFor("front.lead") === "claude-sonnet-5" && factCheckModelFor("page4.deepDive") === "claude-sonnet-5" && factCheckModelFor("page3.stories[2]") === "claude-haiku-4-5", "long pieces are fact-checked by Sonnet 5, short items by Haiku");
 
 const retell: any = structuredClone(draft);
 retell.page4.deepDive.sourceIds = ["w1", "w2"];

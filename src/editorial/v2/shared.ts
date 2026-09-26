@@ -9,6 +9,10 @@ import type { ApiCallUsage } from "../../lib/usage.js";
 // Haiku 4.5 selects and fact-checks.
 export const MODEL_HAIKU = "claude-haiku-4-5";
 export const MODEL_WRITE = "claude-opus-5";
+// Fact-checks the long pieces (front lead, page leads, deep dive). Haiku missed
+// a cross-source insertion and a misattribution in them on the third paid run
+// (2026-09-26); the user chose Sonnet 5 for these ~4 calls per paper.
+export const MODEL_CHECK_LONG = "claude-sonnet-5";
 
 let _client: Anthropic | undefined;
 export function client(): Anthropic {

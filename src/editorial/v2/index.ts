@@ -13,7 +13,8 @@ import { EditorialStageError, wordCount } from "./shared.js";
 // The AI editorial stage for the Atomik News layout:
 //   select (Haiku, skipped for small pools) -> write (Opus 5, whole paper) ->
 //   guards (code, lenient) -> refill (Opus 5, only the slots left short, only
-//   when worth a call) -> guards (strict) -> fact-check (Haiku) -> guards
+//   when worth a call) -> guards (strict) -> fact-check (Haiku; Sonnet 5 for
+//   the front lead, page leads and deep dive) -> guards
 //   again -> assemble the Paper.
 // Everything the model doesn't need to decide — page labels, source lines,
 // quote attributions, masthead, feedback box — is set here in code from the
@@ -44,7 +45,8 @@ function assemble(d: Draft, byId: Map<string, SourceItem>, reader: Reader, opts:
     return { quote: q.quote, attribution: attribution(item), url: item.url, sourceIds: [q.sourceId] };
   };
   const leadSource = d.front.lead.sourceIds;
-  const deepSources = d.page4.deepDive.sourceIds.map((id) => sourceLineFor(byId.get(id)!));
+  // One entry per outlet/account: two posts from the same account list it once.
+  const deepSources = d.page4.deepDive.sourceIds.map((id) => sourceLineFor(byId.get(id)!)).filter((s, i, all) => all.findIndex((x) => x.label === s.label) === i);
   const p2 = quote(d.page2.quote);
   const p3 = quote(d.page3.quote);
   const ad = quote(d.front.adQuote);

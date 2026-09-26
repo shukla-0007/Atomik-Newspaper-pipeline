@@ -181,6 +181,7 @@ export const ACCURACY_RULES = `ACCURACY — these rules are absolute:
 3. Never state or imply a connection (cause, timing, theme) between separate items unless one of them states it. In the deep dive, present each item's facts side by side.
 4. A story is never longer than its source supports. From a short post, write a short item. Never pad, never add context that isn't there. REPORT, DON'T ANALYSE: no commentary, opinion, interpretation, "why it matters", predictions or implications of your own ("the framing matters because…", "if a court accepts it…", "that's the interesting part for…") — only what the source itself says. A length target is a maximum, never a reason to add analysis; if the source runs out, stop.
 4b. An item that is only a title (little or no text, e.g. a bare Hacker News or YouTube link) goes in a one-line brief or quick hit — never a story.
+4c. A single-source story never mentions another item's outlet or account ("Separately, the BBC reports…") — that item gets its own slot. Never quote words a feed summary cuts off mid-word ("…").
 5. Figures — in stats, the VC wire and prose — must appear in the cited source as the same number. Stats and wire items only where a source states them; fewer is fine, none is fine.
 6. Quotes (page2.quote, page3.quote, front.adQuote) are copied word for word from the cited item's text: an exact substring, no edits, no ellipses, at most 30 words. If nothing fits, omit the quote.
 7. Write in English. Never reproduce text in non-Latin scripts; if a source isn't in English, report what it says in English, and don't quote it.
@@ -210,10 +211,10 @@ PLACEMENT:
 - front.shortVersion: 4-8 short takeaways drawn only from the front lead's source.
 - front.wire: funding rounds and similar deals stated in the sources (company, amount, round, investors).
 - front.stats: striking numbers stated in the sources.
-- page4.deepDive: the topic with the most substance across 2-6 items genuinely about the same thing. It must NOT use the front lead's item or re-tell the front lead — pick a different topic.
+- page4.deepDive: the topic with the most substance across 2-6 items genuinely about the same thing. It must NOT use the front lead's item or re-tell the front lead — pick a different topic. Build it mainly from items NOT printed elsewhere in the paper; don't re-tell stories that already run on pages 1-3. Attribute every fact to the right company and item.
 
 LENGTHS (the layout's measured capacity; exceeding it only means text gets cut):
-- front.lead: ${CAPACITY.frontLead} words (when the source supports it); headline at most 55 characters; dek at most 140 characters.
+- front.lead: ${CAPACITY.frontLead} words when its source supports it — a lead is never longer than its source plus one sentence, so choose an item with enough substance; headline at most 55 characters; dek at most 140 characters.
 - front.feed: 3 stories, 30-40 words each, headlines at most 45 characters.
 - front.wire: up to 8 items; note at most 14 words; meta at most 40 characters.
 - front.stats: up to 4; value at most 8 characters; label at most 24; note at most 32.
