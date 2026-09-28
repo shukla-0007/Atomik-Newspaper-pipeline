@@ -46,7 +46,7 @@ function allows(page: Page, item: SourceItem, xPage: boolean): boolean {
 export function usedSourceIds(d: Draft, missing: RequiredSlot[] = []): Set<string> {
   const used = new Set<string>();
   const add = (ids: string[] | undefined) => ids?.forEach((id) => used.add(id));
-  add(d.front.lead.sourceIds);
+  if (!missing.includes("front.lead")) add(d.front.lead.sourceIds);
   d.front.feed.forEach((s) => add(s.sourceIds));
   add(d.front.anchor?.sourceIds);
   d.front.inBrief.forEach((b) => used.add(b.sourceId));
@@ -82,12 +82,18 @@ export function findGaps(d: Draft, missing: RequiredSlot[], items: SourceItem[],
   // Front page. A short lead (its source couldn't support more — the ninth paid
   // run's was cut to 55 words) is replaced when a substantial unused item could
   // lead instead; the old lead moves to the top of the feed.
-  const newFrontLead = storyWords(d.front.lead) < 100 && eligible("front").some((i) => itemWords(i) >= 150);
+  // A lead that can't print at all (the tenth paid run's cited three short
+  // items) is simply replaced.
+  const frontMissing = missing.includes("front.lead");
+  const newFrontLead = frontMissing
+    ? eligible("front").some((i) => wordCount(i.text) >= TITLE_ONLY_WORDS)
+    : storyWords(d.front.lead) < 100 && eligible("front").some((i) => itemWords(i) >= 150);
   if (newFrontLead) {
-    gaps.push({ slot: "front.lead", count: 1, why: `the lead is only ${storyWords(d.front.lead)} words; the current lead moves to the top of the feed` });
+    const why = frontMissing ? "the drafted lead couldn't be printed" : `the lead is only ${storyWords(d.front.lead)} words; the current lead moves to the top of the feed`;
+    gaps.push({ slot: "front.lead", count: 1, why });
     worthCalling = true;
   }
-  want("front.feed", d.front.feed.length + (newFrontLead ? 1 : 0), 3, 0, 1);
+  want("front.feed", d.front.feed.length + (newFrontLead && !frontMissing ? 1 : 0), 3, 0, 1);
   if (!d.front.anchor) want("front.anchor", 0, 1, 0, 1);
   want("front.inBrief", d.front.inBrief.length, 4, 1, 2);
 
@@ -145,6 +151,25 @@ export function promoteToDeepDive(d: Draft): Draft | undefined {
   const list = [out.page4.stories, out.page3.stories, out.page2.stories][at];
   const [story] = list.splice(best.i, 1);
   out.page4.deepDive = { ...story, kicker: "Deep dive" };
+  return out;
+}
+
+/** Last resort for the front lead, used only when neither the writer nor
+ *  refill produced one that passes the guards: the longer of the page 2 and
+ *  page 3 leads moves to the front (never one whose source is in the deep
+ *  dive), and that page's first story becomes its lead. The short version,
+ *  written for the lead that couldn't print, is cleared. Returns undefined if
+ *  no page lead can move. */
+export function promoteToFrontLead(d: Draft): Draft | undefined {
+  const deep = new Set(d.page4.deepDive.sourceIds);
+  const pick = (["page2", "page3"] as const)
+    .filter((k) => d[k].stories.length > 0 && !d[k].lead.sourceIds.some((id) => deep.has(id)))
+    .sort((a, b) => storyWords(d[b].lead) - storyWords(d[a].lead))[0];
+  if (!pick) return undefined;
+  const out: Draft = structuredClone(d);
+  out.front.lead = { ...out[pick].lead, kicker: out[pick].lead.kicker };
+  out[pick].lead = out[pick].stories.shift()!;
+  out.front.shortVersion = { title: "", items: [] };
   return out;
 }
 
@@ -217,8 +242,9 @@ export function refillPrompt(reader: Reader, d: Draft, missing: RequiredSlot[], 
   const frontLeadIds = new Set(d.front.lead.sourceIds);
   const alreadyIn = deepDiveGap ? items.filter((i) => used.has(i.id) && !frontLeadIds.has(i.id)) : [];
 
+  const frontMissing = missing.includes("front.lead");
   const headlines = [
-    d.front.lead.headline,
+    frontMissing ? undefined : d.front.lead.headline,
     ...d.front.feed.map((s) => s.headline),
     d.front.anchor?.headline,
     ...(["page2", "page3"] as const).flatMap((k) => [missing.includes(`${k}.lead`) ? undefined : d[k].lead.headline, ...d[k].stories.map((s) => s.headline)]),
@@ -247,7 +273,7 @@ export function refillPrompt(reader: Reader, d: Draft, missing: RequiredSlot[], 
     `ALREADY IN TONIGHT'S PAPER — don't repeat these topics, companies or people:`,
     ...headlines.map((h) => `- ${h}`),
     ...alsoPrinted.map((h) => `- ${h}`),
-    `The front lead is "${d.front.lead.headline}" [${d.front.lead.sourceIds.join(", ")}] — the deep dive must not use its item or topic.`,
+    frontMissing ? `The drafted front lead couldn't be printed — write a new one.` : `The front lead is "${d.front.lead.headline}" [${d.front.lead.sourceIds.join(", ")}] — the deep dive must not use its item or topic.`,
     ...(missing.includes("page4.deepDive") ? [] : [`The deep dive is "${d.page4.deepDive.headline}".`]),
     ``,
     `=== AVAILABLE ITEMS (${available.length}) ===`,
@@ -334,9 +360,10 @@ export function mergeRefill(d0: Draft, missing: RequiredSlot[], gaps: Gap[], out
     if (!take(s.slot, story.headline, story.sourceIds)) continue;
     switch (s.slot) {
       case "front.lead": {
-        // The old lead becomes the top feed story; the short version is
-        // rewritten for the new lead (it may only draw on the lead's item).
-        d.front.feed.unshift(d.front.lead);
+        // A short old lead becomes the top feed story (one that couldn't print
+        // is dropped); the short version is rewritten for the new lead (it may
+        // only draw on the lead's item).
+        if (!missing.includes("front.lead")) d.front.feed.unshift(d.front.lead);
         d.front.lead = story;
         d.front.shortVersion = { title: "", items: (out.frontTakeaways ?? []).map((t) => t.trim()).filter(Boolean) };
         break;

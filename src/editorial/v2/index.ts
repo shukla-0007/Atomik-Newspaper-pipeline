@@ -8,7 +8,7 @@ import { candidatesFor, selectItems } from "./select.js";
 import { writePaper, writeWithRetry, type Draft, type DraftBrief, type DraftStory } from "./write.js";
 import { applyGuards } from "./guards.js";
 import { factCheckDraft } from "./factcheck.js";
-import { findGaps, mergeRefill, promoteToDeepDive, refillDraft } from "./refill.js";
+import { findGaps, mergeRefill, promoteToDeepDive, promoteToFrontLead, refillDraft } from "./refill.js";
 import { EditorialStageError, wordCount } from "./shared.js";
 
 // The AI editorial stage for the Atomik News layout:
@@ -155,18 +155,28 @@ export async function buildAIPaper(reader: Reader, items: SourceItem[], opts: { 
         console.warn(`refill failed (${String(err)}) — printing with the gaps`);
       }
     }
-    // Still no printable deep dive after refill: promote the longest written
-    // story rather than lose the whole paper to the fallback edition.
+    // Still no printable front lead or deep dive after refill: promote a
+    // written story rather than lose the whole paper to the fallback edition —
+    // a page 2/3 lead to the front, the longest story to the deep dive.
     const recheck = applyGuards(refilled, byId, { xPage, lenient: true }, usage);
     debug.guardsAfterRefill = recheck.actions;
-    if (recheck.missing.includes("page4.deepDive")) {
-      const promoted = promoteToDeepDive(recheck.draft);
+    let promoted: Draft | undefined;
+    if (recheck.missing.includes("front.lead")) {
+      promoted = promoteToFrontLead(recheck.draft);
       if (promoted) {
-        refilled = promoted;
-        refillAudit.push({ stage: "deep-dive-promoted", headline: promoted.page4.deepDive.headline, sourceIds: promoted.page4.deepDive.sourceIds });
-        console.warn(`deep dive: none printable after refill — promoted "${promoted.page4.deepDive.headline}"`);
+        refillAudit.push({ stage: "front-lead-promoted", headline: promoted.front.lead.headline, sourceIds: promoted.front.lead.sourceIds });
+        console.warn(`front lead: none printable after refill — promoted "${promoted.front.lead.headline}"`);
       }
     }
+    if (recheck.missing.includes("page4.deepDive")) {
+      const next = promoteToDeepDive(promoted ?? recheck.draft);
+      if (next) {
+        promoted = next;
+        refillAudit.push({ stage: "deep-dive-promoted", headline: next.page4.deepDive.headline, sourceIds: next.page4.deepDive.sourceIds });
+        console.warn(`deep dive: none printable after refill — promoted "${next.page4.deepDive.headline}"`);
+      }
+    }
+    if (promoted) refilled = promoted;
     const first = applyGuards(refilled, byId, { xPage }, usage);
     const checked = await factCheckDraft(first.draft, byId);
     usage.push(...checked.usage);

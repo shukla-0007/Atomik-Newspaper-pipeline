@@ -47,7 +47,7 @@ export interface GuardAction {
 
 type Page = "front" | "page2" | "page3" | "page4";
 /** Slots the lenient pass may leave for refill.ts instead of failing. */
-export type RequiredSlot = "page2.lead" | "page3.lead" | "page4.deepDive";
+export type RequiredSlot = "front.lead" | "page2.lead" | "page3.lead" | "page4.deepDive";
 
 // "cafecapital", "@cafecapital", "Hacker News", "Show HN": names of where the
 // item came from, not what it's about — the source line already says that.
@@ -230,7 +230,7 @@ export function applyGuards(
 
   const required = (s: DraftStory | undefined, path: string, raw?: DraftStory): DraftStory => {
     if (s) return s;
-    if (opts.lenient && raw && path !== "front.lead") {
+    if (opts.lenient && raw) {
       // Left as drafted, for refill.ts to replace; the strict pass enforces it.
       missing.push(path as RequiredSlot);
       return raw;
@@ -262,7 +262,7 @@ export function applyGuards(
   probing = false;
 
   const f = d.front;
-  f.lead = required(cleanStory(f.lead, "front.lead", "front", { lead: true }), "front.lead");
+  f.lead = required(cleanStory(f.lead, "front.lead", "front", { lead: true }), "front.lead", f.lead);
   f.feed = f.feed.map((s, i) => cleanStory(s, `front.feed[${i}]`, "front")).filter((s): s is DraftStory => Boolean(s));
   f.anchor = cleanStory(f.anchor, "front.anchor", "front");
   f.wire = f.wire.filter((w, i) => {

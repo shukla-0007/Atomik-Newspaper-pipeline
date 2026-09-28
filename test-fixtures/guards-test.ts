@@ -183,6 +183,13 @@ try {
 }
 const retellLenient = applyGuards(retell, byId, { xPage: true, lenient: true }, []);
 expect(retellThrew && retellLenient.missing.includes("page4.deepDive"), "a deep dive citing the front lead's source can't print: strict fails, lenient leaves it for refill");
+// Tenth paid run (2026-09-28): the writer built the front lead from three short items.
+const roundup = structuredClone(draft);
+roundup.front.lead = s("Three items, one lead", ["The chipmaker reported $4.2 billion in quarterly revenue.", "The city opened a startup visa desk."], ["w1", "w2", "w3"]);
+let roundupThrew = false;
+try { applyGuards(structuredClone(roundup), byId, { xPage: true }, []); } catch { roundupThrew = true; }
+const roundupLenient = applyGuards(roundup, byId, { xPage: true, lenient: true }, []);
+expect(roundupThrew && roundupLenient.missing.includes("front.lead"), "a front lead citing several items can't print: strict fails, lenient leaves it for refill (was: the whole paper fell back)");
 
 // Shape check on the write tool's (non-strict) input.
 const st = (h: string, id = "w1") => ({ kicker: "", headline: h, paragraphs: ["P."], sourceIds: [id] });

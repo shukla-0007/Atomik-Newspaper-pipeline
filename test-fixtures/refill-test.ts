@@ -3,7 +3,7 @@
 // output is hand-built). Run: npm run test:refill
 import type { SourceItem } from "../src/types/index.js";
 import type { Draft, DraftStory } from "../src/editorial/v2/write.js";
-import { findGaps, mergeRefill, promoteToDeepDive, refillPrompt, usedSourceIds, type RefillOutput } from "../src/editorial/v2/refill.js";
+import { findGaps, mergeRefill, promoteToDeepDive, promoteToFrontLead, refillPrompt, usedSourceIds, type RefillOutput } from "../src/editorial/v2/refill.js";
 
 let failures = 0;
 const expect = (ok: boolean, what: string) => {
@@ -109,6 +109,33 @@ shown.front.stats = [{ label: "Instinct valuation", value: "$10B", note: "", sou
 shown.page3.quickHits = [{ lead: "Modulate", text: "raises $25M for voice models", sourceId: "w7" }];
 const prompt = refillPrompt({ readerCode: "R000", name: "T", plusAddress: "", timeZone: "Asia/Kolkata", interests: [], topicsToSkip: [], tone: "plain", youtubeChannelIds: [] }, shown, [], gaps, items, { xPage: true });
 expect(["VC wire: SiMa.ai — $150M", "Stat: Instinct valuation — $10B", "Brief: Modulate raises $25M for voice models", "- Front lead"].every((t) => prompt.includes(t)), "refill is shown the VC wire, stats and briefs already printed, as well as the headlines");
+
+// A front lead that couldn't print at all (tenth paid run: it cited three short items).
+const noFront: Draft = structuredClone(draft);
+noFront.front.lead = st("Unprintable roundup", ["w5", "w6", "w7"], 120);
+expect(!usedSourceIds(noFront, ["front.lead"]).has("w5"), "usedSourceIds: an unprintable front lead's items are free for refill");
+const nf = findGaps(noFront, ["front.lead"], items, { xPage: true });
+expect(nf.worthCalling && nf.gaps.find((g) => g.slot === "front.lead")?.why === "the drafted lead couldn't be printed", "an unprintable front lead gets a replacement requested");
+const nfm = mergeRefill(noFront, ["front.lead"], nf.gaps, { stories: [{ slot: "front.lead", kicker: "", headline: "Replacement lead", dek: "", paragraphs: ["Text."], sourceIds: ["w4"] }], briefs: [], frontTakeaways: ["a", "b", "c"] }, items).draft;
+expect(nfm.front.lead.headline === "Replacement lead" && !nfm.front.feed.some((f) => f.headline === "Unprintable roundup"), "the replacement takes the slot; the unprintable lead isn't moved to the feed");
+expect(refillPrompt({ readerCode: "R000", name: "T", plusAddress: "", timeZone: "", interests: [], topicsToSkip: [], tone: "", youtubeChannelIds: [] }, noFront, ["front.lead"], nf.gaps, items, { xPage: true }).includes("couldn't be printed — write a new one") , "refill is told the front lead must be rewritten");
+
+// Last resort: a page lead moves to the front.
+const pf: Draft = structuredClone(draft);
+pf.page2.lead = st("Short P2 lead", ["x2"], 40);
+pf.page2.stories = [st("P2 story", ["x1"])];
+pf.page3.lead = st("Long P3 lead", ["w3"], 260);
+pf.page3.stories = [st("P3 story", ["w5"]), st("P3 story 2", ["w6"])];
+pf.front.shortVersion = { title: "Old", items: ["a", "b", "c"] };
+const pfr = promoteToFrontLead(pf);
+expect(pfr?.front.lead.headline === "Long P3 lead" && pfr.page3.lead.headline === "P3 story" && pfr.page3.stories.length === 1 && pfr.front.shortVersion.items.length === 0, "promoteToFrontLead: the longer page lead moves up, its page's first story becomes its lead, the stale short version is cleared");
+const inDeep: Draft = structuredClone(pf);
+inDeep.page4.deepDive = st("Deep", ["w3", "w4"], 440);
+expect(promoteToFrontLead(inDeep)?.front.lead.headline === "Short P2 lead", "promoteToFrontLead: never a page lead whose item is in the deep dive");
+const nothing: Draft = structuredClone(pf);
+nothing.page2.stories = [];
+nothing.page3.stories = [];
+expect(promoteToFrontLead(nothing) === undefined, "promoteToFrontLead: a page with no story to take its place keeps its lead -> undefined (the paper falls back)");
 
 console.log(failures ? `\n${failures} refill test(s) FAILED` : "\nall refill tests passed");
 if (failures) process.exitCode = 1;
