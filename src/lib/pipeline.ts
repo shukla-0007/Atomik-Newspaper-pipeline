@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { PDFDocument } from "pdf-lib";
 import type { CheckResult, FactCheckStats, Reader, SourceItem } from "../types/index.js";
@@ -146,6 +146,8 @@ export async function runPipelineForReader(reader: Reader, options: PipelineOpti
       factCheck = r.factCheck;
       factCheckAudit = r.factCheckAudit;
       if (r.debug) await writeFile(path.join(outDir, `${date}-${reader.readerCode}-editorial-debug.json`), JSON.stringify(r.debug, null, 2)).catch(() => {});
+      // An earlier failed run for the same date mustn't look like this one's.
+      await rm(path.join(outDir, `${date}-${reader.readerCode}-editorial-failure.json`), { force: true }).catch(() => {});
       apiUsage = r.usage;
     } else {
       paper = buildMockPaper(reader, items, { date, issueNumber, fallback: false });

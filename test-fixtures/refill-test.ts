@@ -3,7 +3,7 @@
 // output is hand-built). Run: npm run test:refill
 import type { SourceItem } from "../src/types/index.js";
 import type { Draft, DraftStory } from "../src/editorial/v2/write.js";
-import { findGaps, mergeRefill, promoteToDeepDive, usedSourceIds, type RefillOutput } from "../src/editorial/v2/refill.js";
+import { findGaps, mergeRefill, promoteToDeepDive, refillPrompt, usedSourceIds, type RefillOutput } from "../src/editorial/v2/refill.js";
 
 let failures = 0;
 const expect = (ok: boolean, what: string) => {
@@ -89,6 +89,26 @@ promo.page4.stories = [st("From the front lead's source", ["w1"], 80)];
 const pr = promoteToDeepDive(promo);
 expect(pr?.page4.deepDive.headline === "Longest" && pr.page4.deepDive.kicker === "Deep dive" && pr.page3.stories.length === 1, "the longest written story on pages 2-4 moves into the deep-dive slot (and leaves its page)");
 expect(promoteToDeepDive({ ...structuredClone(draft), page2: { ...draft.page2, stories: [] }, page3: { ...draft.page3, stories: [] }, page4: { ...draft.page4, stories: [st("Front source only", ["w1"])] } }) === undefined, "never a story from the front lead's source; nothing to promote -> undefined (the paper falls back)");
+
+// A thin front lead (ninth paid run, 2026-09-28: cut to 55 words from a 44-word item).
+const thinFront: Draft = structuredClone(draft);
+thinFront.front.lead = st("Thin front lead", ["w1"], 55);
+thinFront.front.shortVersion = { title: "Old lead in brief", items: ["a", "b", "c", "d"] };
+const tf = findGaps(thinFront, [], items, { xPage: true });
+expect(tf.worthCalling && tf.gaps.find((g) => g.slot === "front.lead")?.count === 1, "a front lead under 100 words gets a new one requested when a substantial unused item exists");
+expect(!findGaps(thinFront, [], items.filter((i) => i.id !== "w4"), { xPage: true }).gaps.some((g) => g.slot === "front.lead"), "no new front lead requested when no unused item could fill one");
+const tfOut: RefillOutput = { stories: [{ slot: "front.lead", kicker: "", headline: "Substantial new lead", dek: "", paragraphs: ["Long text."], sourceIds: ["w4"] }], briefs: [], frontTakeaways: ["One.", "Two.", "Three.", "Four."] };
+const tfm = mergeRefill(thinFront, [], tf.gaps, tfOut, items).draft;
+expect(tfm.front.lead.headline === "Substantial new lead" && tfm.front.feed[0]?.headline === "Thin front lead", "the new front lead goes on top; the thin one moves to the top of the feed");
+expect(tfm.front.shortVersion.items.join() === "One.,Two.,Three.,Four." && tfm.front.shortVersion.title === "", "the short version is replaced with takeaways from the new lead's item");
+
+// What refill is shown: the whole paper, not only headlines (ninth paid run: it repeated three VC-wire companies).
+const shown: Draft = structuredClone(draft);
+shown.front.wire = [{ company: "SiMa.ai", amount: "$150M", meta: "Series C", note: "", sourceId: "w5" }];
+shown.front.stats = [{ label: "Instinct valuation", value: "$10B", note: "", sourceId: "w6" }];
+shown.page3.quickHits = [{ lead: "Modulate", text: "raises $25M for voice models", sourceId: "w7" }];
+const prompt = refillPrompt({ readerCode: "R000", name: "T", plusAddress: "", timeZone: "Asia/Kolkata", interests: [], topicsToSkip: [], tone: "plain", youtubeChannelIds: [] }, shown, [], gaps, items, { xPage: true });
+expect(["VC wire: SiMa.ai — $150M", "Stat: Instinct valuation — $10B", "Brief: Modulate raises $25M for voice models", "- Front lead"].every((t) => prompt.includes(t)), "refill is shown the VC wire, stats and briefs already printed, as well as the headlines");
 
 console.log(failures ? `\n${failures} refill test(s) FAILED` : "\nall refill tests passed");
 if (failures) process.exitCode = 1;

@@ -3,10 +3,10 @@
 // that each one is caught and that correctly-sourced content survives.
 // Free — no API calls. Run: npm run test:guards
 import { sampleXForReader } from "../src/ingest/sampleX.js";
-import { applyGuards } from "../src/editorial/v2/guards.js";
+import { applyGuards, PROFANITY } from "../src/editorial/v2/guards.js";
 import { jsonProblems, normalizeDraft, UnusableWriteError, writeWithRetry } from "../src/editorial/v2/write.js";
 import { factCheckModelFor, removalOnly } from "../src/editorial/v2/factcheck.js";
-import { EditorialStageError, itemForModel, MAX_ITEM_WORDS, textForModel } from "../src/editorial/v2/shared.js";
+import { EditorialStageError, itemForModel, MAX_ITEM_WORDS, textForModel, wordCount } from "../src/editorial/v2/shared.js";
 
 let failures = 0;
 const expect = (ok: boolean, what: string) => {
@@ -55,7 +55,7 @@ const draft: any = {
     quickHits: [{ lead: X("s15").author.slice(1), text: "Relay made multi-file refactors generally available", sourceId: X("s15").id }], // run-in = the account name
   },
   page3: { lead: s("Visa desk opens with 99 staff", ["The city opened a startup visa desk that processes founder applications in 30 days."], ["w2"]), stories: [s("Chip demand from data centres", ["Its CEO said demand from data centres drove the growth."], ["w1"]), s("Database hits 1.0", ["An open-source database released version 1.0 after four years, with 120 contributors."], ["w3"])], quickHits: [] },
-  page4: { deepDive: s("Deep dive", ["The city expects 400 visa applications. An open-source database released version 1.0 with 120 contributors."], ["w2", "w3"]), stories: [], moreThisWeek: [], funFact: { text: "400 applications are expected.", sourceId: "w2" } },
+  page4: { deepDive: s("Deep dive", ["The city expects 400 visa applications. An open-source database released version 1.0 with 120 contributors."], ["w2", "w3"]), stories: [], moreThisWeek: [], funFact: { text: "Across 40 teams, the top quartile beat a 20% reply rate.", sourceId: X("s03").id } }, // s03 is only in a stat
 };
 const { draft: out, actions } = applyGuards(draft, byId, { xPage: true }, []);
 const has = (path: string, reason: RegExp) => actions.some((a) => a.path === path && reason.test(a.reason));
@@ -78,6 +78,25 @@ expect(has("page2.stories[0]", /doesn't belong on page2/), "a web article cited 
 expect(has("page2.stories[1]", /longer than its source/) && text(out.page2.stories[0]).split(/\s+/).length <= 42, "a story padded beyond its short source is trimmed to the cap");
 expect(out.page3.lead.headline === "Database hits 1.0" && has("page3.lead", /replaced by the page's first story/), "an unprintable page lead is replaced by the page's first surviving story");
 expect(out.page4.deepDive.sourceIds.length === 2 && Boolean(out.page4.funFact), "deep dive (2 sources) and a sourced fun fact survive");
+
+// Fun fact must be new; no profanity in pull quotes (user decisions, 2026-09-28).
+const repeatFact = structuredClone(draft);
+repeatFact.page4.funFact = { text: "400 applications are expected.", sourceId: "w2" }; // w2 is in the deep dive
+const rf = applyGuards(repeatFact, byId, { xPage: true }, []);
+expect(!rf.draft.page4.funFact && rf.actions.some((a) => a.path === "page4.funFact" && /already printed/.test(a.reason)), "a fun fact from an item already printed as a story or in the deep dive is dropped");
+const swear = structuredClone(draft);
+swear.front.adQuote = { quote: "The best growth channel right now is just being annoying and useful", sourceId: X("s02").id };
+const s02 = byId.get(X("s02").id) as any;
+const swearById = new Map(byId);
+swearById.set(s02.id, { ...s02, text: `${s02.text} Nobody knows what the fuck's going on with growth.` });
+swear.front.adQuote = { quote: "Nobody knows what the fuck's going on with growth.", sourceId: s02.id };
+const sw = applyGuards(swear, swearById, { xPage: true }, []);
+expect(!sw.draft.front.adQuote && sw.actions.some((a) => a.path === "front.adQuote" && /profanity/.test(a.reason)), "a verbatim quote with profanity isn't printed as a pull quote");
+const mild = { ...swear, front: { ...swear.front, adQuote: { quote: "The best growth channel right now is just being annoying and useful", sourceId: s02.id } } };
+expect(Boolean(applyGuards(mild, swearById, { xPage: true }, []).draft.front.adQuote), "a clean quote from the same source still prints");
+const caught = ["fucking", "Bullshit", "pissed off", "what the fuck's"].filter((w) => PROFANITY.test(w));
+const innocent = ["Scunthorpe", "assess", "passion", "shiitake", "Dickens", "therapist", "bass", "Pissarro", "cocktail"].filter((w) => PROFANITY.test(w));
+expect(caught.length === 4 && innocent.length === 0, `profanity check: strong words caught, ordinary words that contain them aren't (wrongly caught: ${innocent.join(", ") || "none"})`);
 expect(out.front.inBrief.length === 1, "a brief whose figures are in its source survives");
 
 let threw = false;
@@ -143,6 +162,7 @@ allBare.page4.deepDive.sourceIds = ["yt1"];
 const ab = applyGuards(allBare, new Map<string, any>([...byId, [yt.id, yt]]), { xPage: true, lenient: true }, []);
 expect(ab.missing.includes("page4.deepDive"), "a deep dive built only on title-only items can't print — left for refill");
 expect(itemForModel(yt).includes("[TITLE ONLY") && !itemForModel(web[0]).includes("TITLE ONLY"), "title-only items are marked as such in what the models see");
+expect(itemForModel(web[0] as any).includes(` · ${wordCount(web[0].text)} words`), `each item shows its length in what the models see (${itemForModel(web[0] as any).split("\n")[0]})`);
 
 const orig = { kicker: "", headline: "H", paragraphs: ["One founder said the CFO paid for herself in month one. Clean books matter."], sourceIds: ["x"] };
 const longer = { ...orig, paragraphs: ["One founder said the CFO paid for herself in month one by catching a mistake that would have shown up in diligence. Clean books matter."] };

@@ -83,8 +83,11 @@ export function itemForModel(item: SourceItem): string {
   const where = [item.source === "x" ? "X" : item.publication ?? "web", item.author, item.publishedAt.slice(0, 10)].filter(Boolean).join(" · ");
   // Said outright: on the seventh paid run both Opus calls built the deep dive
   // on a bare Hacker News title despite the rule in the prompt.
-  const titleOnly = wordCount(item.text) < TITLE_ONLY_WORDS ? " [TITLE ONLY — one-line brief or quick hit only; never a story or a deep-dive source]" : "";
-  return `[${item.id}] (${item.source}) ${where}${titleOnly}${item.title ? `\nTitle: ${item.title}` : ""}\n${textForModel(item)}`;
+  const words = wordCount(item.text);
+  const titleOnly = words < TITLE_ONLY_WORDS ? " [TITLE ONLY — one-line brief or quick hit only; never a story or a deep-dive source]" : "";
+  // Its length, so a lead can be chosen from an item that can fill it (the
+  // ninth paid run led the front page with a 44-word item).
+  return `[${item.id}] (${item.source}) ${where} · ${words} words${titleOnly}${item.title ? `\nTitle: ${item.title}` : ""}\n${textForModel(item)}`;
 }
 
 const segmenter = new Intl.Segmenter("en", { granularity: "sentence" });

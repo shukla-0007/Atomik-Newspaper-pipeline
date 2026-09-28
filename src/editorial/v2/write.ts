@@ -184,7 +184,7 @@ export const ACCURACY_RULES = `ACCURACY — these rules are absolute:
 4b. An item that is only a title (little or no text, e.g. a bare Hacker News or YouTube link) goes in a one-line brief or quick hit — never a story, and never a source of the deep dive. Don't write about an item's publication or upload date as if it were news.
 4c. A single-source story never mentions another item's outlet or account ("Separately, the BBC reports…") — that item gets its own slot. Never quote words a feed summary cuts off mid-word ("…").
 5. Figures — in stats, the VC wire and prose — must appear in the cited source as the same number. Stats and wire items only where a source states them; fewer is fine, none is fine.
-6. Quotes (page2.quote, page3.quote, front.adQuote) are copied word for word from the cited item's text: an exact substring, no edits, no ellipses, at most 30 words. If nothing fits, omit the quote.
+6. Quotes (page2.quote, page3.quote, front.adQuote) are copied word for word from the cited item's text: an exact substring, no edits, no ellipses, at most 30 words, and no profanity. If nothing fits, omit the quote.
 7. Write in English. Never reproduce text in non-Latin scripts; if a source isn't in English, report what it says in English, and don't quote it.
 7b. ONE STORY, ONCE. Several outlets often cover the same news (a launch, a lawsuit, a funding round): pick the item with the most substance and never run that story a second time from another outlet, anywhere in the paper — except that the deep dive may bring related items together.
 8. ONE ITEM, ONE SLOT. Each source item appears in at most one place in the whole paper — a front-page story, In Brief line or feed story is not a teaser for an inside page, so an item used on page 1 never appears again on pages 2-4, and vice versa. Only the deep dive, stats, the VC wire, quotes and the short version may reuse items.
@@ -216,7 +216,7 @@ PLACEMENT:
 - page4.deepDive: the topic with the most substance across 2-6 items genuinely about the same thing. It must NOT use the front lead's item or re-tell the front lead — pick a different topic. Build it mainly from items NOT printed elsewhere in the paper; don't re-tell stories that already run on pages 1-3. Attribute every fact to the right company and item.
 
 LENGTHS (the layout's measured capacity; exceeding it only means text gets cut):
-- front.lead: ${CAPACITY.frontLead} words when its source supports it — a lead is never longer than its source plus one sentence, so choose an item with enough substance; headline at most 55 characters; dek at most 140 characters.
+- front.lead: ${CAPACITY.frontLead} words — a lead is never longer than its source plus one sentence, so it needs an item of about 150+ words (each item's header shows its length). If tonight's biggest news is only a short item, run it in front.feed and lead with the most important substantial item. Headline at most 55 characters; dek at most 140 characters.
 - front.feed: 3 stories, 30-40 words each, headlines at most 45 characters.
 - front.wire: up to 8 items; note at most 14 words; meta at most 40 characters.
 - front.stats: up to 4; value at most 8 characters; label at most 24; note at most 32.

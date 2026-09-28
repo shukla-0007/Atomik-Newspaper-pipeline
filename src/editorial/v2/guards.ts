@@ -24,13 +24,19 @@ import type { ApiCallUsage } from "../../lib/usage.js";
 //   - every figure printed appears in the cited source; a prose sentence with
 //     an unsupported figure is removed, a list item with one is dropped
 //   - a story is never much longer than its source (sentences trimmed from the end)
-//   - quotes are exact substrings of the author's own words
+//   - quotes are exact substrings of the author's own words, and never a
+//     pull quote with profanity (user decision, 2026-09-28)
+//   - the fun fact isn't taken from an item already printed as a story or in
+//     the deep dive (the ninth paid run printed one fact three times)
 //   - nothing in a script the bundled fonts can't print
 // Only REMOVALS, at whole-sentence or whole-item level — never a rewrite.
 // Leads that don't survive make the stage fail, so the pipeline falls back —
 // except in `lenient` mode (the first pass), which instead reports them in
 // `missing` so refill.ts can write replacements; the strict pass afterwards
 // enforces them.
+
+// Strong profanity, which a pull quote never prints (mild words like "damn" are fine).
+export const PROFANITY = /\b(?:(?:mother)?fuck\w*|(?:bull)?shit\w*|shite|cunt\w*|asshole\w*|bitch\w*|bastard\w*|dickhead\w*|piss(?:ed|ing)?)\b/i;
 
 export interface GuardAction {
   path: string;
@@ -217,6 +223,7 @@ export function applyGuards(
     if (wordCount(q.quote) > 30) return void log(path, "dropped", "longer than 30 words", q.quote);
     if (/(…|\.\.\.)\s*["”’']?\s*$/.test(q.quote)) return void log(path, "dropped", "ends in an ellipsis (cut-off text)", q.quote);
     if (hasUnprintableScript(q.quote)) return void log(path, "dropped", "script the fonts can't print", q.quote);
+    if (PROFANITY.test(q.quote)) return void log(path, "dropped", "contains profanity", q.quote);
     if (!isVerbatim(q.quote, own)) return void log(path, "dropped", "not word for word in the source", q.quote);
     return q;
   };
@@ -308,8 +315,10 @@ export function applyGuards(
   if (b.funFact) {
     const item = byId.get(b.funFact.sourceId);
     const bad = item ? unsupportedFigures(b.funFact.text, said(item)) : [];
-    if (!item || bad.length || hasUnprintableScript(b.funFact.text)) {
-      log("page4.funFact", "dropped", !item ? "unknown source id" : bad.length ? `figure(s) not in the source: ${bad.join(", ")}` : "script the fonts can't print", b.funFact.text);
+    const printed = [f.lead, ...f.feed, f.anchor, d.page2.lead, d.page3.lead, ...d.page2.stories, ...d.page3.stories, b.deepDive, ...b.stories].find((st) => st?.sourceIds.includes(b.funFact!.sourceId));
+    const why = !item ? "unknown source id" : bad.length ? `figure(s) not in the source: ${bad.join(", ")}` : hasUnprintableScript(b.funFact.text) ? "script the fonts can't print" : printed ? `its item is already printed ("${printed.headline}") — the fun fact would repeat it` : undefined;
+    if (why) {
+      log("page4.funFact", "dropped", why, b.funFact.text);
       b.funFact = undefined;
     }
   }
