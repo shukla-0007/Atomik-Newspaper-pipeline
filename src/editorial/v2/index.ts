@@ -5,14 +5,15 @@ import { BRAND, feedbackUrl, masthead, sourceLineFor, windowLabel } from "../../
 import { lookbackHours } from "../../ingest/config.js";
 import type { EditorialResult } from "../../lib/pipeline.js";
 import { candidatesFor, selectItems } from "./select.js";
-import { writePaper, type Draft, type DraftBrief, type DraftStory } from "./write.js";
+import { writePaper, writeWithRetry, type Draft, type DraftBrief, type DraftStory } from "./write.js";
 import { applyGuards } from "./guards.js";
 import { factCheckDraft } from "./factcheck.js";
 import { findGaps, mergeRefill, promoteToDeepDive, refillDraft } from "./refill.js";
 import { EditorialStageError, wordCount } from "./shared.js";
 
 // The AI editorial stage for the Atomik News layout:
-//   select (Haiku, skipped for small pools) -> write (Opus 5, whole paper) ->
+//   select (Haiku, skipped for small pools) -> write (Opus 5, whole paper;
+//   once more if its output is unusable) ->
 //   guards (code, lenient) -> refill (Opus 5, only the slots left short, only
 //   when worth a call) -> guards (strict) -> fact-check (Haiku; Sonnet 5 for
 //   the front lead, page leads and deep dive) -> guards
@@ -111,7 +112,18 @@ export async function buildAIPaper(reader: Reader, items: SourceItem[], opts: { 
     // A thin X night: page 2 becomes honestly-labelled web stories (user decision, 2026-09-26).
     const xPage = selected.filter((i) => i.source === "x" && wordCount(i.text) >= 12).length >= MIN_X_POSTS_FOR_X_PAGE;
 
-    const { draft, usage: writeUsage, shapeIssues } = await writePaper(reader, selected, { xPage });
+    // An unusable output (malformed or cut off) gets one more call; its raw
+    // output is kept for diagnosis.
+    const retries: Record<string, unknown>[] = [];
+    const { draft, usage: writeUsage, shapeIssues } = await writeWithRetry(
+      (stage) => writePaper(reader, selected, { xPage, stage }),
+      (err) => {
+        usage.push(...err.partialUsage);
+        retries.push({ stage: "write-retry", error: err.message });
+        debug.firstWriteFailure = { error: err.message, ...(err.debug as object | undefined) };
+        console.warn(`write: output unusable (${err.message}) — retrying once`);
+      }
+    );
     usage.push(writeUsage);
     debug.draft = draft;
     debug.shapeIssues = shapeIssues;
@@ -166,6 +178,7 @@ export async function buildAIPaper(reader: Reader, items: SourceItem[], opts: { 
       paper,
       factCheck: { totalStories: checked.checkedUnits, revisedStories: checked.changedUnits },
       factCheckAudit: [
+        ...retries,
         ...shapeIssues.map((issue) => ({ stage: "shape-check", issue })),
         ...lenient.actions.map((a) => ({ stage: "guards", ...a })),
         ...refillAudit,
@@ -180,7 +193,8 @@ export async function buildAIPaper(reader: Reader, items: SourceItem[], opts: { 
     if (err instanceof EditorialStageError) {
       // Merge the failed call's usage with what earlier stages already billed.
       for (const u of err.partialUsage) if (!usage.includes(u)) usage.push(u);
-      throw new EditorialStageError(err.message, usage, debug);
+      // Keep what the failing stage saved too (e.g. the writer's raw output).
+      throw new EditorialStageError(err.message, usage, { ...debug, ...(err.debug as object | undefined) });
     }
     throw new EditorialStageError(err instanceof Error ? err.message : String(err), usage, debug);
   }

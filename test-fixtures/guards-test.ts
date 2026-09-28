@@ -4,9 +4,9 @@
 // Free — no API calls. Run: npm run test:guards
 import { sampleXForReader } from "../src/ingest/sampleX.js";
 import { applyGuards } from "../src/editorial/v2/guards.js";
-import { normalizeDraft } from "../src/editorial/v2/write.js";
+import { jsonProblems, normalizeDraft, UnusableWriteError, writeWithRetry } from "../src/editorial/v2/write.js";
 import { factCheckModelFor, removalOnly } from "../src/editorial/v2/factcheck.js";
-import { itemForModel, MAX_ITEM_WORDS, textForModel } from "../src/editorial/v2/shared.js";
+import { EditorialStageError, itemForModel, MAX_ITEM_WORDS, textForModel } from "../src/editorial/v2/shared.js";
 
 let failures = 0;
 const expect = (ok: boolean, what: string) => {
@@ -185,6 +185,32 @@ expect(shaped.draft?.front.inBrief.length === 1 && shaped.draft?.front.shortVers
 expect(shaped.draft?.page2.lead.headline === "Promoted" && shaped.draft?.page2.stories.length === 1, "shape check: a missing page lead is replaced by the first story");
 expect(shaped.draft?.page3.stories.length === 0 && shaped.issues.some((i) => i.startsWith("page3.stories[0]")), "shape check: a story without paragraphs is dropped and reported");
 expect(normalizeDraft({ front: {}, page2: {}, page3: {}, page4: {} }).draft === undefined, "shape check: no front lead / deep dive = no draft (stage fails, fallback)");
+const noLead = normalizeDraft({ front: { feed: [], wire: [] }, page2: {}, page3: {}, page4: {} });
+expect(noLead.issues.some((i) => i === "front.lead: required (front missing — has: feed, wire)"), "shape check: a missing front lead says what the front did hold");
+
+// Strict reading of the raw tool JSON (eighth paid run, 2026-09-28: the front lead vanished silently).
+const twice = '{"front":{"lead":{"headline":"H"}},"page2":{"lead":{}},"front":{"feed":[{"a":1,"a":2}]}}';
+const probs = jsonProblems(twice);
+expect(probs.length === 2 && probs[0].startsWith('"front" is written twice') && probs[1].startsWith('"front.feed[0].a" is written twice'), `raw JSON: keys written twice are named with their path (${probs.join(" | ")})`);
+expect(jsonProblems('{"a":"x, \\"y\\": {","b":[{"c":1},{"c":2}]}').length === 0, "raw JSON: clean JSON (commas, braces and escaped quotes inside strings, same key in sibling objects) has no problems");
+expect(jsonProblems('{"a":"say "hi""}')[0]?.startsWith("tool JSON is not valid"), "raw JSON: invalid JSON is reported");
+
+// One more writer call when its output is unusable (user decision, 2026-09-28).
+const attempts: string[] = [];
+const retried: string[] = [];
+const flaky = async (stage: string) => {
+  attempts.push(stage);
+  if (stage === "write") throw new UnusableWriteError("write: front.lead: required", []);
+  return "paper";
+};
+const got = await writeWithRetry(flaky, (e) => retried.push(e.message));
+expect(got === "paper" && attempts.join() === "write,write-retry" && retried.length === 1, "retry: an unusable output gets exactly one more call, labelled write-retry");
+let secondThrew = false;
+await writeWithRetry(async () => { throw new UnusableWriteError("bad", []); }, () => {}).catch((e) => (secondThrew = e instanceof UnusableWriteError));
+expect(secondThrew, "retry: a second unusable output fails the stage (fallback edition)");
+let refusalCalls = 0;
+await writeWithRetry(async () => { refusalCalls++; throw new EditorialStageError("write: the model refused", []); }, () => {}).catch(() => {});
+expect(refusalCalls === 1, "retry: a refusal or other error is not retried");
 
 console.log(failures ? `\n${failures} guard test(s) FAILED` : "\nall guard tests passed");
 if (failures) process.exitCode = 1;

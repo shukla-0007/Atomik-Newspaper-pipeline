@@ -18,7 +18,8 @@
     "test:guards": "tsx test-fixtures/guards-test.ts",
     "test:refill": "tsx test-fixtures/refill-test.ts",
     "test:dates": "tsx test-fixtures/dates-test.ts",
-    "test:feeds": "tsx test-fixtures/feeds-test.ts"
+    "test:feeds": "tsx test-fixtures/feeds-test.ts",
+    "test:fallback": "tsx test-fixtures/fallback-test.ts"
   },
   "devDependencies": {
     "@types/mailparser": "^3.4.6",

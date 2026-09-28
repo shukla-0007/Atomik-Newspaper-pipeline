@@ -73,6 +73,9 @@ function rank(items: SourceItem[], reader: Reader): SourceItem[] {
   return [...items].sort((a, b) => score(b) - score(a) || Date.parse(b.publishedAt) - Date.parse(a.publishedAt));
 }
 
+// Enough text to fill a lead's excerpt (the front lead holds ~150 words).
+const LEAD_MIN_WORDS = 100;
+
 export interface MockPaperOptions {
   date: string;
   issueNumber?: number;
@@ -102,8 +105,14 @@ export function buildMockPaper(reader: Reader, items: SourceItem[], opts: MockPa
     return out;
   };
   const substantial = (i: SourceItem) => words(i.text).length >= 30;
-  // A substantial item if there is one, otherwise any — consuming exactly one.
-  const takeOne = (pool: SourceItem[]): SourceItem | undefined => take(pool, 1, substantial)[0] ?? take(pool, 1)[0];
+  // A lead: the top-ranked item with enough text to fill a lead, otherwise the
+  // longest one left — consuming exactly one. (Taking the first 30-word item
+  // led a fallback edition with a 35-word event advert and left the front lead
+  // mostly empty, 2026-09-28.)
+  const takeOne = (pool: SourceItem[]): SourceItem | undefined => {
+    const longest = pool.filter((i) => !used.has(i.id) && hasText(i)).sort((a, b) => words(b.text).length - words(a.text).length)[0];
+    return take(pool, 1, (i) => words(i.text).length >= LEAD_MIN_WORDS)[0] ?? (longest && take([longest], 1)[0]) ?? take(pool, 1)[0];
+  };
 
   // Front page lead first, then the deep dive is reserved straight away — the
   // longest remaining web item — so pages 2-3 can't use up every substantial

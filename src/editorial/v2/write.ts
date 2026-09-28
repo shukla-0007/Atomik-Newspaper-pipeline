@@ -11,7 +11,8 @@ import { client, EditorialStageError, itemForModel, MODEL_WRITE, toolInput, usag
 // NOT strict: the API rejects this schema under strict mode ("The compiled
 // grammar is too large", first paid run 2026-09-26). The shape is instead
 // checked in code by normalizeDraft() — malformed parts are dropped and
-// reported, and a paper missing a lead fails the stage (fallback edition).
+// reported. A paper missing a lead gets one more call (writeWithRetry), then
+// fails the stage (fallback edition).
 //
 // Streamed (finalMessage) because the output is long — the claude-api skill
 // recommends streaming for long outputs to avoid request timeouts.
@@ -226,11 +227,29 @@ LENGTHS (the layout's measured capacity; exceeding it only means text gets cut):
 
 Order every list most important first: the layout keeps as many as fit, from the top. Headlines are original, specific and plain — no clickbait. Match the reader's tone.`;
 
+/** The writer's output can't be used — malformed, or cut off — and is worth
+ *  one more call (user decision, 2026-09-28, after the eighth paid run lost
+ *  its front lead). A refusal is not retried. */
+export class UnusableWriteError extends EditorialStageError {}
+
+/** Runs the writer; if its output is unusable, reports it and runs it once more.
+ *  A second failure (or any other error) is thrown — the fallback edition. */
+export async function writeWithRetry<T>(attempt: (stage: string) => Promise<T>, onRetry: (err: UnusableWriteError) => void): Promise<T> {
+  try {
+    return await attempt("write");
+  } catch (err) {
+    if (!(err instanceof UnusableWriteError)) throw err;
+    onRetry(err);
+    return attempt("write-retry");
+  }
+}
+
 export async function writePaper(
   reader: Reader,
   items: SourceItem[],
-  opts: { xPage: boolean }
+  opts: { xPage: boolean; stage?: string }
 ): Promise<{ draft: Draft; usage: ApiCallUsage; shapeIssues: string[] }> {
+  const stage = opts.stage ?? "write";
   const xItems = items.filter((i) => i.source === "x");
   const webItems = items.filter((i) => i.source !== "x");
   const userText = [
@@ -259,11 +278,69 @@ export async function writePaper(
     tools: [{ name: "write_paper", description: "Return the complete written paper", input_schema: WRITE_TOOL_SCHEMA as never }],
     tool_choice: { type: "tool", name: "write_paper" },
   });
+  // The exact JSON the model wrote. The SDK reads it with a tolerant parser
+  // that can drop parts silently (a key written twice keeps only the last
+  // copy), so it's checked strictly here and saved with any failure — the
+  // eighth paid run (2026-09-28) lost its front lead with nothing to show why.
+  let rawJson = "";
+  stream.on("inputJson", (delta) => void (rawJson += delta));
   const message = await stream.finalMessage();
-  const usage = usageFrom("write", MODEL_WRITE, message);
-  const { draft, issues } = normalizeDraft(toolInput<unknown>(message, "write", [usage]));
-  if (!draft) throw new EditorialStageError(`write: ${issues.join("; ")}`, [usage]);
+  const usage = usageFrom(stage, MODEL_WRITE, message);
+  let input: unknown;
+  try {
+    input = toolInput<unknown>(message, stage, [usage]);
+  } catch (err) {
+    if (!(err instanceof EditorialStageError) || message.stop_reason === "refusal") throw err;
+    throw new UnusableWriteError(err.message, [usage], { writeRawJson: rawJson });
+  }
+  const { draft, issues } = normalizeDraft(input);
+  issues.unshift(...jsonProblems(rawJson));
+  if (!draft) throw new UnusableWriteError(`${stage}: ${issues.join("; ")}`, [usage], { writeIssues: issues, writeInput: input, writeRawJson: rawJson });
   return { draft, usage, shapeIssues: issues };
+}
+
+/** What a strict JSON reading of the model's raw tool output objects to:
+ *  invalid JSON, and keys written twice in one object (only the last copy
+ *  survives parsing). Empty when the JSON is clean. */
+export function jsonProblems(raw: string): string[] {
+  if (!raw) return [];
+  const problems: string[] = [];
+  try {
+    JSON.parse(raw);
+  } catch (err) {
+    problems.push(`tool JSON is not valid (${err instanceof Error ? err.message : String(err)}) — read leniently, parts may be lost`);
+  }
+  type Frame = { keys?: Set<string>; key?: string; index: number; path: string };
+  const stack: Frame[] = [];
+  const childPath = (p?: Frame) => (!p ? "" : p.keys ? [p.path, p.key].filter(Boolean).join(".") : `${p.path}[${p.index}]`);
+  let expectKey = false;
+  for (let i = 0; i < raw.length; i++) {
+    const ch = raw[i];
+    if (ch === '"') {
+      let j = i + 1;
+      while (j < raw.length && raw[j] !== '"') j += raw[j] === "\\" ? 2 : 1;
+      const top = stack.at(-1);
+      if (top?.keys && expectKey) {
+        const key = raw.slice(i + 1, j);
+        if (top.keys.has(key)) problems.push(`"${[top.path, key].filter(Boolean).join(".")}" is written twice — only the last copy is kept`);
+        top.keys.add(key);
+        top.key = key;
+        expectKey = false;
+      }
+      i = j;
+    } else if (ch === "{" || ch === "[") {
+      stack.push({ keys: ch === "{" ? new Set() : undefined, index: 0, path: childPath(stack.at(-1)) });
+      expectKey = ch === "{";
+    } else if (ch === "}" || ch === "]") {
+      stack.pop();
+      expectKey = false;
+    } else if (ch === ",") {
+      const top = stack.at(-1);
+      if (top?.keys) expectKey = true;
+      else if (top) top.index++;
+    }
+  }
+  return problems;
 }
 
 // --- Shape check for the (non-strict) tool input -------------------------
@@ -334,15 +411,17 @@ export function normalizeDraft(input: unknown): { draft?: Draft; issues: string[
 
   const root = asObj(input);
   if (!root) return { issues: ["tool input is not an object"] };
-  const f = asObj(root.front) ?? {};
+  // A missing part says what its parent did hold, to show where the model put it.
+  const has = (o: Obj, v: unknown) => (v === undefined ? `missing — has: ${Object.keys(o).join(", ") || "nothing"}` : "not an object");
+  const f = asObj(root.front) ?? (bad("front", has(root, root.front)), {});
   const frontLead = story(f.lead, "front.lead");
   const page2 = section(root.page2, "page2");
   const page3 = section(root.page3, "page3");
-  const b = asObj(root.page4) ?? {};
+  const b = asObj(root.page4) ?? (bad("page4", has(root, root.page4)), {});
   const deepDive = story(b.deepDive, "page4.deepDive");
   if (!frontLead || !page2 || !page3 || !deepDive) {
-    if (!frontLead) bad("front.lead", "required");
-    if (!deepDive) bad("page4.deepDive", "required");
+    if (!frontLead && asObj(root.front)) bad("front.lead", `required (front ${has(f, f.lead)})`);
+    if (!deepDive && asObj(root.page4)) bad("page4.deepDive", `required (page4 ${has(b, b.deepDive)})`);
     return { issues };
   }
 
