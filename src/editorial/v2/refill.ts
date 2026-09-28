@@ -2,9 +2,8 @@ import type { Reader, SourceItem } from "../../types/index.js";
 import type { ApiCallUsage } from "../../lib/usage.js";
 import type { Draft, DraftBrief, DraftStory } from "./write.js";
 import { ACCURACY_RULES, CAPACITY } from "./write.js";
-import { TITLE_ONLY_WORDS, type RequiredSlot } from "./guards.js";
-import { client, EditorialStageError, itemForModel, MODEL_WRITE, sentences, textForModel, toolInput, usageFrom, wordCount } from "./shared.js";
-import { clampHeadline } from "../paperMock.js";
+import type { RequiredSlot } from "./guards.js";
+import { client, EditorialStageError, itemForModel, MODEL_WRITE, TITLE_ONLY_WORDS, toolInput, usageFrom, wordCount } from "./shared.js";
 
 // Stage 2b — refill (user decision, 2026-09-26). After the first guard pass,
 // removals can leave holes: on the first paid run the writer re-used
@@ -116,21 +115,30 @@ export function findGaps(d: Draft, missing: RequiredSlot[], items: SourceItem[],
 }
 
 /** Last resort for the deep dive, used only when neither the writer nor refill
- *  produced one that passes the guards (paid run, 2026-09-27: the whole paper
- *  fell back over it). Built from one item's own sentences — no model
- *  writing — preferring the longest unused item with real body text, never
- *  the front lead's. The guards then check it like any other story. */
-export function sourceTextDeepDive(d: Draft, items: SourceItem[], missing: RequiredSlot[] = []): DraftStory | undefined {
-  const used = usedSourceIds(d, missing);
+ *  produced one that passes the guards: the longest written story on pages
+ *  2-4 moves into the deep-dive slot (never one from the front lead's source).
+ *  Those stories have already passed the guards and still go through the
+ *  fact-check. (An earlier version printed an item's raw opening text instead —
+ *  on the seventh paid run that was a podcast transcript's intro, subscription
+ *  pitch included.) Returns undefined if there's no story to promote. */
+export function promoteToDeepDive(d: Draft): Draft | undefined {
   const front = new Set(d.front.lead.sourceIds);
-  const body = (i: SourceItem) => sentences(textForModel(i).replace(/\s*\[text cut here[^\]]*\]\s*$/, ""));
-  const candidates = items.filter((i) => !front.has(i.id) && wordCount(i.text) >= 60).sort((a, b) => Number(used.has(a.id)) - Number(used.has(b.id)) || wordCount(b.text) - wordCount(a.text));
-  const item = candidates[0];
-  if (!item) return undefined;
-  const sents = body(item).slice(0, 16);
-  const paragraphs: string[] = [];
-  for (let i = 0; i < sents.length; i += 3) paragraphs.push(sents.slice(i, i + 3).join(" "));
-  return { kicker: "Deep dive", headline: clampHeadline(item.title?.trim() || sents[0] || "Deep dive"), paragraphs, sourceIds: [item.id] };
+  const lists = [d.page4.stories, d.page3.stories, d.page2.stories];
+  let best: { list: DraftStory[]; i: number; words: number } | undefined;
+  lists.forEach((list) =>
+    list.forEach((st, i) => {
+      if (st.sourceIds.some((id) => front.has(id))) return;
+      const words = wordCount(st.paragraphs.join(" "));
+      if (!best || words > best.words) best = { list, i, words };
+    })
+  );
+  if (!best) return undefined;
+  const out: Draft = structuredClone(d);
+  const at = lists.indexOf(best.list);
+  const list = [out.page4.stories, out.page3.stories, out.page2.stories][at];
+  const [story] = list.splice(best.i, 1);
+  out.page4.deepDive = { ...story, kicker: "Deep dive" };
+  return out;
 }
 
 export interface RefillOutput {
@@ -269,7 +277,7 @@ export function mergeRefill(d0: Draft, missing: RequiredSlot[], gaps: Gap[], out
   const take = (slot: string, detail: string, sourceIds: string[]): boolean => {
     const n = left.get(slot as Gap["slot"]) ?? 0;
     const deep = slot === "page4.deepDive";
-    const bad = sourceIds.find((id) => !ids.has(id) || (deep ? frontLead.has(id) || titleOnly.has(id) : used.has(id)));
+    const bad = sourceIds.find((id) => !ids.has(id) || (deep ? frontLead.has(id) : used.has(id)));
     let why: string | undefined;
     if (n <= 0) why = "slot not requested, or already filled";
     else if (!sourceIds.length || bad !== undefined) why = `source ${bad ?? "(none)"} wasn't available for this slot`;
@@ -289,7 +297,8 @@ export function mergeRefill(d0: Draft, missing: RequiredSlot[], gaps: Gap[], out
       headline: (s.headline ?? "").trim(),
       dek: (s.dek ?? "").trim() || undefined,
       paragraphs: (s.paragraphs ?? []).map((p) => p.trim()).filter(Boolean),
-      sourceIds: [...new Set(s.sourceIds ?? [])],
+      // A deep dive's title-only sources are taken out, as the guards do; the rest stands.
+      sourceIds: [...new Set(s.sourceIds ?? [])].filter((id) => s.slot !== "page4.deepDive" || !titleOnly.has(id)),
     };
     if (!story.headline || !story.paragraphs.length) {
       notes.push({ slot: s.slot, action: "ignored", detail: `${story.headline || "(no headline)"} — empty` });

@@ -6,7 +6,7 @@ import { sampleXForReader } from "../src/ingest/sampleX.js";
 import { applyGuards } from "../src/editorial/v2/guards.js";
 import { normalizeDraft } from "../src/editorial/v2/write.js";
 import { factCheckModelFor, removalOnly } from "../src/editorial/v2/factcheck.js";
-import { MAX_ITEM_WORDS, textForModel } from "../src/editorial/v2/shared.js";
+import { itemForModel, MAX_ITEM_WORDS, textForModel } from "../src/editorial/v2/shared.js";
 
 let failures = 0;
 const expect = (ok: boolean, what: string) => {
@@ -137,7 +137,12 @@ const yt = { ...web[0], id: "yt1", url: "https://example.com/yt1", source: "yout
 const titleDeep: any = structuredClone(draft);
 titleDeep.page4.deepDive.sourceIds = ["w2", "yt1"];
 const td = applyGuards(titleDeep, new Map<string, any>([...byId, [yt.id, yt]]), { xPage: true, lenient: true }, []);
-expect(td.missing.includes("page4.deepDive") && td.actions.some((a) => a.path === "page4.deepDive" && /only a title/.test(a.reason)), "a deep dive citing a title-only item (bare YouTube link) can't print — left for refill");
+expect(!td.missing.includes("page4.deepDive") && td.draft.page4.deepDive.sourceIds.join() === "w2" && td.actions.some((a) => a.path === "page4.deepDive" && /title-only source/.test(a.reason)), "a deep dive's title-only source is taken out; its other sources stand");
+const allBare: any = structuredClone(draft);
+allBare.page4.deepDive.sourceIds = ["yt1"];
+const ab = applyGuards(allBare, new Map<string, any>([...byId, [yt.id, yt]]), { xPage: true, lenient: true }, []);
+expect(ab.missing.includes("page4.deepDive"), "a deep dive built only on title-only items can't print — left for refill");
+expect(itemForModel(yt).includes("[TITLE ONLY") && !itemForModel(web[0]).includes("TITLE ONLY"), "title-only items are marked as such in what the models see");
 
 const orig = { kicker: "", headline: "H", paragraphs: ["One founder said the CFO paid for herself in month one. Clean books matter."], sourceIds: ["x"] };
 const longer = { ...orig, paragraphs: ["One founder said the CFO paid for herself in month one by catching a mistake that would have shown up in diligence. Clean books matter."] };

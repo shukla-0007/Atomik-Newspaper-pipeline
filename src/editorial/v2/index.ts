@@ -8,7 +8,7 @@ import { candidatesFor, selectItems } from "./select.js";
 import { writePaper, type Draft, type DraftBrief, type DraftStory } from "./write.js";
 import { applyGuards } from "./guards.js";
 import { factCheckDraft } from "./factcheck.js";
-import { findGaps, mergeRefill, refillDraft, sourceTextDeepDive } from "./refill.js";
+import { findGaps, mergeRefill, promoteToDeepDive, refillDraft } from "./refill.js";
 import { EditorialStageError, wordCount } from "./shared.js";
 
 // The AI editorial stage for the Atomik News layout:
@@ -143,16 +143,16 @@ export async function buildAIPaper(reader: Reader, items: SourceItem[], opts: { 
         console.warn(`refill failed (${String(err)}) — printing with the gaps`);
       }
     }
-    // Still no printable deep dive after refill: build it from one item's own
-    // text rather than lose the whole paper to the fallback edition.
+    // Still no printable deep dive after refill: promote the longest written
+    // story rather than lose the whole paper to the fallback edition.
     const recheck = applyGuards(refilled, byId, { xPage, lenient: true }, usage);
     debug.guardsAfterRefill = recheck.actions;
     if (recheck.missing.includes("page4.deepDive")) {
-      const dd = sourceTextDeepDive(recheck.draft, selected, recheck.missing);
-      if (dd) {
-        refilled = { ...recheck.draft, page4: { ...recheck.draft.page4, deepDive: dd } };
-        refillAudit.push({ stage: "deep-dive-from-source-text", headline: dd.headline, sourceIds: dd.sourceIds });
-        console.warn(`deep dive: none printable after refill — built from the source text of ${dd.sourceIds[0]}`);
+      const promoted = promoteToDeepDive(recheck.draft);
+      if (promoted) {
+        refilled = promoted;
+        refillAudit.push({ stage: "deep-dive-promoted", headline: promoted.page4.deepDive.headline, sourceIds: promoted.page4.deepDive.sourceIds });
+        console.warn(`deep dive: none printable after refill — promoted "${promoted.page4.deepDive.headline}"`);
       }
     }
     const first = applyGuards(refilled, byId, { xPage }, usage);
@@ -174,6 +174,7 @@ export async function buildAIPaper(reader: Reader, items: SourceItem[], opts: { 
         ...second.actions.map((a) => ({ stage: "guards-after-fact-check", ...a })),
       ],
       usage,
+      debug,
     };
   } catch (err) {
     if (err instanceof EditorialStageError) {

@@ -75,9 +75,16 @@ export function textForModel(item: SourceItem): string {
   return `${whole} [text cut here — the full piece is ${words.length.toLocaleString("en-US")} words]`;
 }
 
+// Below this many words of body text, an item is effectively just a title
+// (Hacker News and YouTube feeds carry no article text).
+export const TITLE_ONLY_WORDS = 12;
+
 export function itemForModel(item: SourceItem): string {
   const where = [item.source === "x" ? "X" : item.publication ?? "web", item.author, item.publishedAt.slice(0, 10)].filter(Boolean).join(" · ");
-  return `[${item.id}] (${item.source}) ${where}${item.title ? `\nTitle: ${item.title}` : ""}\n${textForModel(item)}`;
+  // Said outright: on the seventh paid run both Opus calls built the deep dive
+  // on a bare Hacker News title despite the rule in the prompt.
+  const titleOnly = wordCount(item.text) < TITLE_ONLY_WORDS ? " [TITLE ONLY — one-line brief or quick hit only; never a story or a deep-dive source]" : "";
+  return `[${item.id}] (${item.source}) ${where}${titleOnly}${item.title ? `\nTitle: ${item.title}` : ""}\n${textForModel(item)}`;
 }
 
 const segmenter = new Intl.Segmenter("en", { granularity: "sentence" });

@@ -50,6 +50,7 @@ export interface EditorialResult {
   factCheck?: FactCheckStats;
   factCheckAudit?: unknown[];
   usage?: ApiCallUsage[];
+  debug?: unknown; // the drafts behind the paper — saved so guard changes can be replayed on real output for free
 }
 export type EditorialStage = (reader: Reader, items: SourceItem[], opts: { date: string; issueNumber?: number }) => Promise<EditorialResult>;
 
@@ -144,6 +145,7 @@ export async function runPipelineForReader(reader: Reader, options: PipelineOpti
       paper = r.paper;
       factCheck = r.factCheck;
       factCheckAudit = r.factCheckAudit;
+      if (r.debug) await writeFile(path.join(outDir, `${date}-${reader.readerCode}-editorial-debug.json`), JSON.stringify(r.debug, null, 2)).catch(() => {});
       apiUsage = r.usage;
     } else {
       paper = buildMockPaper(reader, items, { date, issueNumber, fallback: false });

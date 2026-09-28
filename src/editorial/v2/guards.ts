@@ -1,6 +1,6 @@
 import type { SourceItem } from "../../types/index.js";
 import type { Draft, DraftBrief, DraftQuote, DraftStory } from "./write.js";
-import { EditorialStageError, hasUnprintableScript, isVerbatim, sentences, textForModel, unsupportedFigures, wordCount } from "./shared.js";
+import { EditorialStageError, hasUnprintableScript, isVerbatim, sentences, textForModel, TITLE_ONLY_WORDS, unsupportedFigures, wordCount } from "./shared.js";
 import type { ApiCallUsage } from "../../lib/usage.js";
 
 // Deterministic checks on the written draft — the "nothing invented" rules
@@ -40,8 +40,6 @@ export interface GuardAction {
 }
 
 type Page = "front" | "page2" | "page3" | "page4";
-// Below this many words of body text, an item is effectively just a title.
-export const TITLE_ONLY_WORDS = 12;
 /** Slots the lenient pass may leave for refill.ts instead of failing. */
 export type RequiredSlot = "page2.lead" | "page3.lead" | "page4.deepDive";
 
@@ -124,14 +122,22 @@ export function applyGuards(
   // Returns the cleaned story, or undefined if it can't be printed.
   const cleanStory = (s: DraftStory | undefined, path: string, page: Page, opt: { multi?: boolean; exclude?: string[]; lead?: boolean } = {}): DraftStory | undefined => {
     if (!s) return undefined;
-    const ids = [...new Set((s.sourceIds ?? []).filter((id) => byId.has(id)))];
+    let ids = [...new Set((s.sourceIds ?? []).filter((id) => byId.has(id)))];
     const [min, max] = opt.multi ? [1, 6] : [1, 1];
     if (ids.length < min || ids.length > max) return void log(path, "dropped", `needs ${min === max ? "exactly 1" : `${min}-${max}`} valid source(s), has ${ids.length}`, s.headline);
     if (ids.some((id) => !pageAllows(page, byId.get(id)!))) return void log(path, "dropped", `cites a source that doesn't belong on ${page}`, s.headline);
     // A bare title (Hacker News / YouTube links carry no text) is a one-liner, not a story.
     // (The deep dive too: on the fourth paid run it was built from six bare YouTube titles and padded from upload dates.)
-    const bare = ids.find((id) => wordCount(byId.get(id)!.text) < TITLE_ONLY_WORDS);
-    if (bare) return void log(path, "dropped", `cites ${bare}, which is only a title — brief material, not a story`, s.headline);
+    // A deep dive that also cites one keeps its other sources — the bare title is
+    // taken out of it, and the figure guard and fact-check remove what relied on
+    // it (seventh paid run: one bare Hacker News title sank two otherwise-good
+    // deep dives). A story, or a deep dive with nothing else, is dropped.
+    const bare = ids.filter((id) => wordCount(byId.get(id)!.text) < TITLE_ONLY_WORDS);
+    if (bare.length && (!opt.multi || bare.length === ids.length)) return void log(path, "dropped", `cites ${bare[0]}, which is only a title — brief material, not a story`, s.headline);
+    if (bare.length) {
+      log(path, "trimmed", `title-only source(s) ${bare.join(", ")} taken out; what relied on them is removed by the figure guard and fact-check`, s.headline);
+      ids = ids.filter((id) => !bare.includes(id));
+    }
     const reused = !opt.multi && reuse(ids[0], path);
     if (reused) return void log(path, "dropped", reused, s.headline);
     if (opt.exclude && ids.some((id) => opt.exclude!.includes(id))) return void log(path, "dropped", "cites the front lead's source (would re-tell the front page)", s.headline);
