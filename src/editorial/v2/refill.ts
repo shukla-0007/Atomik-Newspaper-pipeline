@@ -40,9 +40,10 @@ function allows(page: Page, item: SourceItem, xPage: boolean): boolean {
   return true;
 }
 
-/** Source ids already printed in a story, lead or brief slot. Stats, the wire,
- *  quotes, the short version and the fun fact may reuse items, so they don't
- *  count; neither do slots the lenient guard pass left for refill. */
+/** Source ids already printed in a story, lead, brief or VC-wire slot (a wire
+ *  item is never also a story or brief). Stats, quotes, the short version and
+ *  the fun fact may reuse items, so they don't count; neither do slots the
+ *  lenient guard pass left for refill. */
 export function usedSourceIds(d: Draft, missing: RequiredSlot[] = []): Set<string> {
   const used = new Set<string>();
   const add = (ids: string[] | undefined) => ids?.forEach((id) => used.add(id));
@@ -58,6 +59,7 @@ export function usedSourceIds(d: Draft, missing: RequiredSlot[] = []): Set<strin
   if (!missing.includes("page4.deepDive")) add(d.page4.deepDive.sourceIds);
   d.page4.stories.forEach((s) => add(s.sourceIds));
   d.page4.moreThisWeek.forEach((b) => used.add(b.sourceId));
+  d.front.wire.forEach((w) => used.add(w.sourceId));
   return used;
 }
 
@@ -84,10 +86,17 @@ export function findGaps(d: Draft, missing: RequiredSlot[], items: SourceItem[],
   // lead instead; the old lead moves to the top of the feed.
   // A lead that can't print at all (the tenth paid run's cited three short
   // items) is simply replaced.
+  // One substantial item can make one new lead — never promised to two pages
+  // (eleventh paid run: pages 2 and 3 were both promised the one long web item,
+  // and page 3 got a 24-word blurb). Front first, then pages 2 and 3.
+  const promised = new Set<string>();
+  const substantialFor = (page: Page) => eligible(page).find((i) => itemWords(i) >= 150 && !promised.has(i.id));
   const frontMissing = missing.includes("front.lead");
+  const frontCandidate = substantialFor("front");
   const newFrontLead = frontMissing
     ? eligible("front").some((i) => wordCount(i.text) >= TITLE_ONLY_WORDS)
-    : storyWords(d.front.lead) < 100 && eligible("front").some((i) => itemWords(i) >= 150);
+    : storyWords(d.front.lead) < 100 && Boolean(frontCandidate);
+  if (newFrontLead && frontCandidate) promised.add(frontCandidate.id);
   if (newFrontLead) {
     const why = frontMissing ? "the drafted lead couldn't be printed" : `the lead is only ${storyWords(d.front.lead)} words; the current lead moves to the top of the feed`;
     gaps.push({ slot: "front.lead", count: 1, why });
@@ -101,10 +110,12 @@ export function findGaps(d: Draft, missing: RequiredSlot[], items: SourceItem[],
   for (const k of ["page2", "page3"] as const) {
     const p = d[k];
     const leadMissing = missing.includes(`${k}.lead`);
-    const substantial = eligible(k).some((i) => itemWords(i) >= 150);
+    const candidate = substantialFor(k);
     if (leadMissing) {
       if (eligible(k).length) gaps.push({ slot: `${k}.lead`, count: 1, why: "the drafted lead couldn't be printed" });
-    } else if (storyWords(p.lead) < 100 && substantial) {
+      if (candidate) promised.add(candidate.id);
+    } else if (storyWords(p.lead) < 100 && candidate) {
+      promised.add(candidate.id);
       gaps.push({ slot: `${k}.lead`, count: 1, why: `the lead is only ${storyWords(p.lead)} words; the current lead moves down to the stories` });
       worthCalling = true;
     }
@@ -229,8 +240,8 @@ SLOTS:
 - front and page4: any item.
 - Each AVAILABLE item may be used once across everything you write. Don't cover a topic, company or person the paper already covers — the request lists everything already printed: stories, the VC wire, stats and one-line briefs.
 - If an item isn't worth printing for this reader, or is on a topic to skip, leave it out — writing fewer than asked is fine.
-- front.lead (only when requested): ${CAPACITY.frontLead} words from the most important AVAILABLE item with 150+ words (each item's header shows its length), not on the deep dive's topic; headline at most 55 characters. Also fill frontTakeaways with 4-8 short takeaways drawn only from that item; otherwise leave frontTakeaways empty.
-- Lengths: stories 25-40 words (front.feed 30-40, front.anchor 35-45); a page lead ${CAPACITY.pageLead} words when its source supports it — choose the available item with the most substance; the deep dive ${CAPACITY.deepDive} words from 2-6 items genuinely about the same thing, never the front lead's item or topic; briefs at most 14 words.
+- front.lead (only when requested): ${CAPACITY.frontLead} words from the most important AVAILABLE item with 150+ words (each item's header shows its length) — never a deals roundup, buying guide or event promo — not on the deep dive's topic; headline at most 55 characters. Also fill frontTakeaways with 4-8 short takeaways drawn only from that item; otherwise leave frontTakeaways empty.
+- Lengths: stories 25-40 words (front.feed 30-40, front.anchor 35-45); a page lead ${CAPACITY.pageLead} words when its source supports it — choose the most important available item with enough text for a lead (150+ words), never a deals roundup, buying guide or event promo; the deep dive ${CAPACITY.deepDive} words from 2-6 items genuinely about the same thing, never the front lead's item or topic; briefs at most 14 words.
 - Headlines are original, specific and plain. Order each slot most important first.`;
 
 /** The refill request: the slots to fill, everything already printed, and
@@ -324,6 +335,7 @@ export function mergeRefill(d0: Draft, missing: RequiredSlot[], gaps: Gap[], out
   const notes: RefillNote[] = [];
   const used = usedSourceIds(d0, missing);
   const ids = new Set(items.map((i) => i.id));
+  const byId = new Map(items.map((i) => [i.id, i]));
   const frontLead = new Set(d0.front.lead.sourceIds);
   const titleOnly = new Set(items.filter((i) => wordCount(i.text) < TITLE_ONLY_WORDS).map((i) => i.id));
   const left = new Map(gaps.map((g) => [g.slot, g.count]));
@@ -356,6 +368,18 @@ export function mergeRefill(d0: Draft, missing: RequiredSlot[], gaps: Gap[], out
     if (!story.headline || !story.paragraphs.length) {
       notes.push({ slot: s.slot, action: "ignored", detail: `${story.headline || "(no headline)"} — empty` });
       continue;
+    }
+    // A replacement lead must be longer than the one it replaces — judged by
+    // what its source can support (the guards cap a lead at its source + 15
+    // words). Eleventh paid run: a 39-word page lead gave way to a 24-word one.
+    const leadSlot = s.slot === "front.lead" || s.slot === "page2.lead" || s.slot === "page3.lead";
+    if (leadSlot && !missing.includes(s.slot as RequiredSlot) && story.sourceIds.every((id) => ids.has(id))) {
+      const current = s.slot === "front.lead" ? d.front.lead : d[pageOf(s.slot) as "page2" | "page3"].lead;
+      const supported = Math.min(storyWords(story), story.sourceIds.reduce((n, id) => n + itemWords(byId.get(id)!), 0) + 15);
+      if (supported <= storyWords(current)) {
+        notes.push({ slot: s.slot, action: "ignored", detail: `${story.headline} — not longer than the lead it would replace (${supported} vs ${storyWords(current)} words)` });
+        continue;
+      }
     }
     if (!take(s.slot, story.headline, story.sourceIds)) continue;
     switch (s.slot) {

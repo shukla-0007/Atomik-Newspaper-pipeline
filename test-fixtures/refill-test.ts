@@ -15,7 +15,8 @@ const long = Array.from({ length: 30 }, () => "The company said the product now 
 const web = (id: string, text = "A short web article with enough body text to count as a real story."): SourceItem => ({ id, source: "rss", readerId: "R000", url: `https://example.com/${id}`, author: "A", publication: "Example", publishedAt: "2026-09-25T00:00:00Z", title: `Title ${id}`, text });
 const post = (id: string): SourceItem => ({ id, source: "x", readerId: "R000", url: `https://x.com/a/status/${id}`, author: "@a", publication: "X", publishedAt: "2026-09-25T00:00:00Z", text: "A post of a dozen or so words about a product launch today." });
 const items = [web("w1", long), web("w2"), web("w3"), web("w4", long), web("w5"), web("w6"), web("w7"), post("x1"), post("x2")];
-const st = (headline: string, ids: string[], words = 30): DraftStory => ({ kicker: "", headline, paragraphs: [Array.from({ length: words }, () => "word").join(" ")], sourceIds: ids });
+const words = (n: number) => Array.from({ length: n }, () => "word").join(" ");
+const st = (headline: string, ids: string[], n = 30): DraftStory => ({ kicker: "", headline, paragraphs: [words(n)], sourceIds: ids });
 
 // Tonight's paper after the guards: page 3 was emptied down to a short promoted lead (the first paid run).
 const draft: Draft = {
@@ -53,7 +54,7 @@ expect(small.gaps.length >= 3 && !small.worthCalling, `small shortfalls alone ar
 
 const out: RefillOutput = {
   stories: [
-    { slot: "page3.lead", kicker: "", headline: "New P3 lead", dek: "", paragraphs: ["A long lead."], sourceIds: ["w4"] },
+    { slot: "page3.lead", kicker: "", headline: "New P3 lead", dek: "", paragraphs: [words(260)], sourceIds: ["w4"] },
     { slot: "page3.stories", kicker: "", headline: "Uses a front source", dek: "", paragraphs: ["Text."], sourceIds: ["w2"] },
     { slot: "page3.stories", kicker: "", headline: "Good story", dek: "", paragraphs: ["Text."], sourceIds: ["w5"] },
     { slot: "page3.stories", kicker: "", headline: "Reuses a refill source", dek: "", paragraphs: ["Text."], sourceIds: ["w4"] },
@@ -97,7 +98,7 @@ thinFront.front.shortVersion = { title: "Old lead in brief", items: ["a", "b", "
 const tf = findGaps(thinFront, [], items, { xPage: true });
 expect(tf.worthCalling && tf.gaps.find((g) => g.slot === "front.lead")?.count === 1, "a front lead under 100 words gets a new one requested when a substantial unused item exists");
 expect(!findGaps(thinFront, [], items.filter((i) => i.id !== "w4"), { xPage: true }).gaps.some((g) => g.slot === "front.lead"), "no new front lead requested when no unused item could fill one");
-const tfOut: RefillOutput = { stories: [{ slot: "front.lead", kicker: "", headline: "Substantial new lead", dek: "", paragraphs: ["Long text."], sourceIds: ["w4"] }], briefs: [], frontTakeaways: ["One.", "Two.", "Three.", "Four."] };
+const tfOut: RefillOutput = { stories: [{ slot: "front.lead", kicker: "", headline: "Substantial new lead", dek: "", paragraphs: [words(150)], sourceIds: ["w4"] }], briefs: [], frontTakeaways: ["One.", "Two.", "Three.", "Four."] };
 const tfm = mergeRefill(thinFront, [], tf.gaps, tfOut, items).draft;
 expect(tfm.front.lead.headline === "Substantial new lead" && tfm.front.feed[0]?.headline === "Thin front lead", "the new front lead goes on top; the thin one moves to the top of the feed");
 expect(tfm.front.shortVersion.items.join() === "One.,Two.,Three.,Four." && tfm.front.shortVersion.title === "", "the short version is replaced with takeaways from the new lead's item");
@@ -136,6 +137,20 @@ const nothing: Draft = structuredClone(pf);
 nothing.page2.stories = [];
 nothing.page3.stories = [];
 expect(promoteToFrontLead(nothing) === undefined, "promoteToFrontLead: a page with no story to take its place keeps its lead -> undefined (the paper falls back)");
+
+// Eleventh paid run (2026-09-28): a worse replacement lead, one long item promised to two pages, wire repeats.
+const worse = mergeRefill(draft, [], gaps, { stories: [{ slot: "page3.lead", kicker: "", headline: "Shorter blurb", dek: "", paragraphs: [words(24)], sourceIds: ["w5"] }], briefs: [] }, items);
+expect(worse.draft.page3.lead.headline === "P3 short lead" && worse.notes.some((n) => n.action === "ignored" && n.detail.startsWith("Shorter blurb — not longer")), "a replacement page lead no longer than the current one is ignored");
+const padded = mergeRefill(draft, [], gaps, { stories: [{ slot: "page3.lead", kicker: "", headline: "Padded from a short item", dek: "", paragraphs: [words(200)], sourceIds: ["w5"] }], briefs: [] }, items);
+expect(padded.draft.page3.lead.headline === "P3 short lead", "…judged by what its source supports: 200 words written from a 16-word item count as 31 (the guards would cut the rest)");
+const bothPages: Draft = structuredClone(draft);
+bothPages.page2 = { lead: st("Thin P2", ["w2"], 40), stories: [], quickHits: [] };
+bothPages.page3 = { lead: st("Thin P3", ["w3"], 40), stories: [], quickHits: [] };
+const oneLong = findGaps(bothPages, [], items, { xPage: false }); // w4 is the only substantial unused item
+expect(oneLong.gaps.filter((g) => g.slot === "page2.lead" || g.slot === "page3.lead").length === 1, `one substantial unused item (w4) is promised to one page lead only (asked: ${oneLong.gaps.filter((g) => g.slot.endsWith(".lead")).map((g) => g.slot).join(", ")})`);
+const wired: Draft = structuredClone(draft);
+wired.front.wire = [{ company: "Acme", amount: "$5M", meta: "Seed", note: "", sourceId: "w5" }];
+expect(usedSourceIds(wired).has("w5"), "usedSourceIds: an item on the VC wire counts as used, so refill can't repeat it as a story or brief");
 
 console.log(failures ? `\n${failures} refill test(s) FAILED` : "\nall refill tests passed");
 if (failures) process.exitCode = 1;

@@ -9,11 +9,13 @@ import type { ApiCallUsage } from "../../lib/usage.js";
 //   - pages stay true to their label: page 2 cites only X posts (or only web
 //     on a thin-X night), page 3 only web articles
 //   - a source is used once across the paper (deep dive, stats, quotes, short
-//     version and fun fact excepted); when two slots cite the same source the
+//     version and fun fact excepted); an item on the VC wire is never also a
+//     story or brief (a lead keeps it and the wire line goes); when two slots cite the same source the
 //     BIGGER slot keeps it (leads > stories > one-line briefs), so a front-page
 //     one-liner never empties an inside page (first paid run, 2026-09-26)
 //   - the deep dive doesn't re-tell the front lead (may not cite its source)
-//   - a brief's bold run-in that only repeats the site/account name is removed
+//   - a brief's bold run-in that only repeats the site/account name is removed,
+//     and a brief that only says where the item was posted is dropped
 //   - an item that's only a title (bare HN/YouTube link) can't be a story
 //   - a sentence naming an outlet or X account from a DIFFERENT item than the
 //     ones cited ("Separately, the BBC reports…" in a Verge story) is removed,
@@ -36,6 +38,9 @@ import type { ApiCallUsage } from "../../lib/usage.js";
 // enforces them.
 
 // Strong profanity, which a pull quote never prints (mild words like "damn" are fine).
+// Words that only say where an item was posted, not what it's about.
+const PLACEMENT_WORDS = new Set(["on", "the", "a", "an", "to", "via", "at", "in", "of", "from", "shared", "posted", "submitted", "trending", "spotted", "featured", "link", "front", "page", "hacker", "news", "hn", "reddit", "x", "twitter", "lobsters", "today", "now"]);
+
 export const PROFANITY = /\b(?:(?:mother)?fuck\w*|(?:bull)?shit\w*|shite|cunt\w*|asshole\w*|bitch\w*|bastard\w*|dickhead\w*|piss(?:ed|ing)?)\b/i;
 
 export interface GuardAction {
@@ -117,6 +122,32 @@ export function applyGuards(
     return tails.length > 0 && [...sentence.matchAll(/([\p{L}\p{N}'’-]+)(…|\.\.\.)/gu)].some((m) => tails.includes(m[1].toLowerCase()));
   };
 
+  // The VC wire first: an item on it is never also a story or brief — the
+  // wire already covers that round (eleventh paid run: all seven wire
+  // companies were repeated as stories or briefs). A lead keeps its item and
+  // the wire line goes instead.
+  const leadIds = new Set([d.front.lead, d.page2.lead, d.page3.lead].flatMap((st) => st?.sourceIds ?? []));
+  d.front.wire = d.front.wire.filter((w, i) => {
+    const item = byId.get(w.sourceId);
+    const path = `front.wire[${i}]`;
+    if (!item) return !log(path, "dropped", "unknown source id", w.company);
+    const bad = unsupportedFigures(`${w.company} ${w.amount} ${w.meta} ${w.note}`, said(item));
+    if (bad.length) return !log(path, "dropped", `figure(s) not in the source: ${bad.join(", ")}`, w.company);
+    if (hasUnprintableScript(`${w.company} ${w.meta} ${w.note}`)) return !log(path, "dropped", "script the fonts can't print", w.company);
+    if (leadIds.has(w.sourceId)) return !log(path, "dropped", "its item is a lead story, which already covers it", w.company);
+    return true;
+  });
+  const onWire = new Set(d.front.wire.map((w) => w.sourceId));
+  const ON_WIRE = "its item is on the VC wire, which already covers it";
+
+  // A brief that only says where the item was posted ("On the Hacker News
+  // front page.") tells the reader nothing (eleventh paid run).
+  const saysOnlyWhere = (text: string, item: SourceItem) => {
+    const own = new Set(`${item.publication ?? ""} ${item.author ?? ""}`.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []);
+    const words = text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+    return words.filter((w) => !PLACEMENT_WORDS.has(w) && !own.has(w)).length < 2;
+  };
+
   // Filled below, once cleanStory/cleanBrief exist: source id -> the slot that keeps it.
   const owner = new Map<string, string>();
   const reuse = (id: string, path: string) => {
@@ -146,6 +177,7 @@ export function applyGuards(
     }
     const reused = !opt.multi && reuse(ids[0], path);
     if (reused) return void log(path, "dropped", reused, s.headline);
+    if (!opt.multi && !opt.lead && onWire.has(ids[0])) return void log(path, "dropped", ON_WIRE, s.headline);
     if (opt.exclude && ids.some((id) => opt.exclude!.includes(id))) return void log(path, "dropped", "cites the front lead's source (would re-tell the front page)", s.headline);
     const src = sourceText(ids);
     if (hasUnprintableScript(s.headline)) return void log(path, "dropped", "headline in a script the fonts can't print", s.headline);
@@ -200,6 +232,8 @@ export function applyGuards(
     if (!pageAllows(page, item)) return !log(path, "dropped", `source doesn't belong on ${page}`, b.text);
     const reused = reuse(b.sourceId, path);
     if (reused) return !log(path, "dropped", reused, b.text);
+    if (onWire.has(b.sourceId)) return !log(path, "dropped", ON_WIRE, b.text);
+    if (saysOnlyWhere(b.text, item)) return !log(path, "dropped", "says only where the item was posted, not what it's about", b.text);
     if (!probing && runInIsSourceName(b.lead, item)) {
       log(path, "run-in-removed", "run-in only repeats the source's name", b.lead);
       b.lead = "";
@@ -265,15 +299,6 @@ export function applyGuards(
   f.lead = required(cleanStory(f.lead, "front.lead", "front", { lead: true }), "front.lead", f.lead);
   f.feed = f.feed.map((s, i) => cleanStory(s, `front.feed[${i}]`, "front")).filter((s): s is DraftStory => Boolean(s));
   f.anchor = cleanStory(f.anchor, "front.anchor", "front");
-  f.wire = f.wire.filter((w, i) => {
-    const item = byId.get(w.sourceId);
-    const path = `front.wire[${i}]`;
-    if (!item) return !log(path, "dropped", "unknown source id", w.company);
-    const bad = unsupportedFigures(`${w.company} ${w.amount} ${w.meta} ${w.note}`, said(item));
-    if (bad.length) return !log(path, "dropped", `figure(s) not in the source: ${bad.join(", ")}`, w.company);
-    if (hasUnprintableScript(`${w.company} ${w.meta} ${w.note}`)) return !log(path, "dropped", "script the fonts can't print", w.company);
-    return true;
-  });
   f.stats = f.stats.filter((st, i) => {
     const item = byId.get(st.sourceId);
     const path = `front.stats[${i}]`;

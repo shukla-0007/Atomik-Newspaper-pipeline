@@ -183,6 +183,21 @@ try {
 }
 const retellLenient = applyGuards(retell, byId, { xPage: true, lenient: true }, []);
 expect(retellThrew && retellLenient.missing.includes("page4.deepDive"), "a deep dive citing the front lead's source can't print: strict fails, lenient leaves it for refill");
+// Eleventh paid run (2026-09-28): every VC-wire company was repeated as a story or brief.
+const wireRep = structuredClone(draft);
+wireRep.front.wire = [{ company: "Chipmaker", amount: "$4.2 billion", meta: "Quarter", note: "", sourceId: "w1" }, { company: "Lumenpath", amount: "$38M", meta: "Series B · Harbor Ventures", note: "AI document review for insurance claims.", sourceId: X("s08").id }];
+wireRep.page2.stories.push(s("Lumenpath raises $38M", ["Lumenpath raised $38M."], [X("s08").id]));
+wireRep.front.inBrief.push({ lead: "Lumenpath", text: "raised $38M in a Series B.", sourceId: X("s08").id });
+const wr = applyGuards(wireRep, byId, { xPage: true }, []);
+expect(wr.draft.front.wire.map((w: any) => w.company).join() === "Lumenpath" && wr.actions.some((a) => a.path === "front.wire[0]" && /lead story/.test(a.reason)), "a wire line whose item is a lead is dropped — the lead keeps it");
+expect(!wr.draft.page2.stories.some((x: any) => x.headline === "Lumenpath raises $38M") && !wr.draft.front.inBrief.some((b: any) => b.lead === "Lumenpath") && wr.actions.filter((a) => /on the VC wire/.test(a.reason)).length === 2, "a story or brief whose item is on the VC wire is dropped — the wire keeps it");
+const where = structuredClone(draft);
+const hn = { id: "hn1", source: "rss", readerId: "R000", url: "https://news.ycombinator.com/item?id=1", author: "someone", publication: "Hacker News", publishedAt: "2026-09-25T10:00:00Z", title: "Pirating the Pirates", text: "" };
+const hn2 = { ...hn, id: "hn2", title: "Coding Is Not Solved" };
+where.page3.quickHits = [{ lead: "Pirating the Pirates", text: "On the Hacker News front page.", sourceId: "hn1" }, { lead: "Coding", text: "\"Coding Is Not Solved\" — on the Hacker News front page.", sourceId: "hn2" }];
+const wh = applyGuards(where, new Map<string, any>([...byId, [hn.id, hn], [hn2.id, hn2]]), { xPage: true }, []);
+expect(wh.draft.page3.quickHits.length === 1 && wh.draft.page3.quickHits[0].sourceId === "hn2" && wh.actions.some((a) => a.path === "page3.quickHits[0]" && /only where/.test(a.reason)), "a brief that only says where the item was posted is dropped; one that names the subject stays");
+
 // Tenth paid run (2026-09-28): the writer built the front lead from three short items.
 const roundup = structuredClone(draft);
 roundup.front.lead = s("Three items, one lead", ["The chipmaker reported $4.2 billion in quarterly revenue.", "The city opened a startup visa desk."], ["w1", "w2", "w3"]);
