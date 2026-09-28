@@ -13,7 +13,7 @@ import { client, itemForModel, mapLimited, MODEL_CHECK_LONG, MODEL_HAIKU, senten
 
 export interface FactCheckEntry {
   path: string;
-  kind: "revised" | "dropped" | "check-failed" | "revision-rejected";
+  kind: "revised" | "dropped" | "check-failed" | "revision-rejected" | "unchecked";
   before: string;
   after?: string;
 }
@@ -114,7 +114,7 @@ interface ListItem {
   sourceIds: string[];
 }
 
-async function checkList(module: string, items: ListItem[], byId: Map<string, SourceItem>): Promise<{ supported: boolean[]; usage: ApiCallUsage }> {
+async function askList(module: string, items: ListItem[], byId: Map<string, SourceItem>): Promise<{ results: ListVerdict[]; usage: ApiCallUsage }> {
   const userText = items
     .map((it, i) => `#${i}: ${it.text}\nCited source:\n${it.sourceIds.map((id) => itemForModel(byId.get(id)!)).join("\n")}`)
     .join("\n\n---\n\n");
@@ -144,10 +144,40 @@ async function checkList(module: string, items: ListItem[], byId: Map<string, So
     tool_choice: { type: "tool", name: "check_items" },
   });
   const usage = usageFrom(`factcheck:${module}`, MODEL_HAIKU, response);
-  const r = toolInput<{ results: { index: number; supported: boolean }[] }>(response, `factcheck:${module}`, [usage]);
-  // An item the checker didn't return a verdict for counts as unsupported.
-  const supported = items.map((_, i) => r.results.find((x) => x.index === i)?.supported === true);
-  return { supported, usage };
+  const r = toolInput<{ results: ListVerdict[] }>(response, `factcheck:${module}`, [usage]);
+  return { results: Array.isArray(r.results) ? r.results : [], usage };
+}
+
+type ListVerdict = { index: number; supported: boolean };
+
+/** Verdicts for n list items from one or more answers (a later answer wins).
+ *  An item no answer covers is kept — it has already passed the code guards —
+ *  and reported as unchecked, as when a check fails outright. (Twelfth paid
+ *  run: an all-but-empty answer dropped all 11 "More from this week" briefs,
+ *  because a missing verdict used to count as unsupported.) */
+export function listVerdicts(n: number, answers: ListVerdict[][]): { supported: boolean[]; unchecked: number[] } {
+  const got = new Map<number, boolean>();
+  for (const a of answers) for (const r of a) if (Number.isInteger(r.index) && r.index >= 0 && r.index < n) got.set(r.index, r.supported === true);
+  const all = [...Array(n).keys()];
+  return { supported: all.map((i) => got.get(i) ?? true), unchecked: all.filter((i) => !got.has(i)) };
+}
+
+/** Checks a list; an answer that leaves items without a verdict is asked once more. */
+async function checkList(module: string, items: ListItem[], byId: Map<string, SourceItem>): Promise<{ supported: boolean[]; unchecked: number[]; usage: ApiCallUsage[] }> {
+  const first = await askList(module, items, byId);
+  const answers = [first.results];
+  const usage = [first.usage];
+  if (listVerdicts(items.length, answers).unchecked.length) {
+    try {
+      const again = await askList(`${module}:retry`, items, byId);
+      answers.push(again.results);
+      usage.push(again.usage);
+    } catch (err) {
+      const partial = (err as { partialUsage?: ApiCallUsage[] }).partialUsage;
+      if (partial) usage.push(...partial);
+    }
+  }
+  return { ...listVerdicts(items.length, answers), usage };
 }
 
 export async function factCheckDraft(
@@ -214,14 +244,16 @@ export async function factCheckDraft(
       }
     } else {
       const r = s.value.r as Awaited<ReturnType<typeof checkList>>;
-      usage.push(r.usage);
+      usage.push(...r.usage);
       const list = lists[job.idx];
       list.items.forEach((it, k) => {
-        if (!r.supported[k]) {
+        if (r.unchecked.includes(k)) entries.push({ path: it.path, kind: "unchecked", before: it.text });
+        else if (!r.supported[k]) {
           entries.push({ path: it.path, kind: "dropped", before: it.text });
           changedUnits++;
         }
       });
+      if (r.unchecked.length) console.warn(`factcheck: ${list.module} — ${r.unchecked.length} item(s) got no verdict even after a retry; kept as written`);
       list.apply(r.supported);
     }
   });

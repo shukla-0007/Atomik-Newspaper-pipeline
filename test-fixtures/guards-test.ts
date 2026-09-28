@@ -5,7 +5,7 @@
 import { sampleXForReader } from "../src/ingest/sampleX.js";
 import { applyGuards, PROFANITY } from "../src/editorial/v2/guards.js";
 import { jsonProblems, normalizeDraft, UnusableWriteError, writeWithRetry } from "../src/editorial/v2/write.js";
-import { factCheckModelFor, removalOnly } from "../src/editorial/v2/factcheck.js";
+import { factCheckModelFor, listVerdicts, removalOnly } from "../src/editorial/v2/factcheck.js";
 import { EditorialStageError, itemForModel, MAX_ITEM_WORDS, textForModel, wordCount } from "../src/editorial/v2/shared.js";
 
 let failures = 0;
@@ -236,6 +236,14 @@ const probs = jsonProblems(twice);
 expect(probs.length === 2 && probs[0].startsWith('"front" is written twice') && probs[1].startsWith('"front.feed[0].a" is written twice'), `raw JSON: keys written twice are named with their path (${probs.join(" | ")})`);
 expect(jsonProblems('{"a":"x, \\"y\\": {","b":[{"c":1},{"c":2}]}').length === 0, "raw JSON: clean JSON (commas, braces and escaped quotes inside strings, same key in sibling objects) has no problems");
 expect(jsonProblems('{"a":"say "hi""}')[0]?.startsWith("tool JSON is not valid"), "raw JSON: invalid JSON is reported");
+
+// List fact-check verdicts (twelfth paid run: an all-but-empty Haiku answer dropped all 11 "More from this week" briefs).
+const empty = listVerdicts(3, [[]]);
+expect(empty.supported.every(Boolean) && empty.unchecked.join() === "0,1,2", "list check: items with no verdict are kept and reported as unchecked, not dropped");
+const lvRetry = listVerdicts(3, [[{ index: 0, supported: false }], [{ index: 0, supported: true }, { index: 1, supported: false }, { index: 2, supported: true }]]);
+expect(lvRetry.supported.join() === "true,false,true" && lvRetry.unchecked.length === 0, "list check: the retry's verdicts complete (and override) the first answer's");
+const odd = listVerdicts(2, [[{ index: 5, supported: false }, { index: -1, supported: false }, { index: 1, supported: false }]]);
+expect(odd.supported.join() === "true,false" && odd.unchecked.join() === "0", "list check: verdicts for indexes outside the list are ignored");
 
 // One more writer call when its output is unusable (user decision, 2026-09-28).
 const attempts: string[] = [];

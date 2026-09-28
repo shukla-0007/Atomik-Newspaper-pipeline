@@ -119,6 +119,11 @@ function stripFeedMetadata(text: string): string {
     .trim();
 }
 
+// A publication's events desk ("TechCrunch Events") posts conference promos —
+// session line-ups, judges, pass discounts, exhibit tables — in its news feed.
+// They reached stories and the fallback front page as ads (2026-09-28).
+export const isEventPromo = (item: SourceItem) => /\bevents$/i.test(item.author?.trim() ?? "");
+
 export function withinLookback(items: SourceItem[], now: Date): SourceItem[] {
   return items.filter((i) => Date.parse(i.publishedAt) >= now.getTime() - lookbackHours(i.source === "youtube" ? "youtube" : "rss") * 3_600_000);
 }
@@ -148,5 +153,7 @@ export async function fetchAllFeeds(
   // channel feed its last 15 uploads, however old.
   const fresh = withinLookback(items, now);
   if (fresh.length < items.length) console.log(`ingest(rss): kept ${fresh.length} of ${items.length} feed items (${items.length - fresh.length} older than the lookback window)`);
-  return { items: fresh, errors };
+  const news = fresh.filter((i) => !isEventPromo(i));
+  if (news.length < fresh.length) console.log(`ingest(rss): skipped ${fresh.length - news.length} event promo(s)`);
+  return { items: news, errors };
 }

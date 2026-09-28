@@ -161,13 +161,13 @@ function shrinkModule(module: string, s: State): boolean {
 // The shared fit loop: measure, apply one allowed removal to every
 // overflowing module (modules sit in fixed grid cells, so they're
 // independent), re-measure, until everything fits or nothing more may go.
-async function runFitLoop(measure: () => Promise<ModuleFit[]>, shrink: (module: string) => boolean): Promise<ModuleFit[]> {
+async function runFitLoop(measure: () => Promise<ModuleFit[]>, shrink: (module: string) => boolean | Promise<boolean>): Promise<ModuleFit[]> {
   const stuck = new Set<string>();
   let fits = await measure();
   for (let i = 0; i < MAX_ITERATIONS; i++) {
     const over = fits.filter((f) => isOverflowing(f) && !stuck.has(f.module));
     if (over.length === 0) break;
-    for (const f of over) if (!shrink(f.module)) stuck.add(f.module);
+    for (const f of over) if (!(await shrink(f.module))) stuck.add(f.module);
     fits = await measure();
   }
   return fits;
@@ -265,7 +265,7 @@ function actor(module: string, s: PageState) {
   };
 }
 
-function shrinkStoryList(stories: StoryBlock[], min: number, act: ReturnType<typeof actor>): boolean {
+async function shrinkStoryList(stories: StoryBlock[], min: number, act: ReturnType<typeof actor>, overflowsWithout: (i: number) => Promise<boolean>): Promise<boolean> {
   const last = stories[stories.length - 1];
   if (!last) return false;
   const cut = trimLastSentence(last, 1);
@@ -275,8 +275,34 @@ function shrinkStoryList(stories: StoryBlock[], min: number, act: ReturnType<typ
     return act("drop-item", `${last.headline}: image`);
   }
   if (stories.length <= min) return false;
-  stories.pop();
-  return act("drop-item", last.headline, wordCount([last.headline, ...last.paragraphs].join(" ")), 1);
+  // A story never splits across columns, so the last one isn't always the one
+  // to drop: a short story can fit a gap that a longer one can't. Drop the
+  // latest story whose removal lets the rest fit; failing that, the last.
+  // (Twelfth paid run: dropping from the end removed a 19-word story that fit
+  // and then a 33-word one, leaving one story where two fit.)
+  let at = stories.length - 1;
+  for (let i = stories.length - 1; i >= 0; i--) {
+    if (!(await overflowsWithout(i))) {
+      at = i;
+      break;
+    }
+  }
+  const [gone] = stories.splice(at, 1);
+  return act("drop-item", gone.headline, wordCount([gone.headline, ...gone.paragraphs].join(" ")), 1);
+}
+
+/** Whether the stories module still overflows with story i taken out (restored after). */
+function storiesOverflowWithout(stories: () => StoryBlock[], measure: () => Promise<ModuleFit[]>) {
+  return async (i: number) => {
+    const list = stories();
+    const [gone] = list.splice(i, 1);
+    try {
+      const f = (await measure()).find((m) => m.module === "stories");
+      return f ? isOverflowing(f) : false;
+    } finally {
+      list.splice(i, 0, gone);
+    }
+  };
 }
 
 function shrinkImageOrTrim(story: StoryBlock, s: PageState, act: ReturnType<typeof actor>, defaultMm: number, minSentences: number): boolean {
@@ -299,7 +325,7 @@ export async function fitSectionPage(engine: LayoutEngine, front: FrontPage, sou
       case "section-lead":
         return shrinkImageOrTrim(page.lead, s, act, INSIDE_IMAGE.section, MIN_LEAD_SENTENCES);
       case "stories":
-        return shrinkStoryList(page.stories, 1, act);
+        return shrinkStoryList(page.stories, 1, act, storiesOverflowWithout(() => page.stories, measure));
       case "rail": {
         const x = page.quickHits.pop();
         if (x !== undefined) return act("drop-item", `quick hit: ${x.text}`, wordCount(x.text), 1);
@@ -329,7 +355,7 @@ export async function fitBackPage(engine: LayoutEngine, front: FrontPage, source
         return shrinkImageOrTrim(page.deepDive, s, act, INSIDE_IMAGE.deep, 5);
       case "stories":
         // May drop to zero: stories only fill space the deep dive leaves.
-        return shrinkStoryList((page.stories ??= []), 0, act);
+        return shrinkStoryList((page.stories ??= []), 0, act, storiesOverflowWithout(() => page.stories!, measure));
       case "back-rail": {
         const more = page.moreThisWeek.pop();
         if (more) return act("drop-item", `more this week: ${more.text}`, wordCount(more.text), 1);

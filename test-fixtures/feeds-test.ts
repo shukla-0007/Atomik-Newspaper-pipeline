@@ -1,7 +1,7 @@
 // Tests for the feed list and feed-item cleanup. Free — no network.
 // Run: npm run test:feeds
 import { sharedFeeds } from "../src/ingest/config.js";
-import { splitCredit } from "../src/ingest/rss.js";
+import { isEventPromo, splitCredit } from "../src/ingest/rss.js";
 import { clampHeadline } from "../src/editorial/paperMock.js";
 
 let failures = 0;
@@ -40,6 +40,11 @@ expect(clampHeadline("Short headline") === "Short headline", "a normal headline 
 expect(clampHeadline("Sources: Automattic CEO Matt Mullenweg announces a new board and new advisers; board members include two founders of IRL and the author of the Silo book series") === "Sources: Automattic CEO Matt Mullenweg announces a new board and new advisers", "an over-long title is cut at its first natural break (removal only)");
 const noBreak = clampHeadline("word ".repeat(40).trim());
 expect(noBreak.length <= 91 && noBreak.endsWith("…"), "a long title with no break is cut at a word and marked");
+
+// Event-desk promos are skipped at ingest (2026-09-28: TechCrunch Events posts reached stories and the fallback front page).
+const it = (author: string, title: string): any => ({ id: "e", source: "rss", readerId: "R000", url: "https://x.test", author, publication: "TechCrunch", publishedAt: "2026-09-28T00:00:00Z", title, text: "t" });
+expect(isEventPromo(it("TechCrunch Events", "Your final chance to grab your exhibit table at TechCrunch Disrupt 2026")), "an item by a publication's events desk is a promo");
+expect(!isEventPromo(it("Connie Loizos", "After a deepfake voice fooled her grandfather, this founder sprang into action")) && !isEventPromo(it("BBC World News", "Watch: Timelapse shows typhoon")) && !isEventPromo(it("Jane Eventsworth", "x")), "news by a reporter or a newsroom isn't (and a name merely containing 'Events' isn't either)");
 
 console.log(failures ? `\n${failures} feed test(s) FAILED` : "\nall feed tests passed");
 if (failures) process.exitCode = 1;

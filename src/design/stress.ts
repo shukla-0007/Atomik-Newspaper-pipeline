@@ -117,6 +117,18 @@ function isPrefixList<T>(original: T[], fitted: T[], key: (x: T) => string): boo
   return fitted.length <= original.length && fitted.every((x, i) => key(x) === key(original[i]));
 }
 
+// Stories may lose one from the middle (a story never splits across columns,
+// so the fit drops the one whose removal lets the rest fit), but never change order.
+function isInOrderSubset<T>(original: T[], fitted: T[], key: (x: T) => string): boolean {
+  let j = 0;
+  for (const x of fitted) {
+    while (j < original.length && key(original[j]) !== key(x)) j++;
+    if (j === original.length) return false;
+    j++;
+  }
+  return true;
+}
+
 // Unit checks on text handling (no rendering needed).
 {
   const cases: [string, boolean][] = [
@@ -220,8 +232,8 @@ try {
     if (sc.kind === "section") {
       const r = await fitSectionPage(engine, frontPage, sc.section!, 2);
       o = r; html = await sectionPageHtml(frontPage, r.page, 2, r.layout);
-      stories.push(["lead", sc.section!.lead, r.page.lead], ...sc.section!.stories.map((st, i) => [`stories[${i}]`, st, r.page.stories[i]] as [string, StoryBlock, StoryBlock | undefined]));
-      if (!isPrefixList(sc.section!.stories, r.page.stories, (x) => x.headline)) errors.push("stories: order changed or non-tail dropped");
+      stories.push(["lead", sc.section!.lead, r.page.lead], ...sc.section!.stories.map((st, i) => [`stories[${i}]`, st, r.page.stories.find((x) => x.headline === st.headline)] as [string, StoryBlock, StoryBlock | undefined]));
+      if (!isInOrderSubset(sc.section!.stories, r.page.stories, (x) => x.headline)) errors.push("stories: order changed");
       if (!isPrefixList(sc.section!.quickHits, r.page.quickHits, (x) => x.text)) errors.push("quick hits: order changed or non-tail dropped");
       if (sc.section!.quote && r.page.quote?.quote !== sc.section!.quote.quote) errors.push("pull quote altered");
     } else {
