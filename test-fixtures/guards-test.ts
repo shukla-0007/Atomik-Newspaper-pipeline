@@ -3,6 +3,7 @@
 // that each one is caught and that correctly-sourced content survives.
 // Free — no API calls. Run: npm run test:guards
 import { sampleXForReader } from "../src/ingest/sampleX.js";
+import { sourceLineForItems } from "../src/render/v2/brand.js";
 import { applyGuards, PROFANITY } from "../src/editorial/v2/guards.js";
 import { jsonProblems, normalizeDraft, UnusableWriteError, writeWithRetry } from "../src/editorial/v2/write.js";
 import { factCheckModelFor, listVerdicts, removalOnly } from "../src/editorial/v2/factcheck.js";
@@ -198,13 +199,22 @@ where.page3.quickHits = [{ lead: "Pirating the Pirates", text: "On the Hacker Ne
 const wh = applyGuards(where, new Map<string, any>([...byId, [hn.id, hn], [hn2.id, hn2]]), { xPage: true }, []);
 expect(wh.draft.page3.quickHits.length === 1 && wh.draft.page3.quickHits[0].sourceId === "hn2" && wh.actions.some((a) => a.path === "page3.quickHits[0]" && /only where/.test(a.reason)), "a brief that only says where the item was posted is dropped; one that names the subject stays");
 
-// Tenth paid run (2026-09-28): the writer built the front lead from three short items.
+// Multi-source front lead (user decision, 2026-09-29): up to 4 items on the same story, used nowhere else.
 const roundup = structuredClone(draft);
-roundup.front.lead = s("Three items, one lead", ["The chipmaker reported $4.2 billion in quarterly revenue.", "The city opened a startup visa desk."], ["w1", "w2", "w3"]);
-let roundupThrew = false;
-try { applyGuards(structuredClone(roundup), byId, { xPage: true }, []); } catch { roundupThrew = true; }
-const roundupLenient = applyGuards(roundup, byId, { xPage: true, lenient: true }, []);
-expect(roundupThrew && roundupLenient.missing.includes("front.lead"), "a front lead citing several items can't print: strict fails, lenient leaves it for refill (was: the whole paper fell back)");
+roundup.front.wire.push({ company: "Chipmaker", amount: "$4.2 billion", meta: "Quarter", note: "", sourceId: "w1" });
+roundup.front.lead = s("Three items, one lead", ["The chipmaker reported $4.2 billion in quarterly revenue, Example News reports.", "The city opened a startup visa desk.", "Other Daily adds that an open-source database released version 1.0."], ["w1", "w2", "w3"]);
+const ru = applyGuards(roundup, byId, { xPage: true, lenient: true }, []);
+expect(!ru.missing.includes("front.lead") && !ru.actions.some((a) => a.path === "front.lead") && ru.draft.front.lead.sourceIds.join() === "w1,w2,w3" && ru.draft.front.lead.paragraphs.length === 3, "a front lead may cite 3 items on one story, crediting outlets that are among its sources — printed as written");
+expect(!ru.draft.front.anchor && ru.actions.some((a) => a.path === "front.anchor" && /already used in front\.lead/.test(a.reason)) && ru.actions.some((a) => a.path === "page3.stories[1]" && /already used in front\.lead/.test(a.reason)), "every item the front lead cites is its own: a story elsewhere citing any of them is dropped");
+expect(ru.missing.includes("page4.deepDive") && ru.actions.some((a) => a.path === "page4.deepDive" && /front lead's source/.test(a.reason)), "the deep dive can't use any of the front lead's items");
+expect(!ru.draft.front.wire.some((w: any) => w.company === "Chipmaker"), "a wire line whose item is one of the front lead's is dropped");
+const five = structuredClone(draft);
+five.front.lead = s("Five items", ["The chipmaker reported $4.2 billion in quarterly revenue."], ["w1", "w2", "w3", X("s01").id, X("s02").id]);
+let fiveThrew = false;
+try { applyGuards(structuredClone(five), byId, { xPage: true }, []); } catch { fiveThrew = true; }
+expect(fiveThrew && applyGuards(five, byId, { xPage: true, lenient: true }, []).missing.includes("front.lead"), "a front lead citing more than 4 items can't print: strict fails, lenient leaves it for refill");
+const line = sourceLineForItems([web[0], web[1], web[2]] as any);
+expect(line.label === "Example News · Other Daily" && line.url === web[0].url, `a multi-source lead's source line lists each outlet once; the QR goes to the first item (${line.label})`);
 
 // Shape check on the write tool's (non-strict) input.
 const st = (h: string, id = "w1") => ({ kicker: "", headline: h, paragraphs: ["P."], sourceIds: [id] });

@@ -5,7 +5,8 @@ import type { ApiCallUsage } from "../../lib/usage.js";
 
 // Deterministic checks on the written draft — the "nothing invented" rules
 // that code can enforce exactly, before (and again after) the AI fact-check:
-//   - every item cites real source ids; one each (the deep dive 1-6)
+//   - every item cites real source ids; one each (the deep dive 1-6; the front
+//     lead 1-4 about the same story, and those items are used nowhere else)
 //   - pages stay true to their label: page 2 cites only X posts (or only web
 //     on a thin-X night), page 3 only web articles
 //   - a source is used once across the paper (deep dive, stats, quotes, short
@@ -38,6 +39,13 @@ import type { ApiCallUsage } from "../../lib/usage.js";
 // enforces them.
 
 // Strong profanity, which a pull quote never prints (mild words like "damn" are fine).
+// The front lead may bring together up to 4 items reporting the same story —
+// the night's top story usually arrives as several short summaries from
+// different outlets (user decision, 2026-09-29, after the fourteenth paid run
+// printed a 40-word lead and the same story ~7 times elsewhere). Those items
+// then appear nowhere else.
+const FRONT_LEAD = { lead: true, multi: true, max: 4, exclusive: true } as const;
+
 // Words that only say where an item was posted, not what it's about.
 const PLACEMENT_WORDS = new Set(["on", "the", "a", "an", "to", "via", "at", "in", "of", "from", "shared", "posted", "submitted", "trending", "spotted", "featured", "link", "front", "page", "hacker", "news", "hn", "reddit", "x", "twitter", "lobsters", "today", "now"]);
 
@@ -157,10 +165,13 @@ export function applyGuards(
   };
 
   // Returns the cleaned story, or undefined if it can't be printed.
-  const cleanStory = (s: DraftStory | undefined, path: string, page: Page, opt: { multi?: boolean; exclude?: string[]; lead?: boolean } = {}): DraftStory | undefined => {
+  // multi: several sources (the deep dive, 1-6; the front lead, 1-4 — `max`).
+  // exclusive: a multi-source piece whose items can't appear anywhere else (the
+  // front lead); the deep dive's aren't — it may re-use items printed elsewhere.
+  const cleanStory = (s: DraftStory | undefined, path: string, page: Page, opt: { multi?: boolean; max?: number; exclusive?: boolean; exclude?: string[]; lead?: boolean } = {}): DraftStory | undefined => {
     if (!s) return undefined;
     let ids = [...new Set((s.sourceIds ?? []).filter((id) => byId.has(id)))];
-    const [min, max] = opt.multi ? [1, 6] : [1, 1];
+    const [min, max] = opt.multi ? [1, opt.max ?? 6] : [1, 1];
     if (ids.length < min || ids.length > max) return void log(path, "dropped", `needs ${min === max ? "exactly 1" : `${min}-${max}`} valid source(s), has ${ids.length}`, s.headline);
     if (ids.some((id) => !pageAllows(page, byId.get(id)!))) return void log(path, "dropped", `cites a source that doesn't belong on ${page}`, s.headline);
     // A bare title (Hacker News / YouTube links carry no text) is a one-liner, not a story.
@@ -175,7 +186,7 @@ export function applyGuards(
       log(path, "trimmed", `title-only source(s) ${bare.join(", ")} taken out; what relied on them is removed by the figure guard and fact-check`, s.headline);
       ids = ids.filter((id) => !bare.includes(id));
     }
-    const reused = !opt.multi && reuse(ids[0], path);
+    const reused = !opt.multi ? reuse(ids[0], path) : opt.exclusive ? ids.map((id) => reuse(id, path)).find(Boolean) : undefined;
     if (reused) return void log(path, "dropped", reused, s.headline);
     if (!opt.multi && !opt.lead && onWire.has(ids[0])) return void log(path, "dropped", ON_WIRE, s.headline);
     if (opt.exclude && ids.some((id) => opt.exclude!.includes(id))) return void log(path, "dropped", "cites the front lead's source (would re-tell the front page)", s.headline);
@@ -277,14 +288,14 @@ export function applyGuards(
   // take the source down with it): leads, then stories (front first, as the
   // reader meets them), then one-line briefs.
   probing = true;
-  const claimStory = (path: string, page: Page, st: DraftStory | undefined) => {
-    const ok = cleanStory(st, path, page);
-    if (ok && !owner.has(ok.sourceIds[0])) owner.set(ok.sourceIds[0], path);
+  const claimStory = (path: string, page: Page, st: DraftStory | undefined, opt: Parameters<typeof cleanStory>[3] = {}) => {
+    const ok = cleanStory(st, path, page, opt);
+    for (const id of ok ? (opt.exclusive ? ok.sourceIds : [ok.sourceIds[0]]) : []) if (!owner.has(id)) owner.set(id, path);
   };
   const claimBrief = (path: string, page: Page, b: DraftBrief) => {
     if (cleanBrief({ ...b }, path, page) && !owner.has(b.sourceId)) owner.set(b.sourceId, path);
   };
-  claimStory("front.lead", "front", d.front.lead);
+  claimStory("front.lead", "front", d.front.lead, FRONT_LEAD);
   claimStory("page2.lead", "page2", d.page2.lead);
   claimStory("page3.lead", "page3", d.page3.lead);
   d.front.feed.forEach((st, i) => claimStory(`front.feed[${i}]`, "front", st));
@@ -296,7 +307,7 @@ export function applyGuards(
   probing = false;
 
   const f = d.front;
-  f.lead = required(cleanStory(f.lead, "front.lead", "front", { lead: true }), "front.lead", f.lead);
+  f.lead = required(cleanStory(f.lead, "front.lead", "front", FRONT_LEAD), "front.lead", f.lead);
   f.feed = f.feed.map((s, i) => cleanStory(s, `front.feed[${i}]`, "front")).filter((s): s is DraftStory => Boolean(s));
   f.anchor = cleanStory(f.anchor, "front.anchor", "front");
   f.stats = f.stats.filter((st, i) => {

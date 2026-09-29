@@ -105,6 +105,9 @@ async function checkStory(s: DraftStory, byId: Map<string, SourceItem>, path: st
   // Nothing of the original survived the remove-only rule: keep the original
   // (already through the guards) and flag it in the audit rather than print added text.
   if (!revised) return { story: s, entry: { path, kind: "revision-rejected", before: flat(s), after: flat(proposed) }, usage };
+  // A "revision" identical to the original isn't a change (fourteenth paid run:
+  // two were logged and counted, inflating the removal-rate check).
+  if (flat(revised) === flat(s)) return { story: s, usage };
   return { story: revised, entry: { path, kind: "revised", before: flat(s), after: flat(revised) }, usage };
 }
 

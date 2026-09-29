@@ -58,3 +58,11 @@ export function sourceLineFor(item: SourceItem): SourceLine {
   const author = item.author && item.author !== pub ? item.author : undefined;
   return { label: [pub, author].filter(Boolean).join(" · ") || item.author, url: item.url };
 }
+
+/** One source line for a piece built from several items (the front lead can
+ *  cite up to 4): each outlet once, no bylines; the QR code goes to the first. */
+export function sourceLineForItems(items: SourceItem[]): SourceLine {
+  if (items.length === 1) return sourceLineFor(items[0]);
+  const outlets = items.map((i) => i.publication ?? (i.source === "x" ? i.author : undefined) ?? i.author).filter((o, k, all) => o && all.indexOf(o) === k);
+  return { label: outlets.join(" · "), url: items[0].url };
+}

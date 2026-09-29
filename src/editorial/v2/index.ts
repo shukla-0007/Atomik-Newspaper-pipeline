@@ -1,7 +1,7 @@
 import type { Reader, SourceItem } from "../../types/index.js";
 import type { ApiCallUsage } from "../../lib/usage.js";
 import type { BriefItem, Paper, StoryBlock } from "../../render/v2/types.js";
-import { BRAND, feedbackUrl, masthead, sourceLineFor, windowLabel } from "../../render/v2/brand.js";
+import { BRAND, feedbackUrl, masthead, sourceLineFor, sourceLineForItems, windowLabel } from "../../render/v2/brand.js";
 import { lookbackHours } from "../../ingest/config.js";
 import type { EditorialResult } from "../../lib/pipeline.js";
 import { candidatesFor, selectItems } from "./select.js";
@@ -57,7 +57,8 @@ function assemble(d: Draft, byId: Map<string, SourceItem>, reader: Reader, opts:
       variant: "classic", // the fit step picks the variant
       masthead: masthead({ readerName: reader.name, date: opts.date, issueNumber: opts.issueNumber, sourceCount: 0 }), // recounted after fitting
       stats: d.front.stats.map((s) => ({ label: s.label, value: s.value, note: s.note, sourceIds: [s.sourceId] })),
-      lead: toStory(d.front.lead, byId),
+      // A multi-source front lead lists every outlet it draws on (the deep dive has its own sources line).
+      lead: { ...toStory(d.front.lead, byId), source: sourceLineForItems(d.front.lead.sourceIds.map((id) => byId.get(id)!)) },
       feed: d.front.feed.map((s) => toStory(s, byId)),
       wire: d.front.wire.map((w) => ({ company: w.company, amount: w.amount || undefined, meta: w.meta, note: w.note, sourceIds: [w.sourceId] })),
       anchor: d.front.anchor ? toStory(d.front.anchor, byId) : undefined,
