@@ -37,7 +37,7 @@ function toBrief(b: DraftBrief, byId: Map<string, SourceItem>): BriefItem {
 }
 
 function attribution(item: SourceItem): string {
-  return item.source === "x" ? `${item.author}, on X` : [item.author, item.publication].filter(Boolean).join(", ");
+  return item.source === "x" ? `${item.author}, on X` : [item.author?.trim(), item.publication?.trim()].filter(Boolean).join(", ");
 }
 
 function assemble(d: Draft, byId: Map<string, SourceItem>, reader: Reader, opts: { date: string; issueNumber?: number; xPage: boolean }): Paper {

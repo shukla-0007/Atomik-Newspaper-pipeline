@@ -15,6 +15,8 @@ import { editionDate } from "./editionDate.js";
 import { summarizeUsage, type ApiCallUsage, type UsageSummary } from "./usage.js";
 import { FileStore } from "../store/file.js";
 import type { Store } from "../store/index.js";
+import { xAccountFor } from "../ingest/x.js";
+import { printedForName } from "./printedFor.js";
 
 // One reader, end to end, for the Atomik News layout:
 //   ingest -> build the paper (AI or no-AI) -> fit every page -> render the
@@ -130,7 +132,10 @@ export async function runPipelineForReader(reader: Reader, options: PipelineOpti
     items = await ingestSharedOnly(reader);
   }
   const itemsById = new Map(items.map((i) => [i.id, i]));
-  const fallbackPaper = () => buildMockPaper(reader, items, { date, issueNumber, fallback: true });
+  // Printed for the X account's own name when the paper is built from it.
+  const paperReader: Reader = { ...reader, name: printedForName(reader.name, xAccountFor(reader)) };
+  if (paperReader.name !== reader.name) console.log(`  printed for: ${paperReader.name} (the name on the X account)`);
+  const fallbackPaper = () => buildMockPaper(paperReader, items, { date, issueNumber, fallback: true });
 
   let paper: Paper;
   let factCheck: FactCheckStats | undefined;
@@ -141,7 +146,7 @@ export async function runPipelineForReader(reader: Reader, options: PipelineOpti
     if (usedFallback) {
       paper = fallbackPaper();
     } else if (options.editorial) {
-      const r = await options.editorial(reader, items, { date, issueNumber });
+      const r = await options.editorial(paperReader, items, { date, issueNumber });
       paper = r.paper;
       factCheck = r.factCheck;
       factCheckAudit = r.factCheckAudit;
@@ -150,7 +155,7 @@ export async function runPipelineForReader(reader: Reader, options: PipelineOpti
       await rm(path.join(outDir, `${date}-${reader.readerCode}-editorial-failure.json`), { force: true }).catch(() => {});
       apiUsage = r.usage;
     } else {
-      paper = buildMockPaper(reader, items, { date, issueNumber, fallback: false });
+      paper = buildMockPaper(paperReader, items, { date, issueNumber, fallback: false });
     }
   } catch (err) {
     console.warn(`pipeline(${reader.readerCode}): editorial stage failed (${String(err)}) — falling back`);

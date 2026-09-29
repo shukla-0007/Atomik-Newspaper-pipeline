@@ -78,7 +78,8 @@ export async function fetchFeed(
       source,
       readerId,
       url,
-      author: credit ?? item.creator ?? item.author ?? publication,
+      // Trimmed: some feeds pad names ("Kyle Orland " printed as "KYLE ORLAND , ARS TECHNICA").
+      author: (credit ?? item.creator ?? item.author ?? publication)?.trim(),
       publishedAt,
       title,
       text,

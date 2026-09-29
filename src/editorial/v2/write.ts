@@ -210,7 +210,7 @@ ${ACCURACY_RULES}
 PLACEMENT:
 - page2: X posts only (items marked (x)), unless the request says page 2 is "More from around the web" — then web articles.
 - page3: web articles only (items marked (rss)).
-- front: the stories that matter most to this reader. front.feed ("Today in your feed") uses X posts when there are any.
+- front: the stories that matter most to this reader. front.feed ("Today in your feed") uses X posts only when there are more than page 2 needs — page 2 has first claim on X posts; otherwise use web articles.
 - front.shortVersion: 4-8 short takeaways drawn only from the front lead's sources.
 - front.wire: funding rounds and similar deals stated in the sources (company, amount, round, investors).
 - front.stats: striking numbers stated in the sources.

@@ -63,6 +63,7 @@ export function sourceLineFor(item: SourceItem): SourceLine {
  *  cite up to 4): each outlet once, no bylines; the QR code goes to the first. */
 export function sourceLineForItems(items: SourceItem[]): SourceLine {
   if (items.length === 1) return sourceLineFor(items[0]);
-  const outlets = items.map((i) => i.publication ?? (i.source === "x" ? i.author : undefined) ?? i.author).filter((o, k, all) => o && all.indexOf(o) === k);
+  // An X post is credited to its account (@handle), not to "X".
+  const outlets = items.map((i) => (i.source === "x" ? i.author : i.publication ?? i.author)?.trim()).filter((o, k, all) => o && all.indexOf(o) === k);
   return { label: outlets.join(" · "), url: items[0].url };
 }

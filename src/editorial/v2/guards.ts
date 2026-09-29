@@ -298,9 +298,15 @@ export function applyGuards(
   claimStory("front.lead", "front", d.front.lead, FRONT_LEAD);
   claimStory("page2.lead", "page2", d.page2.lead);
   claimStory("page3.lead", "page3", d.page3.lead);
+  // On an X night page 2's stories claim their X posts before page 1's feed
+  // does: page 1 can refill from web articles, page 2 can't (sixteenth paid
+  // run: X posts used on page 1 left page 2 with 4 stories and 1 quick hit).
+  // The front lead still claims first.
+  const claimPageStories = (k: "page2" | "page3" | "page4") => d[k].stories.forEach((st, i) => claimStory(`${k}.stories[${i}]`, k, st));
+  if (opts.xPage) claimPageStories("page2");
   d.front.feed.forEach((st, i) => claimStory(`front.feed[${i}]`, "front", st));
   claimStory("front.anchor", "front", d.front.anchor);
-  for (const k of ["page2", "page3", "page4"] as const) d[k].stories.forEach((st, i) => claimStory(`${k}.stories[${i}]`, k, st));
+  for (const k of opts.xPage ? (["page3", "page4"] as const) : (["page2", "page3", "page4"] as const)) claimPageStories(k);
   d.front.inBrief.forEach((b, i) => claimBrief(`front.inBrief[${i}]`, "front", b));
   for (const k of ["page2", "page3"] as const) d[k].quickHits.forEach((b, i) => claimBrief(`${k}.quickHits[${i}]`, k, b));
   d.page4.moreThisWeek.forEach((b, i) => claimBrief(`page4.moreThisWeek[${i}]`, "page4", b));

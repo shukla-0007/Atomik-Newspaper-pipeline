@@ -213,6 +213,19 @@ five.front.lead = s("Five items", ["The chipmaker reported $4.2 billion in quart
 let fiveThrew = false;
 try { applyGuards(structuredClone(five), byId, { xPage: true }, []); } catch { fiveThrew = true; }
 expect(fiveThrew && applyGuards(five, byId, { xPage: true, lenient: true }, []).missing.includes("front.lead"), "a front lead citing more than 4 items can't print: strict fails, lenient leaves it for refill");
+// Page 2 has first claim on X posts on an X night (sixteenth paid run).
+const xShare = structuredClone(draft);
+xShare.page2.stories.push(s("Solo founder's pre-seed", ["A solo founder closed a $2.1M pre-seed with 140 paying customers."], [X("s05").id])); // s05 is also front.feed[0]
+const xs = applyGuards(xShare, byId, { xPage: true }, []);
+expect(xs.draft.page2.stories.some((x: any) => x.sourceIds[0] === X("s05").id) && xs.actions.some((a) => a.path === "front.feed[0]" && /already used in page2\.stories/.test(a.reason)), "an X post on both page 1's feed and page 2 stays on page 2 (page 1 can refill from the web)");
+const webShare = structuredClone(draft);
+webShare.front.feed = [s("City visa desk", ["The city opened a startup visa desk."], ["w2"])];
+webShare.front.anchor = undefined;
+webShare.page2 = { ...webShare.page2, lead: s("Chip lead", ["The chipmaker reported $4.2 billion in quarterly revenue."], ["w1"]), stories: [s("Visa desk again", ["The city opened a startup visa desk."], ["w2"])] };
+const ws = applyGuards(webShare, byId, { xPage: false, lenient: true }, []);
+expect(ws.draft.front.feed.length === 1 && ws.actions.some((a) => a.path === "page2.stories[0]" && /already used in front\.feed/.test(a.reason)), "on a web night the order is unchanged: page 1's feed keeps a shared article");
+const withX = sourceLineForItems([X("s01"), web[0]] as any);
+expect(withX.label === `${X("s01").author} · Example News`, `an X post in a multi-source line is credited to its @handle, not "X" (${withX.label})`);
 const line = sourceLineForItems([web[0], web[1], web[2]] as any);
 expect(line.label === "Example News · Other Daily" && line.url === web[0].url, `a multi-source lead's source line lists each outlet once; the QR goes to the first item (${line.label})`);
 

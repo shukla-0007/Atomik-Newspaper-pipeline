@@ -41,6 +41,7 @@ const MAX_CONSECUTIVE_FAILURES = 5;
 const followingCache = new Map<string, { id: string; username: string }[]>(); // xHandle -> followed accounts
 const postsCache = new Map<string, SourceItem[]>(); // followed account id -> their recent posts (readerId left blank, filled in per-caller)
 const failedAccounts = new Set<string>(); // account ids that already failed this run — don't retry them for every reader
+const displayNames = new Map<string, string>(); // xHandle -> the account's display name (comes with the handle lookup — no extra call)
 let notedDisabled = false;
 
 let _client: Client | undefined;
@@ -79,6 +80,8 @@ async function getFollowedAccounts(
   const userRes = await c.users.getByUsername(xHandle);
   const userId = userRes.data?.id;
   if (!userId) throw new Error(`could not resolve X handle "${xHandle}" to a user id`);
+  const displayName = userRes.data?.name?.trim();
+  if (displayName) displayNames.set(xHandle, displayName);
 
   // ONE page, sized to the cap: billing is per followed account returned, so
   // this bounds the follow-read bill. X doesn't document the order results
@@ -154,6 +157,18 @@ async function getRecentPostsCached(
 
   postsCache.set(account.id, items);
   return { posts: items, freshlyFetched: true };
+}
+
+/** The reader's X account as X reported it this run — handle and display
+ *  name — or undefined if their X feed wasn't read (no handle, X off, sample
+ *  posts, or the lookup failed). */
+export function xAccountFor(reader: Reader): { handle: string; name?: string } | undefined {
+  try {
+    const handle = resolveXHandle(reader, xSettings());
+    return handle && followingCache.has(handle) ? { handle, name: displayNames.get(handle) } : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 export async function fetchXForReader(reader: Reader): Promise<SourceItem[]> {
