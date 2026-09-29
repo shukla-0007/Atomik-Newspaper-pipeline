@@ -30,6 +30,7 @@ export interface StoryBlock {
   image?: ImageRef;
   source?: SourceLine;
   sourceIds?: string[];
+  ref?: number; // its number on the edition's links page (render/v2/links.ts); set only when that page is published
 }
 
 export interface Stat {
@@ -37,6 +38,7 @@ export interface Stat {
   value: string; // "~80%"
   note: string; // "OF Q2 DOLLARS, ALL STAGES"
   sourceIds?: string[];
+  ref?: number;
 }
 
 export interface WireItem {
@@ -44,7 +46,9 @@ export interface WireItem {
   amount?: string; // "$308M"
   meta: string; // "SERIES D · $5.4BN VALUATION"
   note: string;
+  source?: string; // the outlet, shown muted after the note, e.g. "— TechCrunch"
   sourceIds?: string[];
+  ref?: number;
 }
 
 export interface BriefItem {
@@ -52,6 +56,7 @@ export interface BriefItem {
   text: string;
   source?: string; // shown muted after the text, e.g. "— X thread"
   sourceIds?: string[];
+  ref?: number;
 }
 
 export interface NumberedList {
@@ -76,6 +81,7 @@ export interface Masthead {
   issueNumber?: number;
   dateLabel: string; // "FRIDAY, SEPTEMBER 19, 2026"
   slogan: string; // folio right, "ONE COPY, YOURS ONLY"
+  linksUrl?: string; // the edition's links page; each page footer carries a QR to its section
 }
 
 export interface Footer {
@@ -122,6 +128,7 @@ export interface FunFact {
   text: string;
   source?: SourceLine; // "nothing invented": a fun fact needs a source like any story
   sourceIds?: string[];
+  ref?: number;
 }
 
 export interface BackPage {

@@ -21,6 +21,7 @@ import { buildAIPaper } from "./editorial/v2/index.js";
 import { editionDate, paperTimeZone } from "./lib/editionDate.js";
 import { feedsFetched } from "./ingest/rss.js";
 import type { Reader } from "./types/index.js";
+import { deployLinksSite, linksSettings, pruneLinksSite } from "./lib/linksSite.js";
 
 if (existsSync(".env")) process.loadEnvFile();
 
@@ -107,6 +108,7 @@ if (values["sample-x"]) console.log("X: SAMPLE POSTS (test run — fictional con
 type RunStatus = "built" | "fallback" | "failed";
 const summary: { readerCode: string; status: RunStatus; detail?: string }[] = [];
 let totalCostUsd = 0;
+let linksPagesWritten = 0;
 const engine = await LayoutEngine.open();
 
 try {
@@ -130,6 +132,10 @@ try {
         console.log(`  Full usage log: ${path.relative(process.cwd(), result.usagePath!)}`);
       }
       if (result.factCheckAuditPath) console.log(`  Fact-check audit: ${path.relative(process.cwd(), result.factCheckAuditPath)}`);
+      if (result.linksUrl) {
+        linksPagesWritten++;
+        console.log(`  Links page: ${result.linksUrl} (deployed after the last reader)`);
+      }
       if (result.persistError) {
         console.log(`  WARNING: paper built but not recorded in the ${store.kind} store: ${result.persistError}`);
         process.exitCode = 1;
@@ -157,6 +163,18 @@ for (const s of summary) console.log(`  ${s.readerCode}: ${s.status}${s.detail ?
 console.log(`\nBuilt: ${built}  Fallback: ${fallback}  Failed: ${failed}  (of ${summary.length} reader(s))`);
 console.log(`Feeds fetched: ${feedsFetched()} (each once, shared across readers)`);
 console.log(editorial ? `Total cost: $${totalCostUsd.toFixed(4)} — measured from actual API usage` : "Cost: $0 (no API calls made)");
+
+// Tonight's links pages go live in one Cloudflare Pages deployment, before the
+// papers are printed — every page's QR code points at one.
+const links = linksSettings();
+if (links && linksPagesWritten > 0) {
+  const pruned = await pruneLinksSite().catch(() => 0);
+  const error = await deployLinksSite(links);
+  if (error) {
+    console.error(`LINKS PAGE NOT DEPLOYED — the printed QR codes won't work until it is: ${error}`);
+    process.exitCode = 1;
+  } else console.log(`Links pages: ${linksPagesWritten} deployed to ${links.baseUrl}${pruned ? ` (${pruned} older page(s) retired)` : ""}`);
+}
 
 try {
   console.log(await store.purgeExpired());

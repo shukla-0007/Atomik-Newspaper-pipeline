@@ -2,6 +2,7 @@ import type { BackPage, FrontPage, Paper, SectionPage, StoryBlock } from "./type
 import { backPageHtml, sectionPageHtml, type InsideLayout } from "./inside.js";
 import { frontPageHtml, type LayoutOptions } from "./front.js";
 import { isOverflowing, type LayoutEngine, type ModuleFit } from "./render.js";
+import { isNumbered, numberPaper } from "./links.js";
 
 // The fit step: makes a paper's content fit the fixed page grid without an
 // LLM and without inventing anything. It only ever REMOVES content, in
@@ -400,6 +401,8 @@ export async function fitPaper(engine: LayoutEngine, paper: Paper, countSources?
   const page2 = await fitSectionPage(engine, front.page, paper.page2, 2);
   const page3 = await fitSectionPage(engine, front.page, paper.page3, 3);
   const page4 = await fitBackPage(engine, front.page, paper.page4);
+  // Links-page numbers again, over what survived the fit: no gaps, and numbers only shrink.
+  if (isNumbered(paper)) numberPaper({ front: front.page, page2: page2.page, page3: page3.page, page4: page4.page });
   if (countSources) front.page.masthead.sourceCount = countSources({ front: front.page, page2: page2.page, page3: page3.page, page4: page4.page });
   const html = [
     await frontPageHtml(front.page, front.layout),

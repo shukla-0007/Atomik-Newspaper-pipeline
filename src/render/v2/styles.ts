@@ -253,6 +253,9 @@ body {
 .band-banner .anchor .body { column-count: 2; column-gap: calc(var(--gutter) * 2); }
 .anchor .figure .img { height: var(--anchor-img, 32mm); }
 .anchor .anchor-text { min-width: 0; }
+.anchor.no-image .split { grid-template-columns: 1fr; }
+.anchor.no-image .body { column-count: 2; column-gap: calc(var(--gutter) * 2); }
+.band-banner .anchor.no-image .body { column-count: 3; }
 .anchor .body p { font-size: var(--small-size); line-height: 1.34; }
 
 .boxed-inner { border: 0.8pt solid var(--ink); padding: 2mm 2.4mm; }
@@ -274,11 +277,16 @@ body {
 
 /* ---------- footer ---------- */
 .page-footer {
-  display: flex; justify-content: space-between;
+  display: flex; justify-content: space-between; align-items: center;
   border-top: 0.8pt solid var(--ink);
   padding-top: 1mm;
   font-size: 6pt; color: var(--ink-2);
 }
+/* The edition's links page: one QR per page, to that page's section. */
+.page-footer .links { display: flex; align-items: center; gap: 2mm; font-family: var(--sans); font-size: 5.6pt; letter-spacing: 0.03em; color: var(--muted); }
+.page-footer .qr-links { width: 11mm; height: 11mm; }
+/* An item's number on the links page, e.g. [7]. */
+.ref { font-family: var(--sans); font-size: 5.6pt; letter-spacing: 0.02em; color: var(--accent); white-space: nowrap; }
 
 /* ---------- inside pages (2-3) + back page (4) ---------- */
 .page.section-page { grid-template-rows: auto auto minmax(0, 1fr) auto; }
@@ -328,7 +336,14 @@ body {
   height: 100%; column-count: 3; column-gap: calc(var(--gutter) * 2);
   column-rule: 0.4pt solid var(--rule); column-fill: balance;
 }
-.col-story { break-inside: avoid; padding-bottom: 2mm; margin-bottom: 2.4mm; border-bottom: 0.4pt solid var(--rule); }
+/* A story may continue into the next column, so columns end level (they used
+   to be break-inside: avoid, leaving gaps and dropping stories that would have
+   fit). A kicker/headline never ends a column, a source line never starts one,
+   and a paragraph keeps 2+ lines on each side of a break. */
+.col-story { break-inside: auto; padding-bottom: 2mm; margin-bottom: 2.4mm; border-bottom: 0.4pt solid var(--rule); }
+.col-story .kicker, .col-story .headline { break-after: avoid; break-inside: avoid; }
+.col-story .source { break-before: avoid; break-inside: avoid; }
+.col-story .body p { orphans: 2; widows: 2; }
 .col-story .headline { font-size: 11pt; text-wrap: pretty; }
 .col-story .body p { font-size: var(--small-size); line-height: 1.33; }
 .col-story .figure .img { height: 22mm; }

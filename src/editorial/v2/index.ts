@@ -60,7 +60,8 @@ function assemble(d: Draft, byId: Map<string, SourceItem>, reader: Reader, opts:
       // A multi-source front lead lists every outlet it draws on (the deep dive has its own sources line).
       lead: { ...toStory(d.front.lead, byId), source: sourceLineForItems(d.front.lead.sourceIds.map((id) => byId.get(id)!)) },
       feed: d.front.feed.map((s) => toStory(s, byId)),
-      wire: d.front.wire.map((w) => ({ company: w.company, amount: w.amount || undefined, meta: w.meta, note: w.note, sourceIds: [w.sourceId] })),
+      // Each wire line names its outlet, like a brief (it used to show none).
+      wire: d.front.wire.map((w) => ({ company: w.company, amount: w.amount || undefined, meta: w.meta, note: w.note, source: toBrief({ lead: "", text: "", sourceId: w.sourceId }, byId).source, sourceIds: [w.sourceId] })),
       anchor: d.front.anchor ? toStory(d.front.anchor, byId) : undefined,
       shortVersion: d.front.shortVersion.items.length >= 3 ? { title: d.front.shortVersion.title || "The short version", items: d.front.shortVersion.items, sourceIds: leadSource } : undefined,
       inBrief: d.front.inBrief.map((b) => toBrief(b, byId)),

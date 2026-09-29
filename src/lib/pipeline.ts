@@ -17,6 +17,8 @@ import { FileStore } from "../store/file.js";
 import type { Store } from "../store/index.js";
 import { xAccountFor } from "../ingest/x.js";
 import { printedForName } from "./printedFor.js";
+import { linksPageHtml, numberPaper } from "../render/v2/links.js";
+import { linksSettings, linksSlug, writeLinksPage } from "./linksSite.js";
 
 // One reader, end to end, for the Atomik News layout:
 //   ingest -> build the paper (AI or no-AI) -> fit every page -> render the
@@ -44,6 +46,7 @@ export interface PipelineResult {
   usage?: UsageSummary;
   usagePath?: string;
   persistError?: string;
+  linksUrl?: string; // the edition's links page (written to data/links-site; run.ts deploys it)
 }
 
 // What the editorial stage hands back. The AI stage (step 2d part iii) plugs in here.
@@ -174,15 +177,28 @@ export async function runPipelineForReader(reader: Reader, options: PipelineOpti
     paper = fallbackPaper();
   }
 
+  // The edition's links page: a number on every item and a QR per page to that
+  // page's links (off unless configured; never for sample-X test runs, whose
+  // posts are fictional).
+  const links = options.sampleX ? undefined : linksSettings();
+  const slug = links ? linksSlug(date) : undefined;
+  const withLinks = (p: Paper): Paper => {
+    if (links && slug) {
+      p.front.masthead.linksUrl = `${links.baseUrl}/${slug}`;
+      numberPaper(p);
+    }
+    return p;
+  };
+
   const pdfPath = path.join(outDir, `${date}-${reader.readerCode}.pdf`);
-  let r = await fitRenderCheck(options.engine, paper, pdfPath, itemsById, factCheck);
+  let r = await fitRenderCheck(options.engine, withLinks(paper), pdfPath, itemsById, factCheck);
   if (r.critical && !usedFallback) {
     console.warn(`pipeline(${reader.readerCode}): paper failed a critical check (${r.critical}) — rebuilding as the fallback edition`);
     usedFallback = true;
     fallbackReason = r.critical;
     factCheck = undefined; // the fallback is source text only, nothing was fact-checked
     factCheckAudit = undefined;
-    r = await fitRenderCheck(options.engine, fallbackPaper(), pdfPath, itemsById);
+    r = await fitRenderCheck(options.engine, withLinks(fallbackPaper()), pdfPath, itemsById);
   }
 
   const fitted: Paper = { front: r.fitted.front.page, page2: r.fitted.page2.page, page3: r.fitted.page3.page, page4: r.fitted.page4.page };
@@ -195,6 +211,14 @@ export async function runPipelineForReader(reader: Reader, options: PipelineOpti
     JSON.stringify({ variant: r.fitted.front.variant, front: r.fitted.front.actions, page2: r.fitted.page2.actions, page3: r.fitted.page3.actions, page4: r.fitted.page4.actions }, null, 2),
     "utf-8"
   );
+
+  let linksUrl: string | undefined;
+  if (slug && fitted.front.masthead.linksUrl) {
+    const html = linksPageHtml(fitted, itemsById);
+    await writeLinksPage(slug, html);
+    await writeFile(path.join(outDir, `${date}-${reader.readerCode}-links.html`), html, "utf-8");
+    linksUrl = fitted.front.masthead.linksUrl;
+  }
 
   let factCheckAuditPath: string | undefined;
   if (factCheckAudit) {
@@ -248,5 +272,6 @@ export async function runPipelineForReader(reader: Reader, options: PipelineOpti
     usage,
     usagePath,
     persistError,
+    linksUrl,
   };
 }

@@ -1,6 +1,7 @@
 import type { BackPage, BriefItem, FrontPage, PullQuote, SectionPage, StoryBlock } from "./types.js";
-import { briefItem, figure, paragraphs, qrSvg, sourceRow } from "./front.js";
+import { briefItem, figure, pageFooter, paragraphs, qrSvg, sourceRow } from "./front.js";
 import { escapeHtml, prose } from "./text.js";
+import { refTag } from "./links.js";
 
 // Pages 2-4 of the Atomik News layout, derived from the front page's design
 // system (same grid, rules, type and labels):
@@ -27,8 +28,8 @@ function runningHead(front: FrontPage, section: string, pageNo: number): string 
   </header>`;
 }
 
-function footer(front: FrontPage, pageNo: number): string {
-  return `<footer class="page-footer"><span>${escapeHtml(front.footer.left)}</span><span>Page ${pageNo}</span></footer>`;
+function footer(front: FrontPage, pageNo: number): Promise<string> {
+  return pageFooter(front.footer.left, pageNo, front.masthead.linksUrl);
 }
 
 function storyItem(s: StoryBlock, i: number): string {
@@ -37,7 +38,7 @@ function storyItem(s: StoryBlock, i: number): string {
     <h3 class="headline">${escapeHtml(s.headline)}</h3>
     ${figure(s.image)}
     <div class="body">${paragraphs(s.paragraphs)}</div>
-    ${s.source ? `<div class="source">${escapeHtml(s.source.label)}</div>` : ""}
+    ${s.source ? `<div class="source">${escapeHtml(s.source.label)}${refTag(s.ref)}</div>` : ""}
   </article>`;
 }
 
@@ -66,7 +67,7 @@ export async function sectionPageHtml(front: FrontPage, sp: SectionPage, pageNo:
           <h2 class="headline">${escapeHtml(lead.headline)}</h2>
           ${lead.dek ? `<p class="dek">${escapeHtml(lead.dek)}</p>` : ""}
           <div class="body" data-flow="section-lead-body">${figure(lead.image)}${paragraphs(lead.paragraphs)}</div>
-          ${await sourceRow(lead.source)}
+          ${await sourceRow(lead.source, lead.ref, !front.masthead.linksUrl)}
         </article>
       <aside class="inside-rail" data-module="rail">
         ${pullQuote(sp.quote)}
@@ -76,16 +77,17 @@ export async function sectionPageHtml(front: FrontPage, sp: SectionPage, pageNo:
         <div class="flow" data-flow="stories">${sp.stories.map(storyItem).join("")}</div>
       </section>
     </main>
-    ${footer(front, pageNo)}
+    ${await footer(front, pageNo)}
   </section>`;
 }
 
 export async function backPageHtml(front: FrontPage, bp: BackPage, layout: InsideLayout = {}): Promise<string> {
   const d = bp.deepDive;
   const sources = bp.deepDiveSources?.length
-    ? `<div class="source">Sources: ${bp.deepDiveSources.map((s) => escapeHtml(s.label)).join(" · ")}</div>`
+    ? `<div class="source">Sources: ${bp.deepDiveSources.map((s) => escapeHtml(s.label)).join(" · ")}${refTag(d.ref)}</div>`
     : "";
-  const feedbackQr = bp.feedback.url ? `<div class="qr qr-lg">${await qrSvg(bp.feedback.url)}</div>` : "";
+  // With a links page the feedback link lives there, keeping one QR per page.
+  const feedbackQr = bp.feedback.url && !front.masthead.linksUrl ? `<div class="qr qr-lg">${await qrSvg(bp.feedback.url)}</div>` : "";
   const m = front.masthead;
   return `<section class="page inside back-page" data-page="4"${knob(layout)}>
     ${runningHead(front, "Deep dive", 4)}
@@ -97,10 +99,10 @@ export async function backPageHtml(front: FrontPage, bp: BackPage, layout: Insid
         ${d.dek ? `<p class="dek">${escapeHtml(d.dek)}</p>` : ""}
         <div class="body" data-flow="deep-dive-body">${figure(d.image)}${paragraphs(d.paragraphs)}</div>
         ${sources}
-        ${await sourceRow(d.source)}
+        ${bp.deepDiveSources?.length ? await sourceRow(d.source && { ...d.source, label: "" } /* the Sources line already names it */, undefined, !front.masthead.linksUrl) : await sourceRow(d.source, d.ref, !front.masthead.linksUrl)}
       </article>
       <aside class="inside-rail" data-module="back-rail">
-        ${bp.funFact ? `<div class="fun-fact-box"><div class="kicker">Fun fact</div><p>${prose(bp.funFact.text)}</p>${bp.funFact.source ? `<div class="source">${escapeHtml(bp.funFact.source.label)}</div>` : ""}</div>` : ""}
+        ${bp.funFact ? `<div class="fun-fact-box"><div class="kicker">Fun fact</div><p>${prose(bp.funFact.text)}</p>${bp.funFact.source ? `<div class="source">${escapeHtml(bp.funFact.source.label)}${refTag(bp.funFact.ref)}</div>` : ""}</div>` : ""}
         ${bp.worthWatching.length ? `<div class="label">Worth watching</div>${bp.worthWatching.map(storyItem).join("")}` : ""}
         ${briefList("More from this week", bp.moreThisWeek)}
       </aside>
@@ -118,6 +120,6 @@ export async function backPageHtml(front: FrontPage, bp: BackPage, layout: Insid
         <div class="source">${m.issueNumber ? `Issue ${m.issueNumber} · ` : ""}Printed for ${escapeHtml(m.readerName)} · ${escapeHtml(m.dateLabel)}</div>
       </div>
     </section>
-    ${footer(front, 4)}
+    ${await footer(front, 4)}
   </section>`;
 }
