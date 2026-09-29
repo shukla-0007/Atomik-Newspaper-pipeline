@@ -217,13 +217,13 @@ PLACEMENT:
 - page4.deepDive: the topic with the most substance across 2-6 items genuinely about the same thing. It must NOT use the front lead's item or re-tell the front lead — pick a different topic. Build it mainly from items NOT printed elsewhere in the paper; don't re-tell stories that already run on pages 1-3. Attribute every fact to the right company and item.
 
 LENGTHS (the layout's measured capacity; exceeding it only means text gets cut):
-- front.lead: ${CAPACITY.frontLead} words — a lead is never longer than its source plus one sentence, so it needs an item of about 150+ words (each item's header shows its length). It cites exactly ONE item (rule 2): never combine several short items about the same news to reach the length. If tonight's biggest news is only in short items, run it in front.feed and lead with the most important substantial item — never a deals roundup, buying guide or event promo. Headline at most 55 characters; dek at most 140 characters.
+- front.lead: tonight's most important story for this reader — never a deals roundup, buying guide or event promo. ${CAPACITY.frontLead} words when its source supports it; a lead is never longer than its source plus one sentence, so if the story's best item is a short summary, the lead is short — that's fine; don't swap in a less important story to fill the space. It cites exactly ONE item (rule 2): never combine several items about the same news to reach the length — pick the one with the most substance (each item's header shows its length). Headline at most 55 characters; dek at most 140 characters.
 - front.feed: 3 stories, 30-40 words each, headlines at most 45 characters.
 - front.wire: up to 8 items; note at most 14 words; meta at most 40 characters.
 - front.stats: up to 4; value at most 8 characters; label at most 24; note at most 32.
 - front.anchor: 35-45 words; headline at most 50 characters.
 - front.inBrief: 4-6 items, text at most 18 words.
-- page2 / page3: lead ${CAPACITY.pageLead} words (when the source supports it — pick the most important item with enough text for a lead, 150+ words; never a deals roundup, buying guide or event promo); 6-10 stories of 25-40 words; 12-16 quick hits of at most 14 words each.
+- page2 / page3: lead = the page's most important story (never a deals roundup, buying guide or event promo), ${CAPACITY.pageLead} words when its source supports it — a short source makes a short lead, and the page then holds more stories; 6-10 stories of 25-40 words; 12-16 quick hits of at most 14 words each.
 - page4.deepDive: ${CAPACITY.deepDive} words; page4.stories: 2-4 of 30-40 words; page4.moreThisWeek: 8-13 items of at most 14 words; funFact at most 40 words, only if a source states something genuinely surprising.
 
 Order every list most important first: the layout keeps as many as fit, from the top. Headlines are original, specific and plain — no clickbait. Match the reader's tone.`;

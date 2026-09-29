@@ -33,7 +33,7 @@ expect(!usedSourceIds(draft, ["page3.lead"]).has("w3"), "usedSourceIds: a slot l
 const { gaps, worthCalling } = findGaps(draft, [], items, { xPage: true });
 const gap = (slot: string) => gaps.find((g) => g.slot === slot);
 expect(worthCalling, "a half-empty page is worth a refill call");
-expect(gap("page3.lead")?.count === 1, "a 42-word page lead with a substantial unused item gets a new lead requested");
+expect(!gap("page3.lead"), "a short page lead (42 words) is kept — no replacement requested, even with a substantial unused item (user decision, 2026-09-29)");
 expect(Boolean(gap("page3.stories")) && gap("page3.stories")!.count <= 4, "page 3 stories requested, capped by the unused web items available (4)");
 expect(!gap("page2.stories") && !gap("page2.quickHits"), "no page-2 (X) gaps requested when no unused X posts are left");
 expect(Boolean(gap("front.feed")) && Boolean(gap("front.inBrief")), "front feed short of 3 and In Brief short of 4 are requested");
@@ -63,10 +63,11 @@ const out: RefillOutput = {
   ],
   briefs: [{ slot: "front.inBrief", lead: "", text: "A brief.", sourceId: "w7" }],
 };
-const merged = mergeRefill(draft, [], gaps, out, items);
+// As if page 3's lead couldn't print (the only case a lead is refilled).
+const merged = mergeRefill(draft, ["page3.lead"], [...gaps, { slot: "page3.lead", count: 1, why: "the drafted lead couldn't be printed" }], out, items);
 const m = merged.draft;
 const ignored = (h: string) => merged.notes.some((n) => n.action === "ignored" && n.detail.startsWith(h));
-expect(m.page3.lead.headline === "New P3 lead" && m.page3.stories[0]?.headline === "P3 short lead", "a new page lead goes on top; the old short lead moves down to the stories");
+expect(m.page3.lead.headline === "New P3 lead" && !m.page3.stories.some((x) => x.headline === "P3 short lead"), "a refilled page lead replaces the one that couldn't print (it isn't moved into the stories)");
 expect(m.page3.stories.some((s) => s.headline === "Good story"), "a story from an unused item is added");
 expect(ignored("Uses a front source") && ignored("Reuses a refill source") && ignored("Invented id"), "refill can't use a source already in the paper, reuse its own, or cite an unknown id");
 expect(ignored("Unrequested slot") && m.page2.stories.length === 0, "output for a slot that wasn't requested is ignored");
@@ -94,14 +95,9 @@ expect(promoteToDeepDive({ ...structuredClone(draft), page2: { ...draft.page2, s
 // A thin front lead (ninth paid run, 2026-09-28: cut to 55 words from a 44-word item).
 const thinFront: Draft = structuredClone(draft);
 thinFront.front.lead = st("Thin front lead", ["w1"], 55);
-thinFront.front.shortVersion = { title: "Old lead in brief", items: ["a", "b", "c", "d"] };
 const tf = findGaps(thinFront, [], items, { xPage: true });
-expect(tf.worthCalling && tf.gaps.find((g) => g.slot === "front.lead")?.count === 1, "a front lead under 100 words gets a new one requested when a substantial unused item exists");
-expect(!findGaps(thinFront, [], items.filter((i) => i.id !== "w4"), { xPage: true }).gaps.some((g) => g.slot === "front.lead"), "no new front lead requested when no unused item could fill one");
-const tfOut: RefillOutput = { stories: [{ slot: "front.lead", kicker: "", headline: "Substantial new lead", dek: "", paragraphs: [words(150)], sourceIds: ["w4"] }], briefs: [], frontTakeaways: ["One.", "Two.", "Three.", "Four."] };
-const tfm = mergeRefill(thinFront, [], tf.gaps, tfOut, items).draft;
-expect(tfm.front.lead.headline === "Substantial new lead" && tfm.front.feed[0]?.headline === "Thin front lead", "the new front lead goes on top; the thin one moves to the top of the feed");
-expect(tfm.front.shortVersion.items.join() === "One.,Two.,Three.,Four." && tfm.front.shortVersion.title === "", "the short version is replaced with takeaways from the new lead's item");
+expect(!tf.gaps.some((g) => g.slot === "front.lead"), "a short front lead is kept even when a longer unused item exists — the top story leads (thirteenth paid run: its replacement was a vacuum deal)");
+expect(tf.gaps.find((g) => g.slot === "front.feed")?.count === 2, "…and the feed request counts only the feed's own stories (1 of 3 → 2 asked; no slot reserved for a moved lead)");
 
 // What refill is shown: the whole paper, not only headlines (ninth paid run: it repeated three VC-wire companies).
 const shown: Draft = structuredClone(draft);
@@ -119,6 +115,7 @@ const nf = findGaps(noFront, ["front.lead"], items, { xPage: true });
 expect(nf.worthCalling && nf.gaps.find((g) => g.slot === "front.lead")?.why === "the drafted lead couldn't be printed", "an unprintable front lead gets a replacement requested");
 const nfm = mergeRefill(noFront, ["front.lead"], nf.gaps, { stories: [{ slot: "front.lead", kicker: "", headline: "Replacement lead", dek: "", paragraphs: ["Text."], sourceIds: ["w4"] }], briefs: [], frontTakeaways: ["a", "b", "c"] }, items).draft;
 expect(nfm.front.lead.headline === "Replacement lead" && !nfm.front.feed.some((f) => f.headline === "Unprintable roundup"), "the replacement takes the slot; the unprintable lead isn't moved to the feed");
+expect(nfm.front.shortVersion.items.join() === "a,b,c" && nfm.front.shortVersion.title === "", "the short version is replaced with takeaways from the new lead's item");
 expect(refillPrompt({ readerCode: "R000", name: "T", plusAddress: "", timeZone: "", interests: [], topicsToSkip: [], tone: "", youtubeChannelIds: [] }, noFront, ["front.lead"], nf.gaps, items, { xPage: true }).includes("couldn't be printed — write a new one") , "refill is told the front lead must be rewritten");
 
 // Last resort: a page lead moves to the front.
@@ -138,16 +135,12 @@ nothing.page2.stories = [];
 nothing.page3.stories = [];
 expect(promoteToFrontLead(nothing) === undefined, "promoteToFrontLead: a page with no story to take its place keeps its lead -> undefined (the paper falls back)");
 
-// Eleventh paid run (2026-09-28): a worse replacement lead, one long item promised to two pages, wire repeats.
-const worse = mergeRefill(draft, [], gaps, { stories: [{ slot: "page3.lead", kicker: "", headline: "Shorter blurb", dek: "", paragraphs: [words(24)], sourceIds: ["w5"] }], briefs: [] }, items);
-expect(worse.draft.page3.lead.headline === "P3 short lead" && worse.notes.some((n) => n.action === "ignored" && n.detail.startsWith("Shorter blurb — not longer")), "a replacement page lead no longer than the current one is ignored");
-const padded = mergeRefill(draft, [], gaps, { stories: [{ slot: "page3.lead", kicker: "", headline: "Padded from a short item", dek: "", paragraphs: [words(200)], sourceIds: ["w5"] }], briefs: [] }, items);
-expect(padded.draft.page3.lead.headline === "P3 short lead", "…judged by what its source supports: 200 words written from a 16-word item count as 31 (the guards would cut the rest)");
+// Short leads on pages 2 and 3 stay (eleventh paid run: replacing them put a deals roundup on page 2 and a 24-word blurb on page 3).
 const bothPages: Draft = structuredClone(draft);
 bothPages.page2 = { lead: st("Thin P2", ["w2"], 40), stories: [], quickHits: [] };
 bothPages.page3 = { lead: st("Thin P3", ["w3"], 40), stories: [], quickHits: [] };
-const oneLong = findGaps(bothPages, [], items, { xPage: false }); // w4 is the only substantial unused item
-expect(oneLong.gaps.filter((g) => g.slot === "page2.lead" || g.slot === "page3.lead").length === 1, `one substantial unused item (w4) is promised to one page lead only (asked: ${oneLong.gaps.filter((g) => g.slot.endsWith(".lead")).map((g) => g.slot).join(", ")})`);
+const thinPages = findGaps(bothPages, [], items, { xPage: false });
+expect(!thinPages.gaps.some((g) => g.slot.endsWith(".lead")) && thinPages.gaps.some((g) => g.slot === "page3.stories"), "short page leads are kept; the page asks for more stories to fill the room instead");
 const wired: Draft = structuredClone(draft);
 wired.front.wire = [{ company: "Acme", amount: "$5M", meta: "Seed", note: "", sourceId: "w5" }];
 expect(usedSourceIds(wired).has("w5"), "usedSourceIds: an item on the VC wire counts as used, so refill can't repeat it as a story or brief");
