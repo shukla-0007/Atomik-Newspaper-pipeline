@@ -17,6 +17,15 @@ export interface ModuleFit {
   items?: { total: number; fullyVisible: number }; // list modules
 }
 
+/** A downloaded picture after the browser has read it (step 2e). */
+export interface PreparedImage {
+  width: number; // as downloaded, in pixels
+  height: number;
+  flatShare: number; // share of a small sample taken by its commonest colour: high for logos, text cards, screenshots
+  dataUrl: string; // re-encoded as a JPEG no wider than asked, ready to embed
+  fingerprint: string; // 64 bits, 1 = brighter than average on an 8x8 grey thumbnail: near-identical pictures match
+}
+
 export function isOverflowing(f: ModuleFit): boolean {
   return f.overflowMm > 0 || f.hiddenColumnText;
 }
@@ -29,10 +38,74 @@ function shellHtml(): string {
 }
 
 export class LayoutEngine {
+  private imageTab?: Page;
+
   private constructor(
     private readonly browser: Browser,
     private readonly tab: Page
   ) {}
+
+  /** Reads a downloaded picture in the browser (any format Chromium reads),
+   *  measures it and re-encodes it as a JPEG at most maxWidthPx wide, so the
+   *  PDF stays small. A separate tab: layout measuring is never disturbed.
+   *  undefined = not a readable picture. */
+  async prepareImage(bytes: Buffer, mime: string, maxWidthPx: number): Promise<PreparedImage | undefined> {
+    this.imageTab ??= await this.browser.newPage();
+    return this.imageTab.evaluate(
+      async ({ b64, mime, maxW }) => {
+        // No named inner functions (see measure()).
+        const img = new Image();
+        img.src = `data:${mime};base64,${b64}`;
+        try {
+          await img.decode();
+        } catch {
+          return undefined;
+        }
+        const w = img.naturalWidth;
+        const h = img.naturalHeight;
+        if (!w || !h) return undefined;
+        const n = 48;
+        const sample = document.createElement("canvas");
+        sample.width = n;
+        sample.height = n;
+        const sc = sample.getContext("2d")!;
+        sc.fillStyle = "#fff";
+        sc.fillRect(0, 0, n, n);
+        sc.drawImage(img, 0, 0, n, n);
+        const px = sc.getImageData(0, 0, n, n).data;
+        const counts = new Map<number, number>();
+        let top = 0;
+        for (let i = 0; i < px.length; i += 4) {
+          const key = ((px[i] >> 4) << 8) | ((px[i + 1] >> 4) << 4) | (px[i + 2] >> 4);
+          const c = (counts.get(key) ?? 0) + 1;
+          counts.set(key, c);
+          if (c > top) top = c;
+        }
+        // Fingerprint: an 8x8 grey thumbnail, each cell brighter or darker than the mean.
+        const f = document.createElement("canvas");
+        f.width = 8;
+        f.height = 8;
+        const fc = f.getContext("2d")!;
+        fc.drawImage(img, 0, 0, 8, 8);
+        const fp = fc.getImageData(0, 0, 8, 8).data;
+        const grey: number[] = [];
+        for (let i = 0; i < fp.length; i += 4) grey.push(0.299 * fp[i] + 0.587 * fp[i + 1] + 0.114 * fp[i + 2]);
+        const mean = grey.reduce((s, g) => s + g, 0) / grey.length;
+        const fingerprint = grey.map((g) => (g > mean ? "1" : "0")).join("");
+        const scale = Math.min(1, maxW / w);
+        const out = document.createElement("canvas");
+        out.width = Math.max(1, Math.round(w * scale));
+        out.height = Math.max(1, Math.round(h * scale));
+        const ctx = out.getContext("2d")!;
+        ctx.fillStyle = "#fff"; // transparent PNGs print on white
+        ctx.fillRect(0, 0, out.width, out.height);
+        ctx.imageSmoothingQuality = "high";
+        ctx.drawImage(img, 0, 0, out.width, out.height);
+        return { width: w, height: h, flatShare: top / (n * n), dataUrl: out.toDataURL("image/jpeg", 0.82), fingerprint };
+      },
+      { b64: bytes.toString("base64"), mime, maxW: maxWidthPx }
+    );
+  }
 
   static async open(): Promise<LayoutEngine> {
     const browser = await chromium.launch();
@@ -124,9 +197,17 @@ export class LayoutEngine {
     );
   }
 
+  // Pictures load asynchronously after the body is swapped in; their boxes
+  // have fixed heights, so measuring never waits, but printing must — or a
+  // picture could be missing from the PDF. One that can't load shows its box.
+  private async picturesLoaded(): Promise<void> {
+    await this.tab.evaluate(() => Promise.all(Array.from(document.images).map((i) => (i.complete ? undefined : i.decode().catch(() => undefined)))));
+  }
+
   // Print PDF: white page (the paper stock gives the colour).
   async pdf(html: string, path: string): Promise<void> {
     await this.load(html, false);
+    await this.picturesLoaded();
     // Freeze every fixed-height column flow at the height the fit step measured
     // on screen. When Chromium paginates for print, a column-fill:auto flow
     // whose height comes from flex layout loses that height: all its text went
@@ -147,6 +228,7 @@ export class LayoutEngine {
   // PNG per page: paths[i] is written for the i-th page in the HTML.
   async png(html: string, paths: string[]): Promise<ModuleFit[]> {
     const fits = await this.measure(html, { markOverflow: true });
+    await this.picturesLoaded();
     await this.tab.evaluate(() => document.documentElement.classList.add("tint"));
     for (const [i, path] of paths.entries()) await this.tab.locator(".page").nth(i).screenshot({ path });
     return fits;

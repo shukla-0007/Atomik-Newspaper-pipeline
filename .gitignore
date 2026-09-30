@@ -10,3 +10,6 @@ data/output/*.pdf
 
 # Design previews (regenerable: npm run design:preview)
 data/design-preview/
+
+# Cached API answers (Pixabay's terms: 24 hours)
+data/cache/

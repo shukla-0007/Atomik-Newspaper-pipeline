@@ -192,13 +192,18 @@ export const ACCURACY_RULES = `ACCURACY — these rules are absolute:
 10. The bold run-in ("lead") of an In Brief, quick hit or more-this-week line names the subject — a company, person or product — never the site, publication or X account it came from (the source line already shows that). Empty string if there's no clear subject.
 10b. A brief's text says what the item is about — for a title-only item, its title in plain words. Never only where it was posted ("On the Hacker News front page", "Shared to Hacker News").`;
 
-// Measured capacities WITHOUT lead images (npm run design:capacity -- --no-images,
-// 2026-09-26) — X post images (step 2e) aren't built yet, so no lead has one.
-// With images the leads hold less; update these when 2e lands.
+// Measured capacities (npm run design:capacity [-- --no-images]). Without a
+// picture (2026-09-26): front lead ~154 words, page leads ~294, deep dive ~462.
+// With one (2026-09-30, step 2e — the picture at its smallest): ~84, ~266 and
+// ~434; the targets below leave the picture room to print near its full size.
+// A lead gets a picture when one of its items is marked PHOTO.
 export const CAPACITY = {
   frontLead: "140-155",
+  frontLeadPhoto: "70-85",
   pageLead: "250-290",
+  pageLeadPhoto: "220-250",
   deepDive: "420-460",
+  deepDivePhoto: "380-410",
 };
 
 // Reader-agnostic, so the cached prefix (system + tool schema) is shared by
@@ -217,14 +222,16 @@ PLACEMENT:
 - page4.deepDive: the topic with the most substance across 2-6 items genuinely about the same thing. It must NOT use the front lead's items or re-tell the front lead's story from other outlets — pick a different topic. Build it mainly from items NOT printed elsewhere in the paper; don't re-tell stories that already run on pages 1-3. Attribute every fact to the right company and item.
 
 LENGTHS (the layout's measured capacity; exceeding it only means text gets cut):
-- front.lead: tonight's most important story for this reader — never a deals roundup, buying guide or event promo. When several items (different outlets) report this same story, cite them all — up to 4 — and credit each fact to its outlet; those items then appear nowhere else in the paper. Never bring in items about a different story. ${CAPACITY.frontLead} words when the sources support it; a lead is never longer than its sources plus one sentence, so a story with only short summaries makes a short lead — that's fine; don't swap in a less important story to fill the space. Headline at most 55 characters; dek at most 140 characters.
+- front.lead: tonight's most important story for this reader — never a deals roundup, buying guide or event promo. When several items (different outlets) report this same story, cite them all — up to 4 — and credit each fact to its outlet; those items then appear nowhere else in the paper. Never bring in items about a different story. ${CAPACITY.frontLead} words when the sources support it (${CAPACITY.frontLeadPhoto} if any of its items is marked PHOTO — its picture takes the space); a lead is never longer than its sources plus one sentence, so a story with only short summaries makes a short lead — that's fine; don't swap in a less important story to fill the space. Headline at most 55 characters; dek at most 140 characters.
 - front.feed: 3 stories, 30-40 words each, headlines at most 45 characters.
 - front.wire: up to 8 items; note at most 14 words; meta at most 40 characters.
 - front.stats: up to 4; value at most 8 characters; label at most 24; note at most 32.
 - front.anchor: 35-45 words; headline at most 50 characters.
 - front.inBrief: 4-6 items, text at most 18 words.
-- page2 / page3: lead = the page's most important story (never a deals roundup, buying guide or event promo), ${CAPACITY.pageLead} words when its source supports it — a short source makes a short lead, and the page then holds more stories; 6-10 stories of 25-40 words; 12-16 quick hits of at most 14 words each.
-- page4.deepDive: ${CAPACITY.deepDive} words; page4.stories: 2-4 of 30-40 words; page4.moreThisWeek: 8-13 items of at most 14 words; funFact at most 40 words, only if a source states something genuinely surprising.
+- page2 / page3: lead = the page's most important story (never a deals roundup, buying guide or event promo), ${CAPACITY.pageLead} words when its source supports it (${CAPACITY.pageLeadPhoto} if its item is marked PHOTO) — a short source makes a short lead, and the page then holds more stories; 6-10 stories of 25-40 words; 12-16 quick hits of at most 14 words each.
+- page4.deepDive: ${CAPACITY.deepDive} words (${CAPACITY.deepDivePhoto} if its first item is marked PHOTO); page4.stories: 2-4 of 30-40 words; page4.moreThisWeek: 8-13 items of at most 14 words; funFact at most 40 words, only if a source states something genuinely surprising.
+
+PICTURES: items marked PHOTO have a print-quality picture, which the layout adds to the front lead, the deep dive, the page leads, the anchor, one front feed story and a story or two per inside page. Importance always comes first — never lead with a less important story for its picture — but between items of similar weight, prefer one marked PHOTO for those slots, and put a PHOTO item first in a multi-source front lead or deep dive.
 
 Order every list most important first: the layout keeps as many as fit, from the top. Headlines are original, specific and plain — no clickbait. Match the reader's tone.`;
 
@@ -347,17 +354,40 @@ export function jsonProblems(raw: string): string[] {
 // --- Shape check for the (non-strict) tool input -------------------------
 
 type Obj = Record<string, unknown>;
-// Without strict mode a model can return a nested object as a JSON string.
-const unwrap = (v: unknown): unknown => {
+// Without strict mode a model can return a nested object as a JSON string —
+// sometimes with the outer object's separator still stuck on the end
+// (seventeenth paid run, both attempts: page 3 was a complete object followed
+// by "," and the whole page was lost). So the string is read up to the end of
+// its first complete value and anything after that is ignored.
+export function unwrapJsonString(v: unknown): unknown {
   if (typeof v !== "string") return v;
   const t = v.trim();
   if (!t.startsWith("{") && !t.startsWith("[")) return v;
   try {
     return JSON.parse(t);
   } catch {
-    return v;
+    const end = firstValueEnd(t);
+    if (end === undefined || end === t.length) return v;
+    try {
+      return JSON.parse(t.slice(0, end));
+    } catch {
+      return v;
+    }
   }
-};
+}
+// The index just past the first complete {...} or [...] value (brackets inside strings ignored).
+function firstValueEnd(t: string): number | undefined {
+  let depth = 0;
+  for (let i = 0; i < t.length; i++) {
+    const ch = t[i];
+    if (ch === '"') {
+      for (i++; i < t.length && t[i] !== '"'; i++) if (t[i] === "\\") i++;
+    } else if (ch === "{" || ch === "[") depth++;
+    else if ((ch === "}" || ch === "]") && --depth === 0) return i + 1;
+  }
+  return undefined;
+}
+const unwrap = unwrapJsonString;
 const asObj = (v: unknown): Obj | undefined => {
   const u = unwrap(v);
   return u && typeof u === "object" && !Array.isArray(u) ? (u as Obj) : undefined;
@@ -401,6 +431,7 @@ export function normalizeDraft(input: unknown): { draft?: Draft; issues: string[
     return q;
   };
   const section = (v: unknown, path: string): DraftSection | undefined => {
+    if (typeof v === "string" && !asObj(v)) return bad(path, `a string that doesn't read as an object (${v.length} chars)`);
     const o = asObj(v) ?? {};
     const lead = story(o.lead, `${path}.lead`);
     const rest = stories(o.stories, `${path}.stories`);

@@ -19,6 +19,7 @@ export interface ApiCallUsage {
   outputTokens: number;
   cacheCreationInputTokens: number;
   cacheReadInputTokens: number;
+  webSearches?: number; // Claude web search requests, billed per search on top of tokens
 }
 
 interface ModelPricing {
@@ -30,7 +31,21 @@ const PRICING: Record<string, ModelPricing> = {
   "claude-opus-5": { input: 5.0, output: 25.0 },
   "claude-sonnet-5": { input: 2.0, output: 10.0 },
   "claude-haiku-4-5": { input: 1.0, output: 5.0 },
+  // Added 2026-10-01 for the picture desk (claude-api skill pricing table,
+  // cached 2026-09-25): Sonnet 5.5 judges pictures; the others are models a
+  // refused request may fall back to, priced at the model that answered.
+  "claude-sonnet-5-5": { input: 2.0, output: 10.0 },
+  "claude-opus-5-5": { input: 4.0, output: 20.0 },
+  "claude-opus-4-8": { input: 5.0, output: 25.0 },
 };
+
+// Web search: $10 per 1,000 searches, plus the tokens (Claude web search tool docs, checked 2026-10-01).
+const WEB_SEARCH_USD = 0.01;
+
+/** Whether a model has a price here (a fallback model might not). */
+export function isPriced(model: string): boolean {
+  return model in PRICING;
+}
 
 const CACHE_WRITE_MULTIPLIER = 1.25; // documented as approximate
 const CACHE_READ_MULTIPLIER = 0.1; // documented as approximate
@@ -44,7 +59,7 @@ export function costForCall(u: ApiCallUsage): number {
   const outputCost = (u.outputTokens / 1_000_000) * p.output;
   const cacheWriteCost = (u.cacheCreationInputTokens / 1_000_000) * p.input * CACHE_WRITE_MULTIPLIER;
   const cacheReadCost = (u.cacheReadInputTokens / 1_000_000) * p.input * CACHE_READ_MULTIPLIER;
-  return inputCost + outputCost + cacheWriteCost + cacheReadCost;
+  return inputCost + outputCost + cacheWriteCost + cacheReadCost + (u.webSearches ?? 0) * WEB_SEARCH_USD;
 }
 
 export interface UsageSummary {

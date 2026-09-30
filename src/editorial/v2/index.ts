@@ -3,13 +3,14 @@ import type { ApiCallUsage } from "../../lib/usage.js";
 import type { BriefItem, Paper, StoryBlock } from "../../render/v2/types.js";
 import { BRAND, feedbackUrl, masthead, sourceLineFor, sourceLineForItems, windowLabel } from "../../render/v2/brand.js";
 import { lookbackHours } from "../../ingest/config.js";
-import type { EditorialResult } from "../../lib/pipeline.js";
-import { candidatesFor, selectItems } from "./select.js";
+import type { EditorialOptions, EditorialResult } from "../../lib/pipeline.js";
+import { candidatesFor, selectItems, X_POST_MIN_WORDS } from "./select.js";
 import { writePaper, writeWithRetry, type Draft, type DraftBrief, type DraftStory } from "./write.js";
 import { applyGuards } from "./guards.js";
 import { factCheckDraft } from "./factcheck.js";
 import { findGaps, mergeRefill, promoteToDeepDive, promoteToFrontLead, refillDraft } from "./refill.js";
 import { EditorialStageError, wordCount } from "./shared.js";
+import { pictureDesk } from "./pictures.js";
 
 // The AI editorial stage for the Atomik News layout:
 //   select (Haiku, skipped for small pools) -> write (Opus 5, whole paper;
@@ -101,7 +102,7 @@ function assemble(d: Draft, byId: Map<string, SourceItem>, reader: Reader, opts:
   };
 }
 
-export async function buildAIPaper(reader: Reader, items: SourceItem[], opts: { date: string; issueNumber?: number }): Promise<EditorialResult> {
+export async function buildAIPaper(reader: Reader, items: SourceItem[], opts: EditorialOptions): Promise<EditorialResult> {
   const usage: ApiCallUsage[] = [];
   // What each stage produced, kept for the failure report if the stage fails.
   const debug: Record<string, unknown> = {};
@@ -112,7 +113,7 @@ export async function buildAIPaper(reader: Reader, items: SourceItem[], opts: { 
     const byId = new Map(selected.map((i) => [i.id, i]));
 
     // A thin X night: page 2 becomes honestly-labelled web stories (user decision, 2026-09-26).
-    const xPage = selected.filter((i) => i.source === "x" && wordCount(i.text) >= 12).length >= MIN_X_POSTS_FOR_X_PAGE;
+    const xPage = selected.filter((i) => i.source === "x" && wordCount(i.text) >= X_POST_MIN_WORDS).length >= MIN_X_POSTS_FOR_X_PAGE;
 
     // An unusable output (malformed or cut off) gets one more call; its raw
     // output is kept for diagnosis.
@@ -186,7 +187,26 @@ export async function buildAIPaper(reader: Reader, items: SourceItem[], opts: { 
     const second = applyGuards(checked.draft, byId, { xPage }, usage);
 
     const paper = assemble(second.draft, byId, reader, { ...opts, xPage });
+
+    // The picture desk (user decision, 2026-10-01): best relevant picture per
+    // slot, from the stories' own sources or found online, approved by Claude.
+    // Never fails the paper: without it, the pipeline places own pictures.
+    const pictureAudit: Record<string, unknown>[] = [];
+    let picturesPlaced = false;
+    if (opts.images && opts.engine && process.env.PICTURE_DESK?.trim().toLowerCase() !== "off") {
+      try {
+        const desk = await pictureDesk(paper, byId, opts.images, opts.engine);
+        usage.push(...desk.usage);
+        pictureAudit.push(...desk.audit);
+        picturesPlaced = true;
+        console.log(`  picture desk: ${desk.placed.length} picture(s) — ${desk.placed.join(" · ")}`);
+      } catch (err) {
+        pictureAudit.push({ stage: "picture-desk", action: "failed", detail: String(err) });
+        console.warn(`picture desk failed (${String(err)}) — using the stories' own pictures`);
+      }
+    }
     return {
+      picturesPlaced,
       paper,
       factCheck: { totalStories: checked.checkedUnits, revisedStories: checked.changedUnits },
       factCheckAudit: [
@@ -197,6 +217,7 @@ export async function buildAIPaper(reader: Reader, items: SourceItem[], opts: { 
         ...first.actions.map((a) => ({ stage: "guards-after-refill", ...a })),
         ...checked.entries.map((e) => ({ stage: "fact-check", ...e })),
         ...second.actions.map((a) => ({ stage: "guards-after-fact-check", ...a })),
+        ...pictureAudit,
       ],
       usage,
       debug,

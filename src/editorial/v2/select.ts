@@ -18,6 +18,36 @@ import { client, EditorialStageError, MODEL_HAIKU, toolInput, usageFrom, wordCou
 
 export const MAX_ITEMS_FOR_WRITER = 90;
 
+// The reader's own X posts are always kept (user decision, 2026-10-01): on
+// the eighteenth run Haiku kept fewer than 4 of 27 substantial posts, so page
+// 2 became web stories on a healthy X night. Every X post of this many words
+// goes to the writer — up to X_KEEP_MAX, so web items still get most places —
+// and Haiku ranks only the rest. (A post this long can be a story; it's also
+// the page-2 threshold in index.ts.)
+export const X_POST_MIN_WORDS = 12;
+const X_KEEP_MAX = 40;
+
+/** Splits the pool: X posts kept without asking, and what Haiku ranks for the remaining places. */
+export function splitForSelect(candidates: SourceItem[]): { kept: SourceItem[]; toRank: SourceItem[]; places: number } {
+  const kept = candidates.filter((i) => i.source === "x" && wordCount(i.text) >= X_POST_MIN_WORDS).slice(0, X_KEEP_MAX);
+  const keptIds = new Set(kept.map((i) => i.id));
+  return { kept, toRank: candidates.filter((i) => !keptIds.has(i.id)), places: MAX_ITEMS_FOR_WRITER - kept.length };
+}
+
+/** The writer's list: the kept X posts, then Haiku's ranking (unknown and repeated
+ *  ids dropped), topped up from the pool in order if Haiku returned too few. */
+export function mergeSelection(kept: SourceItem[], toRank: SourceItem[], places: number, rankedIds: string[]): { selected: SourceItem[]; ranked: number; toppedUp: number } {
+  const byId = new Map(toRank.map((i) => [i.id, i]));
+  const seen = new Set<string>();
+  const ranked = rankedIds
+    .filter((id) => !seen.has(id) && seen.add(id))
+    .map((id) => byId.get(id))
+    .filter((i): i is SourceItem => Boolean(i))
+    .slice(0, places);
+  const topUp = toRank.filter((i) => !seen.has(i.id)).slice(0, places - ranked.length);
+  return { selected: [...kept, ...ranked, ...topUp], ranked: ranked.length, toppedUp: topUp.length };
+}
+
 const SELECT_SYSTEM = `You are the selection editor for a personalized print newspaper for people in tech. From a pool of candidate items (posts from X accounts the reader follows, and articles from sites they read), pick the items most relevant and substantial for THIS reader, ranked most relevant first. Keep a healthy mix: include the reader's X posts that carry real news or insight, and web articles. Never pick items about the reader's skip topics. Call the select_items tool with your answer.`;
 
 export function candidatesFor(reader: Reader, items: SourceItem[]): SourceItem[] {
@@ -27,15 +57,16 @@ export function candidatesFor(reader: Reader, items: SourceItem[]): SourceItem[]
 
 export async function selectItems(reader: Reader, candidates: SourceItem[]): Promise<{ selected: SourceItem[]; usage?: ApiCallUsage }> {
   if (candidates.length <= MAX_ITEMS_FOR_WRITER) return { selected: candidates };
+  const { kept, toRank, places } = splitForSelect(candidates);
 
   const userText = [
     `Reader: ${reader.name}`,
     `Interests: ${reader.interests.join(", ")}`,
     `Topics to skip: ${reader.topicsToSkip.join(", ")}`,
     ``,
-    `Rank the ${MAX_ITEMS_FOR_WRITER} most relevant items — return exactly ${MAX_ITEMS_FOR_WRITER} IDs, most relevant first. The paper needs this many to fill four pages without repeating a story:`,
+    `Rank the ${places} most relevant items — return exactly ${places} IDs, most relevant first. The paper needs this many to fill four pages without repeating a story${kept.length ? ` (the reader's ${kept.length} longer X posts are already in; these are the rest)` : ""}:`,
     ``,
-    ...candidates.map((i) => `[${i.id}] (${i.source}${i.source === "x" ? ` ${i.author}` : i.publication ? ` · ${i.publication}` : ""}) ${i.title ?? ""}\n${truncateWords(i.text, 60)}`),
+    ...toRank.map((i) => `[${i.id}] (${i.source}${i.source === "x" ? ` ${i.author}` : i.publication ? ` · ${i.publication}` : ""}) ${i.title ?? ""}\n${truncateWords(i.text, 60)}`),
   ].join("\n");
 
   const response = await client().messages.create({
@@ -61,16 +92,10 @@ export async function selectItems(reader: Reader, candidates: SourceItem[]): Pro
   const usage = usageFrom("select", MODEL_HAIKU, response);
   const input = toolInput<{ selectedItemIds: string[] }>(response, "select", [usage]);
 
-  const byId = new Map(candidates.map((i) => [i.id, i]));
-  const seen = new Set<string>();
-  const selected = input.selectedItemIds
-    .filter((id) => !seen.has(id) && seen.add(id))
-    .map((id) => byId.get(id))
-    .filter((i): i is SourceItem => Boolean(i))
-    .slice(0, MAX_ITEMS_FOR_WRITER);
-  if (selected.length === 0) throw new EditorialStageError("select: no valid item IDs returned", [usage]);
-  // Top up to the cap from the rest of the pool, so a short answer can't starve the writer.
-  const topUp = candidates.filter((i) => !seen.has(i.id)).slice(0, MAX_ITEMS_FOR_WRITER - selected.length);
-  if (topUp.length) console.warn(`select: Haiku returned ${selected.length} of ${MAX_ITEMS_FOR_WRITER} items — topped up with ${topUp.length} from the pool`);
-  return { selected: [...selected, ...topUp], usage };
+  // Topped up from the rest of the pool, so a short answer can't starve the writer.
+  const { selected, ranked, toppedUp } = mergeSelection(kept, toRank, places, input.selectedItemIds);
+  if (ranked === 0) throw new EditorialStageError("select: no valid item IDs returned", [usage]);
+  if (kept.length) console.log(`select: kept all ${kept.length} longer X posts; Haiku ranked the rest`);
+  if (toppedUp) console.warn(`select: Haiku returned ${ranked} of ${places} items — topped up with ${toppedUp} from the pool`);
+  return { selected, usage };
 }

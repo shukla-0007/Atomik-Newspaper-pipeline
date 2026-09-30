@@ -4,7 +4,7 @@
 import type { SourceItem } from "../src/types/index.js";
 import type { Paper, StoryBlock } from "../src/render/v2/types.js";
 import { isNumbered, linksPageHtml, numberPaper } from "../src/render/v2/links.js";
-import { linksSettings, linksSlug } from "../src/lib/linksSite.js";
+import { deployFailure, deployLinksSite, linksSettings, linksSlug } from "../src/lib/linksSite.js";
 import { frontPageHtml } from "../src/render/v2/front.js";
 import { backPageHtml, sectionPageHtml } from "../src/render/v2/inside.js";
 
@@ -96,6 +96,27 @@ process.env = saved;
 
 const slugs = new Set(Array.from({ length: 50 }, () => linksSlug("2026-09-30")));
 expect(slugs.size === 50 && [...slugs].every((x) => /^2026-09-30-[a-z0-9]{12}$/.test(x)), "page names: the date plus 12 random lowercase letters/digits, never repeated");
+
+// Deploys (user decision, 2026-10-01: the eighteenth run's failed; a second try worked). A fake runner, nothing deployed.
+const settings = { baseUrl: "https://s.pages.dev", apiToken: "secret-token", accountId: "acc", project: "proj" };
+const calls: { args: string[]; token?: string }[] = [];
+const runner = (outcomes: (Error | undefined)[]) => async (_file: string, args: string[], opts: { env: NodeJS.ProcessEnv }) => {
+  calls.push({ args, token: opts.env.CLOUDFLARE_API_TOKEN });
+  const o = outcomes[calls.length - 1];
+  if (o) throw o;
+};
+const fail = (fields: object) => Object.assign(new Error("Command failed: npx --yes wrangler@4 pages deploy"), fields);
+calls.length = 0;
+const quiet = console.warn;
+console.warn = () => {};
+const once = await deployLinksSite(settings, runner([fail({ stderr: "" }), undefined]));
+expect(once === undefined && calls.length === 2, "a failed deploy is tried once more, and the second try succeeding is a success");
+expect(calls.every((c) => c.token === "secret-token" && !c.args.join(" ").includes("secret-token")), "the token goes in the environment, never on the command line");
+calls.length = 0;
+const twice = await deployLinksSite(settings, runner([fail({ killed: true, signal: "SIGTERM" }), fail({ stderr: "line 1\n✘ [ERROR] Authentication error [code: 10000]\n" })]));
+console.warn = quiet;
+expect(calls.length === 2 && twice === "attempt 1: stopped after 180s without finishing; attempt 2: line 1 | ✘ [ERROR] Authentication error [code: 10000]", "two failures: each attempt's real reason — a timeout said in words (it prints nothing), else Wrangler's last lines");
+expect(deployFailure(fail({ stderr: "", stdout: "Uploading...\nDeployment failed" })) === "Uploading... | Deployment failed", "no error output: the last lines Wrangler printed instead");
 
 console.log(failures ? `\n${failures} links test(s) FAILED` : "\nall links tests passed");
 if (failures) process.exitCode = 1;

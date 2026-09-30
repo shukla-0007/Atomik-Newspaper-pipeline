@@ -3,7 +3,34 @@ import type { SourceItem, SourceType } from "../types/index.js";
 import { stableHash, stripHtml } from "../lib/text.js";
 import { lookbackHours, type FeedConfig } from "./config.js";
 
-const parser = new Parser({ timeout: 10_000 });
+// The media fields feeds put pictures in (step 2e): media:content (Ars
+// Technica), media:thumbnail (BBC, Wired, Engadget, The Register), and YouTube's
+// media:group. Others carry one only as an <img> in the body (The Verge,
+// Techmeme) or as an enclosure.
+const parser = new Parser({
+  timeout: 10_000,
+  customFields: { item: [["media:content", "mediaContent", { keepArray: true }], ["media:thumbnail", "mediaThumbnail", { keepArray: true }], ["media:group", "mediaGroup"]] as never },
+});
+
+type MediaAttrs = { url?: string; width?: string; height?: string; type?: string; medium?: string };
+type FeedItem = Record<string, unknown> & { enclosure?: { url?: string; type?: string }; content?: string };
+const attrsOf = (list: unknown): MediaAttrs[] => (Array.isArray(list) ? list : list ? [list] : []).map((m) => (m as { $?: MediaAttrs }).$ ?? {}).filter((a) => a.url);
+const decodeUrl = (u: string) => u.replace(/&(amp|#0*38|#x0*26);/gi, "&").trim();
+
+/** The picture a feed item carries, if any — the largest offered. BBC
+ *  thumbnails (240px) are asked for at 976px, a size the BBC serves too. */
+export function feedImageUrl(item: FeedItem): string | undefined {
+  const isImage = (a: MediaAttrs) => !a.type || a.type.startsWith("image/") || a.medium === "image";
+  const group = (item.mediaGroup ?? {}) as Record<string, unknown>;
+  const candidates = [...attrsOf(item.mediaContent), ...attrsOf(group["media:content"])].filter(isImage);
+  const thumbs = [...attrsOf(item.mediaThumbnail), ...attrsOf(group["media:thumbnail"])];
+  const largest = (list: MediaAttrs[]) => [...list].sort((a, b) => Number(b.width ?? 0) - Number(a.width ?? 0))[0]?.url;
+  const fromBody = /<img[^>]+src=["']([^"']+)["']/i.exec(String(item["content:encoded"] ?? item.content ?? ""))?.[1];
+  const enclosure = item.enclosure?.url && (item.enclosure.type ?? "image/").startsWith("image/") ? item.enclosure.url : undefined;
+  const url = largest(candidates) ?? largest(thumbs) ?? enclosure ?? fromBody;
+  if (!url || !/^https?:\/\//i.test(decodeUrl(url))) return undefined;
+  return decodeUrl(url).replace(/(ichef\.bbci\.co\.uk\/(?:ace\/standard|news))\/\d+\//, "$1/976/");
+}
 
 // The HN feed (hnrss.org, a free third-party proxy, not the official HN
 // API) has hit a real 429 rate limit multiple times across this project's
@@ -84,6 +111,7 @@ export async function fetchFeed(
       title,
       text,
       publication,
+      ...((u) => (u ? { image: { url: u, credit: publication } } : {}))(feedImageUrl(item as unknown as FeedItem)),
     } satisfies SourceItem as SourceItem;
   });
 }

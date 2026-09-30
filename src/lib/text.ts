@@ -49,7 +49,9 @@ export function stripInlineScriptAssignments(input: string): string {
 export function stripHtml(input: string): string {
   // Script/style blocks are removed WITH their contents first, then bare
   // page-script assignments: removing only the tags would print the code.
-  const noCode = stripInlineScriptAssignments(input.replace(/<(script|style|noscript)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, " "));
+  // Pictures' captions and credits aren't article text either (The Verge's feed
+  // put "Photographer: …" and "Image: Samsung" into printed stories, 2026-09-30).
+  const noCode = stripInlineScriptAssignments(input.replace(/<(script|style|noscript|figcaption|figure)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, " "));
   return decodeEntities(noCode.replace(/<[^>]*>/g, " "))
     .replace(/\s+/g, " ")
     .trim();

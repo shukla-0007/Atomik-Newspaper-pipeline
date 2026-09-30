@@ -42,7 +42,9 @@ export interface FitOutcome {
   final: ModuleFit[];
 }
 
-const LEAD_IMAGE = { default: 44, min: 36, max: 56, step: 2 };
+// max: a short lead's photo grows to fill the space (step 2e: 56 -> 80mm, a
+// front-page photo rather than white space under two short columns).
+const LEAD_IMAGE = { default: 44, min: 36, max: 80, step: 2 };
 const ANCHOR_IMAGE = { classic: 32, banner: 26, min: 22, step: 2 };
 const MIN_ITEMS: Record<string, number> = { feed: 1, wire: 1, "in-brief": 1, "short-version": 3 };
 const MIN_LEAD_SENTENCES = 3;

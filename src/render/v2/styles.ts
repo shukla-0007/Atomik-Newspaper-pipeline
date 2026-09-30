@@ -209,11 +209,15 @@ body {
 }
 .lead .source-row, .anchor .source-row { display: flex; align-items: center; justify-content: space-between; gap: 2mm; margin-top: 1.6mm; }
 
-.figure { margin: 0 0 1.8mm; }
+.figure { margin: 0 0 1.8mm; break-inside: avoid; } /* a picture never splits from its credit across columns */
 .figure .img { width: 100%; background: var(--placeholder); display: flex; align-items: center; justify-content: center; }
-.figure .img img { width: 100%; height: 100%; object-fit: cover; filter: grayscale(1); display: block; }
+/* Colour photos (user decision, 2026-09-30), cropped to the slot; the crop sits
+   a little above centre, where faces and subjects usually are. */
+.figure .img { overflow: hidden; }
+.figure .img img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 35%; display: block; }
 .figure .img .ph { font-family: var(--sans); font-size: 5pt; letter-spacing: 0.12em; color: var(--placeholder-text); text-transform: uppercase; }
 .figure figcaption { font-style: italic; font-size: 6.3pt; line-height: 1.3; color: var(--muted); margin-top: 0.8mm; }
+.figure .credit { display: block; font-family: var(--sans); font-style: normal; font-size: 4.8pt; letter-spacing: 0.06em; text-transform: uppercase; text-align: right; color: var(--muted); margin-top: 0.3mm; }
 /* Image heights are fit-step knobs (set inline on .page by the fit step). */
 .lead .figure .img { height: var(--lead-img, 44mm); }
 

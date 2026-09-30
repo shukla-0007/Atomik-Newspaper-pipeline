@@ -18,7 +18,9 @@ export function figure(img: ImageRef | undefined): string {
   const inner = img.src
     ? `<img src="${escapeHtml(img.src)}" alt="${escapeHtml(img.alt)}" />`
     : `<span class="ph">${escapeHtml(img.placeholderLabel ?? "Image")}</span>`;
-  return `<figure class="figure"><div class="img">${inner}</div>${img.caption ? `<figcaption>${prose(img.caption)}</figcaption>` : ""}</figure>`;
+  // Every printed picture is credited (user decision, 2026-09-30).
+  const credit = img.credit ? `<span class="credit">Image: ${escapeHtml(img.credit)}</span>` : "";
+  return `<figure class="figure"><div class="img">${inner}</div>${img.caption || credit ? `<figcaption>${img.caption ? prose(img.caption) : ""}${credit}</figcaption>` : ""}</figure>`;
 }
 
 export function paragraphs(ps: string[]): string {

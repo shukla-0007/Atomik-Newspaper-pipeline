@@ -250,6 +250,12 @@ expect(shaped.draft?.front.inBrief.length === 1 && shaped.draft?.front.shortVers
 expect(shaped.draft?.page2.lead.headline === "Promoted" && shaped.draft?.page2.stories.length === 1, "shape check: a missing page lead is replaced by the first story");
 expect(shaped.draft?.page3.stories.length === 0 && shaped.issues.some((i) => i.startsWith("page3.stories[0]")), "shape check: a story without paragraphs is dropped and reported");
 expect(normalizeDraft({ front: {}, page2: {}, page3: {}, page4: {} }).draft === undefined, "shape check: no front lead / deep dive = no draft (stage fails, fallback)");
+// Seventeenth paid run: page 3 came back as a JSON string with the outer object's comma stuck on the end — twice.
+const p3json = JSON.stringify({ lead: st("P3 lead"), stories: [st("S1", "w2")], quickHits: [] });
+const trailing = normalizeDraft({ front: { lead: st("Lead") }, page2: { lead: st("P2", "w2") }, page3: `${p3json},`, page4: { deepDive: st("Deep") } });
+expect(trailing.draft?.page3.lead.headline === "P3 lead" && trailing.draft.page3.stories.length === 1, "a section returned as a JSON string with trailing junk (\"},\") is still read");
+const broken = normalizeDraft({ front: { lead: st("Lead") }, page2: { lead: st("P2", "w2") }, page3: '{"lead":{"headline":"cut off', page4: { deepDive: st("Deep") } });
+expect(!broken.draft && broken.issues.some((i) => /^page3: a string that doesn't read as an object/.test(i)), "a section string that can't be read is reported as such (not as 'no usable lead')");
 const noLead = normalizeDraft({ front: { feed: [], wire: [] }, page2: {}, page3: {}, page4: {} });
 expect(noLead.issues.some((i) => i === "front.lead: required (front missing — has: feed, wire)"), "shape check: a missing front lead says what the front did hold");
 

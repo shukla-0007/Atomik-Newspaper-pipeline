@@ -20,7 +20,10 @@
     "test:dates": "tsx test-fixtures/dates-test.ts",
     "test:feeds": "tsx test-fixtures/feeds-test.ts",
     "test:fallback": "tsx test-fixtures/fallback-test.ts",
-    "test:links": "tsx test-fixtures/links-test.ts"
+    "test:links": "tsx test-fixtures/links-test.ts",
+    "test:images": "tsx test-fixtures/images-test.ts",
+    "test:select": "tsx test-fixtures/select-test.ts",
+    "test:pictures": "tsx test-fixtures/pictures-test.ts"
   },
   "devDependencies": {
     "@types/mailparser": "^3.4.6",

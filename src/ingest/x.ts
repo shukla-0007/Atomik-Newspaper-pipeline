@@ -97,7 +97,28 @@ async function getFollowedAccounts(
   return accounts;
 }
 
-type UrlEntity = { url?: string | null; expandedUrl?: string | null; unwoundUrl?: string | null; title?: string | null; description?: string | null };
+type UrlEntity = { url?: string | null; expandedUrl?: string | null; unwoundUrl?: string | null; title?: string | null; description?: string | null; images?: { url?: string | null; width?: number | null }[] | null };
+type XMedia = { mediaKey?: string; type?: string; url?: string; previewImageUrl?: string };
+
+/** A post's picture (step 2e): its own photo, else a video's still, else the
+ *  preview image of the page it links to — credited to whoever it belongs to. */
+export function postImage(handle: string, mediaKeys: string[], media: Map<string, XMedia>, urls: UrlEntity[]): SourceItem["image"] {
+  const own = mediaKeys.map((k) => media.get(k)).filter((m): m is XMedia => Boolean(m));
+  const photo = own.find((m) => m.type === "photo" && m.url)?.url ?? own.find((m) => m.previewImageUrl)?.previewImageUrl;
+  if (photo) return { url: photo, credit: `@${handle} on X` };
+  for (const u of urls) {
+    const best = [...(u.images ?? [])].filter((i) => i.url).sort((a, b) => (b.width ?? 0) - (a.width ?? 0))[0];
+    const dest = u.unwoundUrl ?? u.expandedUrl;
+    if (best?.url && dest) {
+      try {
+        return { url: best.url, credit: new URL(dest).hostname.replace(/^www\./, "") };
+      } catch {
+        // an unparseable link: no credit to give, so no picture
+      }
+    }
+  }
+  return undefined;
+}
 
 // Replaces X's t.co short links with where they actually go, and appends the
 // linked page's title/description (as X reports them) so the editorial stage
@@ -136,8 +157,13 @@ async function getRecentPostsCached(
     //                short posts that share an article. These are fields of the
     //                post itself; X's pricing page bills per resource returned and
     //                doesn't mention fields — confirm on the first live X test.
-    postFields: ["created_at", "note_post", "entities"],
+    //   attachments + media — the post's own photo or video still (step 2e). X's
+    //                price list (checked 2026-09-30) has no charge for media reads.
+    postFields: ["created_at", "note_post", "entities", "attachments"],
+    expansions: ["attachments.media_keys"],
+    mediaFields: ["type", "url", "preview_image_url", "width", "height"],
   });
+  const media = new Map(((page as { includes?: { media?: XMedia[] } }).includes?.media ?? []).filter((m) => m.mediaKey).map((m) => [m.mediaKey!, m]));
 
   const items: SourceItem[] = [];
   for (const post of page.data ?? []) {
@@ -152,6 +178,7 @@ async function getRecentPostsCached(
       publication: "X",
       publishedAt: post.createdAt ?? new Date().toISOString(),
       text: withLinkContext(body, post.notePost?.entities?.urls ?? post.entities?.urls ?? []),
+      ...((image) => (image ? { image } : {}))(postImage(account.username, post.attachments?.mediaKeys ?? [], media, (post.notePost?.entities?.urls ?? post.entities?.urls ?? []) as UrlEntity[])),
     });
   }
 

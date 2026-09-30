@@ -12,6 +12,13 @@ export interface SourceItem {
   title?: string;
   text: string; // cleaned plain text
   publication?: string; // where it was published, for source lines: a feed name ("BBC World News") or "X"
+  // The item's own picture, as its feed or X gives it (step 2e, user decision
+  // 2026-09-30: all sources, credited). Articles without one may still get
+  // their page's preview image when the images are resolved (lib/images.ts).
+  image?: { url: string; credit: string };
+  // Set when a print-quality picture was found for it tonight (lib/images.ts);
+  // the writer sees it as "PHOTO".
+  photo?: boolean;
 }
 
 export interface Reader {

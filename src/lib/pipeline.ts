@@ -19,6 +19,7 @@ import { xAccountFor } from "../ingest/x.js";
 import { printedForName } from "./printedFor.js";
 import { linksPageHtml, numberPaper } from "../render/v2/links.js";
 import { linksSettings, linksSlug, writeLinksPage } from "./linksSite.js";
+import { placeImages, resolveImages, withoutImageData, type PrintImage } from "./images.js";
 
 // One reader, end to end, for the Atomik News layout:
 //   ingest -> build the paper (AI or no-AI) -> fit every page -> render the
@@ -55,9 +56,17 @@ export interface EditorialResult {
   factCheck?: FactCheckStats;
   factCheckAudit?: unknown[];
   usage?: ApiCallUsage[];
+  picturesPlaced?: boolean; // the picture desk chose the paper's pictures (don't re-place them)
   debug?: unknown; // the drafts behind the paper — saved so guard changes can be replayed on real output for free
 }
-export type EditorialStage = (reader: Reader, items: SourceItem[], opts: { date: string; issueNumber?: number }) => Promise<EditorialResult>;
+export interface EditorialOptions {
+  date: string;
+  issueNumber?: number;
+  // Tonight's checked pictures and the layout's browser, for the picture desk.
+  images?: Map<string, PrintImage>;
+  engine?: LayoutEngine;
+}
+export type EditorialStage = (reader: Reader, items: SourceItem[], opts: EditorialOptions) => Promise<EditorialResult>;
 
 export interface PipelineOptions {
   outDir?: string;
@@ -134,6 +143,18 @@ export async function runPipelineForReader(reader: Reader, options: PipelineOpti
     fallbackReason = `ingestion failed: ${String(err)}`;
     items = await ingestSharedOnly(reader);
   }
+  // Pictures (step 2e): found and checked before the editorial stage, so the
+  // writer knows which items have one. Never allowed to stop the paper.
+  let images = new Map<string, PrintImage>();
+  try {
+    const started = Date.now();
+    const r = await resolveImages(items, options.engine);
+    images = r.images;
+    const why = Object.entries(r.rejected).map(([k, n]) => `${n} ${k}`).join(", ");
+    console.log(`  pictures: ${images.size} print-quality of ${r.tried} items checked in ${Math.round((Date.now() - started) / 1000)}s${why ? ` (not used: ${why})` : ""}`);
+  } catch (err) {
+    console.warn(`pipeline(${reader.readerCode}): pictures unavailable tonight (${String(err)}) — printing without`);
+  }
   const itemsById = new Map(items.map((i) => [i.id, i]));
   // Printed for the X account's own name when the paper is built from it.
   const paperReader: Reader = { ...reader, name: printedForName(reader.name, xAccountFor(reader)) };
@@ -144,12 +165,14 @@ export async function runPipelineForReader(reader: Reader, options: PipelineOpti
   let factCheck: FactCheckStats | undefined;
   let factCheckAudit: unknown[] | undefined;
   let apiUsage: ApiCallUsage[] | undefined;
+  let picturesPlaced = false;
   try {
     if (options.simulateFailure === "editorial") throw new Error("simulated editorial-stage failure (test-only)");
     if (usedFallback) {
       paper = fallbackPaper();
     } else if (options.editorial) {
-      const r = await options.editorial(paperReader, items, { date, issueNumber });
+      const r = await options.editorial(paperReader, items, { date, issueNumber, images, engine: options.engine });
+      picturesPlaced = r.picturesPlaced === true;
       paper = r.paper;
       factCheck = r.factCheck;
       factCheckAudit = r.factCheckAudit;
@@ -182,7 +205,13 @@ export async function runPipelineForReader(reader: Reader, options: PipelineOpti
   // posts are fictional).
   const links = options.sampleX ? undefined : linksSettings();
   const slug = links ? linksSlug(date) : undefined;
-  const withLinks = (p: Paper): Paper => {
+  const withLinks = (p: Paper, deskPlaced = false): Paper => {
+    // The picture desk has already chosen the AI paper's pictures; any other
+    // paper (the fallback edition) gets its stories' own pictures.
+    if (!deskPlaced) {
+      const placed = placeImages(p, images);
+      if (placed.length) console.log(`  pictures placed: ${placed.join(" · ")}`);
+    }
     if (links && slug) {
       p.front.masthead.linksUrl = `${links.baseUrl}/${slug}`;
       numberPaper(p);
@@ -191,7 +220,7 @@ export async function runPipelineForReader(reader: Reader, options: PipelineOpti
   };
 
   const pdfPath = path.join(outDir, `${date}-${reader.readerCode}.pdf`);
-  let r = await fitRenderCheck(options.engine, withLinks(paper), pdfPath, itemsById, factCheck);
+  let r = await fitRenderCheck(options.engine, withLinks(paper, picturesPlaced && !usedFallback), pdfPath, itemsById, factCheck);
   if (r.critical && !usedFallback) {
     console.warn(`pipeline(${reader.readerCode}): paper failed a critical check (${r.critical}) — rebuilding as the fallback edition`);
     usedFallback = true;
@@ -203,7 +232,9 @@ export async function runPipelineForReader(reader: Reader, options: PipelineOpti
 
   const fitted: Paper = { front: r.fitted.front.page, page2: r.fitted.page2.page, page3: r.fitted.page3.page, page4: r.fitted.page4.page };
   const paperPath = path.join(outDir, `${date}-${reader.readerCode}-paper.json`);
-  await writeFile(paperPath, JSON.stringify(fitted, null, 2), "utf-8");
+  // Saved with each picture's address, not its data (a few hundred KB each).
+  const saved = withoutImageData(fitted);
+  await writeFile(paperPath, JSON.stringify(saved, null, 2), "utf-8");
   const checksPath = path.join(outDir, `${date}-${reader.readerCode}-checks.json`);
   await writeFile(checksPath, JSON.stringify(r.checks, null, 2), "utf-8");
   await writeFile(
@@ -246,7 +277,7 @@ export async function runPipelineForReader(reader: Reader, options: PipelineOpti
       checks: r.checks,
       factCheck,
       usage,
-      paper: fitted,
+      paper: saved,
       items,
     });
   } catch (err) {

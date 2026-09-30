@@ -29,6 +29,7 @@ export function usageFrom(stage: string, model: string, response: Anthropic.Mess
     outputTokens: response.usage.output_tokens,
     cacheCreationInputTokens: response.usage.cache_creation_input_tokens ?? 0,
     cacheReadInputTokens: response.usage.cache_read_input_tokens ?? 0,
+    ...(response.usage.server_tool_use?.web_search_requests ? { webSearches: response.usage.server_tool_use.web_search_requests } : {}),
   };
 }
 
@@ -87,7 +88,9 @@ export function itemForModel(item: SourceItem): string {
   const titleOnly = words < TITLE_ONLY_WORDS ? " [TITLE ONLY — one-line brief or quick hit only; never a story or a deep-dive source]" : "";
   // Its length, so a lead can be chosen from an item that can fill it (the
   // ninth paid run led the front page with a 44-word item).
-  return `[${item.id}] (${item.source}) ${where} · ${words} words${titleOnly}${item.title ? `\nTitle: ${item.title}` : ""}\n${textForModel(item)}`;
+  // A print-quality picture was found for it (lib/images.ts, step 2e).
+  const photo = item.photo ? " · PHOTO" : "";
+  return `[${item.id}] (${item.source}) ${where} · ${words} words${photo}${titleOnly}${item.title ? `\nTitle: ${item.title}` : ""}\n${textForModel(item)}`;
 }
 
 const segmenter = new Intl.Segmenter("en", { granularity: "sentence" });

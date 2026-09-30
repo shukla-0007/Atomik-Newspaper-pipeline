@@ -20,6 +20,8 @@ export interface ImageRef {
   alt: string;
   placeholderLabel?: string; // label shown in the placeholder box, e.g. "HERO — LAUNCH VIDEO STILL"
   caption?: string;
+  credit?: string; // e.g. "Wired" — printed under the picture as "Photo: Wired"
+  sourceUrl?: string; // where the picture came from; what's saved instead of a data: URL
 }
 
 export interface StoryBlock {
