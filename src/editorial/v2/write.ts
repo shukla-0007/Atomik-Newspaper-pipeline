@@ -1,3 +1,4 @@
+import Anthropic from "@anthropic-ai/sdk";
 import type { Reader, SourceItem } from "../../types/index.js";
 import type { ApiCallUsage } from "../../lib/usage.js";
 import { client, EditorialStageError, itemForModel, MODEL_WRITE, toolInput, usageFrom } from "./shared.js";
@@ -252,15 +253,104 @@ export async function writeWithRetry<T>(attempt: (stage: string) => Promise<T>, 
   }
 }
 
-export async function writePaper(
+/** The writer's retry, section first (user decision, 2026-10-01): the
+ *  seventeenth and twentieth paid runs each lost the paper because ONE section
+ *  came back as a broken block of text while the other three were fine — and
+ *  the full retry broke a different section. So when only some sections are
+ *  broken, `repair` rewrites just those (seeing the rest); only if that isn't
+ *  possible or fails does the whole paper get written again. */
+export async function writeWithRepair<T>(
+  attempt: (stage: string) => Promise<T>,
+  repair: (err: UnusableWriteError, broken: SectionKey[], root: Record<string, unknown>) => Promise<T>,
+  hooks: { onProblem: (err: UnusableWriteError) => void; onRepairFailed?: (err: unknown) => void }
+): Promise<T> {
+  try {
+    return await attempt("write");
+  } catch (err) {
+    if (!(err instanceof UnusableWriteError)) throw err;
+    hooks.onProblem(err);
+    const found = brokenSections((err.debug as { writeInput?: unknown } | undefined)?.writeInput);
+    if (found) {
+      try {
+        return await repair(err, found.broken, found.root);
+      } catch (repairErr) {
+        hooks.onRepairFailed?.(repairErr);
+      }
+    }
+    return attempt("write-retry");
+  }
+}
+
+export type SectionKey = "front" | "page2" | "page3" | "page4";
+const SECTION_KEYS: SectionKey[] = ["front", "page2", "page3", "page4"];
+const OK_STORY = { kicker: "", headline: "h", paragraphs: ["p"], sourceIds: ["x"] };
+const STUB: Record<SectionKey, unknown> = {
+  front: { lead: OK_STORY },
+  page2: { lead: OK_STORY, stories: [], quickHits: [] },
+  page3: { lead: OK_STORY, stories: [], quickHits: [] },
+  page4: { deepDive: OK_STORY, stories: [], moreThisWeek: [] },
+};
+
+/** Which sections of the writer's output can't be used, judged by the same
+ *  rules as normalizeDraft (each is checked with the others replaced by a
+ *  valid stand-in). Undefined when a repair can't help: the output isn't an
+ *  object, nothing is broken, or everything is. */
+export function brokenSections(input: unknown): { root: Record<string, unknown>; broken: SectionKey[] } | undefined {
+  const root = input && typeof input === "object" && !Array.isArray(input) ? (input as Record<string, unknown>) : undefined;
+  if (!root) return undefined;
+  const broken = SECTION_KEYS.filter((k) => !normalizeDraft({ ...STUB, [k]: root[k] }).draft);
+  return broken.length > 0 && broken.length < SECTION_KEYS.length ? { root, broken } : undefined;
+}
+
+/** Rewrites only the broken sections: the same instructions and items, the
+ *  sections already written shown as fixed context, and a tool holding just
+ *  the missing sections — strict, so the answer is always well-formed (the
+ *  whole paper's schema is too large for strict mode; one or two sections
+ *  aren't expected to be — if the API refuses it anyway, it runs non-strict). */
+export async function rewriteSections(
   reader: Reader,
   items: SourceItem[],
-  opts: { xPage: boolean; stage?: string }
+  opts: { xPage: boolean },
+  root: Record<string, unknown>,
+  broken: SectionKey[]
 ): Promise<{ draft: Draft; usage: ApiCallUsage; shapeIssues: string[] }> {
-  const stage = opts.stage ?? "write";
+  const stage = `write-repair:${broken.join("+")}`;
+  const keep = Object.fromEntries(SECTION_KEYS.filter((k) => !broken.includes(k)).map((k) => [k, unwrapJsonString(root[k])]));
+  const userText = [
+    writerUserText(reader, items, opts),
+    `=== ALREADY WRITTEN — fixed; don't change it, and don't reuse its items or stories anywhere (one item, one slot; one story, once) ===`,
+    JSON.stringify(keep),
+    `Write ONLY ${broken.join(" and ")} now, following every rule above, and return ${broken.length > 1 ? "them" : "it"} with the write_sections tool. Each section is a JSON object — never a string.`,
+  ].join("\n\n");
+  const props = WRITE_TOOL_SCHEMA.properties as Record<string, unknown>;
+  const schema = { type: "object", properties: Object.fromEntries(broken.map((k) => [k, props[k]])), required: broken, additionalProperties: false };
+  const call = (strict: boolean) =>
+    client().messages.stream({
+      model: MODEL_WRITE,
+      max_tokens: 24000,
+      system: [{ type: "text", text: WRITE_SYSTEM, cache_control: { type: "ephemeral" } }],
+      messages: [{ role: "user", content: userText }],
+      tools: [{ name: "write_sections", description: "Return only the requested sections of the paper", input_schema: schema as never, ...(strict ? { strict: true } : {}) }],
+      tool_choice: { type: "tool", name: "write_sections" },
+    }).finalMessage();
+  let message: Anthropic.Message;
+  try {
+    message = await call(true);
+  } catch (err) {
+    if (!(err instanceof Anthropic.BadRequestError)) throw err;
+    message = await call(false); // strict refused (e.g. grammar too large): same request, checked in code
+  }
+  const usage = usageFrom(stage, MODEL_WRITE, message);
+  const input = toolInput<Record<string, unknown>>(message, stage, [usage]);
+  const { draft, issues } = normalizeDraft({ ...root, ...input });
+  if (!draft) throw new UnusableWriteError(`${stage}: ${issues.join("; ")}`, [usage], { writeIssues: issues, writeInput: input });
+  return { draft, usage, shapeIssues: issues };
+}
+
+function writerUserText(reader: Reader, items: SourceItem[], opts: { xPage: boolean }): string {
   const xItems = items.filter((i) => i.source === "x");
   const webItems = items.filter((i) => i.source !== "x");
-  const userText = [
+  return [
     `Reader: ${reader.name}`,
     `Tone: ${reader.tone}`,
     `Interests: ${reader.interests.join(", ")}`,
@@ -275,6 +365,15 @@ export async function writePaper(
     `=== WEB ARTICLES (${webItems.length}) ===`,
     ...webItems.map(itemForModel),
   ].join("\n\n");
+}
+
+export async function writePaper(
+  reader: Reader,
+  items: SourceItem[],
+  opts: { xPage: boolean; stage?: string }
+): Promise<{ draft: Draft; usage: ApiCallUsage; shapeIssues: string[] }> {
+  const stage = opts.stage ?? "write";
+  const userText = writerUserText(reader, items, opts);
 
   const stream = client().messages.stream({
     model: MODEL_WRITE,

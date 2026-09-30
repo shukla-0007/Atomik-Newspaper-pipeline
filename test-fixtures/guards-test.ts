@@ -5,7 +5,7 @@
 import { sampleXForReader } from "../src/ingest/sampleX.js";
 import { sourceLineForItems } from "../src/render/v2/brand.js";
 import { applyGuards, PROFANITY } from "../src/editorial/v2/guards.js";
-import { jsonProblems, normalizeDraft, UnusableWriteError, writeWithRetry } from "../src/editorial/v2/write.js";
+import { brokenSections, jsonProblems, normalizeDraft, UnusableWriteError, writeWithRepair, writeWithRetry, type SectionKey } from "../src/editorial/v2/write.js";
 import { factCheckModelFor, listVerdicts, removalOnly } from "../src/editorial/v2/factcheck.js";
 import { EditorialStageError, itemForModel, MAX_ITEM_WORDS, textForModel, wordCount } from "../src/editorial/v2/shared.js";
 import { topUpMoreThisWeek } from "../src/editorial/v2/index.js";
@@ -291,6 +291,52 @@ expect(secondThrew, "retry: a second unusable output fails the stage (fallback e
 let refusalCalls = 0;
 await writeWithRetry(async () => { refusalCalls++; throw new EditorialStageError("write: the model refused", []); }, () => {}).catch(() => {});
 expect(refusalCalls === 1, "retry: a refusal or other error is not retried");
+
+// Section-first repair (the 17th and 20th paid runs each lost the paper to ONE broken section).
+{
+  const okStory = { kicker: "K", headline: "H", paragraphs: ["P."], sourceIds: ["a1"] };
+  const okFront = { lead: okStory, feed: [], wire: [], stats: [], anchor: okStory, shortVersion: { title: "", items: [] }, inBrief: [] };
+  const okPage = { lead: okStory, stories: [], quickHits: [] };
+  const okBack = { deepDive: okStory, stories: [], moreThisWeek: [] };
+  // The 20th run's shape: a section written as a string whose JSON is broken inside
+  // (a story closed, then the next story's keys with no new "{").
+  const brokenFront = '{"lead": {"kicker": "AI", "headline": "A", "paragraphs": ["x"], "sourceIds": ["a1"]}, "feed": [{"headline": "B", "paragraphs": ["y"], "sourceIds": ["b1"]}, "kicker": "Chips", "headline": "C"}]}';
+  const b1 = brokenSections({ front: brokenFront, page2: okPage, page3: okPage, page4: okBack });
+  expect(b1?.broken.join() === "front", "repair: a section written as broken text is found — only that one");
+  // The 17th run's shape: a complete object in a string with a stray trailing comma — readable, so not broken.
+  const trailing = JSON.stringify(okPage) + ",";
+  expect(brokenSections({ front: okFront, page2: okPage, page3: trailing, page4: okBack }) === undefined, "repair: a section string that still reads as an object isn't broken (nothing to repair)");
+  expect(brokenSections({ front: okFront, page2: okPage, page3: { stories: [] }, page4: { stories: [] } })?.broken.join() === "page3,page4", "repair: a page with no usable lead or stories, and a back page with no deep dive, are both found");
+  expect(brokenSections("not an object") === undefined && brokenSections({ front: "x", page2: "x", page3: "x", page4: "x" }) === undefined, "repair: nothing to keep (not an object, or every section broken) — the whole paper is written again");
+
+  const failWith = (input: unknown) => new UnusableWriteError("write: page3: a string that doesn't read as an object", [], { writeInput: input });
+  const calls: string[] = [];
+  let repairedWith: SectionKey[] = [];
+  const got = await writeWithRepair(
+    async (stage) => { calls.push(stage); throw failWith({ front: okFront, page2: okPage, page3: "{broken", page4: okBack }); },
+    async (_e, broken) => { repairedWith = broken; return "repaired"; },
+    { onProblem: () => calls.push("problem") }
+  );
+  expect(got === "repaired" && repairedWith.join() === "page3" && calls.join() === "write,problem", "repair: only the broken section is rewritten — the whole paper isn't written again");
+  calls.length = 0;
+  const got2 = await writeWithRepair(
+    async (stage) => { calls.push(stage); if (stage === "write") throw failWith({ front: okFront, page2: okPage, page3: "{broken", page4: okBack }); return "full retry"; },
+    async () => { throw new Error("the rewrite failed too"); },
+    { onProblem: () => {}, onRepairFailed: () => calls.push("repair-failed") }
+  );
+  expect(got2 === "full retry" && calls.join() === "write,repair-failed,write-retry", "repair: if the rewrite fails, the whole paper is written once more (the last resort)");
+  calls.length = 0;
+  let repairCalled = false;
+  const got3 = await writeWithRepair(
+    async (stage) => { calls.push(stage); if (stage === "write") throw failWith(undefined); return "full retry"; },
+    async () => { repairCalled = true; return "no"; },
+    { onProblem: () => {} }
+  );
+  expect(got3 === "full retry" && !repairCalled, "repair: output that can't be split into sections goes straight to the full retry");
+  let refusalRuns = 0;
+  await writeWithRepair(async () => { refusalRuns++; throw new EditorialStageError("write: the model refused", []); }, async () => "no", { onProblem: () => {} }).catch(() => {});
+  expect(refusalRuns === 1, "repair: a refusal is neither repaired nor retried");
+}
 
 // "More this week" top-up (page 4's rail printed 65mm short, nineteenth run).
 {

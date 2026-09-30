@@ -5,7 +5,7 @@ import { BRAND, feedbackUrl, masthead, sourceLineFor, sourceLineForItems, window
 import { lookbackHours } from "../../ingest/config.js";
 import type { EditorialOptions, EditorialResult } from "../../lib/pipeline.js";
 import { candidatesFor, selectItems, X_POST_MIN_WORDS } from "./select.js";
-import { writePaper, writeWithRetry, type Draft, type DraftBrief, type DraftStory } from "./write.js";
+import { rewriteSections, writePaper, writeWithRepair, type Draft, type DraftBrief, type DraftStory } from "./write.js";
 import { applyGuards } from "./guards.js";
 import { factCheckDraft } from "./factcheck.js";
 import { findGaps, mergeRefill, promoteToDeepDive, promoteToFrontLead, refillDraft } from "./refill.js";
@@ -146,16 +146,30 @@ export async function buildAIPaper(reader: Reader, items: SourceItem[], opts: Ed
     // A thin X night: page 2 becomes honestly-labelled web stories (user decision, 2026-09-26).
     const xPage = selected.filter((i) => i.source === "x" && wordCount(i.text) >= X_POST_MIN_WORDS).length >= MIN_X_POSTS_FOR_X_PAGE;
 
-    // An unusable output (malformed or cut off) gets one more call; its raw
-    // output is kept for diagnosis.
+    // An unusable output (malformed or cut off): only its broken sections are
+    // rewritten when the rest is fine; otherwise (or if that fails) the whole
+    // paper gets one more call. Raw outputs are kept for diagnosis.
     const retries: Record<string, unknown>[] = [];
-    const { draft, usage: writeUsage, shapeIssues } = await writeWithRetry(
+    const { draft, usage: writeUsage, shapeIssues } = await writeWithRepair(
       (stage) => writePaper(reader, selected, { xPage, stage }),
-      (err) => {
-        usage.push(...err.partialUsage);
-        retries.push({ stage: "write-retry", error: err.message });
-        debug.firstWriteFailure = { error: err.message, ...(err.debug as object | undefined) };
-        console.warn(`write: output unusable (${err.message}) — retrying once`);
+      async (_err, broken, root) => {
+        console.warn(`write: ${broken.join(" and ")} unusable — rewriting only ${broken.length > 1 ? "those sections" : "that section"}`);
+        retries.push({ stage: "write-repair", sections: broken });
+        return rewriteSections(reader, selected, { xPage }, root, broken);
+      },
+      {
+        onProblem: (err) => {
+          usage.push(...err.partialUsage);
+          retries.push({ stage: "write-problem", error: err.message });
+          debug.firstWriteFailure = { error: err.message, ...(err.debug as object | undefined) };
+          console.warn(`write: output unusable (${err.message})`);
+        },
+        onRepairFailed: (err) => {
+          if (err instanceof EditorialStageError) usage.push(...err.partialUsage);
+          retries.push({ stage: "write-repair-failed", error: String(err) });
+          debug.repairFailure = { error: String(err), ...((err as { debug?: object }).debug ?? {}) };
+          console.warn(`write: section rewrite failed (${String(err)}) — writing the whole paper once more`);
+        },
       }
     );
     usage.push(writeUsage);
