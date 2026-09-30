@@ -269,6 +269,7 @@ export interface Choice {
   reason: string;
   raw?: string; // what the editor wrote, when it wasn't a candidate id (kept for diagnosis)
   weak?: boolean; // the editor would prefer a better picture (a logo, a generic graphic, none)
+  missing?: boolean; // the editor's answer left this slot out
 }
 
 /** Reads the candidate the editor named for a slot. It should be the exact id
@@ -296,7 +297,7 @@ export function choicesFrom(input: unknown, candidates: Map<string, Candidate[]>
     const written = typeof c?.candidate === "string" ? c.candidate : "none";
     const id = candidateId(slot, written, list);
     const reason = typeof c?.reason === "string" ? c.reason : c ? "" : "no answer for this slot — left without a picture";
-    out.push({ slot, candidate: id, reason, ...(c?.weak === true ? { weak: true } : {}), ...(!id && !/^\s*none\b/i.test(written) ? { raw: written.slice(0, 80) } : {}) });
+    out.push({ slot, candidate: id, reason, ...(c ? {} : { missing: true }), ...(c?.weak === true ? { weak: true } : {}), ...(c && !id && !/^\s*none\b/i.test(written) ? { raw: written.slice(0, 80) } : {}) });
   }
   return out;
 }
@@ -431,6 +432,22 @@ export async function pictureDesk(paper: Paper, byId: Map<string, SourceItem>, i
         const r = await deps.judgePage(n, pageSlots, candidates, engine);
         usage.push(r.usage);
         for (const c of r.choices) choices.set(c.slot, c);
+        // Stories its answer left out are asked about again, once (user decision,
+        // 2026-10-01: the twenty-second run's anchor and a feed story went
+        // without pictures only because the answer skipped them).
+        const skipped = pageSlots.filter((s) => choices.get(s.key)?.missing);
+        if (skipped.length) {
+          try {
+            const again = await deps.judgePage(n, skipped, candidates, engine);
+            usage.push(again.usage);
+            for (const c of again.choices) choices.set(c.slot, c);
+            audit.push({ stage: "picture-desk", action: "re-asked", round, page: n, slots: skipped.map((s) => s.key), answered: again.choices.filter((c) => !c.missing).length });
+          } catch (err) {
+            const u = (err as { usage?: ApiCallUsage }).usage;
+            if (u) usage.push(u);
+            audit.push({ stage: "picture-desk", action: "re-ask-failed", round, page: n, slots: skipped.map((s) => s.key), detail: String(err) });
+          }
+        }
       } catch (err) {
         const u = (err as { usage?: ApiCallUsage }).usage;
         if (u) usage.push(u);

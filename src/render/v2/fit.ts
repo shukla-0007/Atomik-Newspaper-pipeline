@@ -272,7 +272,7 @@ function actor(module: string, s: PageState) {
   };
 }
 
-async function shrinkStoryList(stories: StoryBlock[], min: number, act: ReturnType<typeof actor>, overflowsWithout: (i: number) => Promise<boolean>): Promise<boolean> {
+export async function shrinkStoryList(stories: StoryBlock[], min: number, act: ReturnType<typeof actor>, overflowsWithout: (i: number) => Promise<boolean>): Promise<boolean> {
   const last = stories[stories.length - 1];
   if (!last) return false;
   const cut = trimLastSentence(last, 1);
@@ -288,6 +288,16 @@ async function shrinkStoryList(stories: StoryBlock[], min: number, act: ReturnTy
   // the rest fit goes first — the paper keeps its pictures, and its top stories.
   for (let i = stories.length - 1; i >= Math.floor(stories.length / 2); i--) {
     if (!stories[i].image && !(await overflowsWithout(i))) {
+      const [gone] = stories.splice(i, 1);
+      return act("drop-item", gone.headline, wordCount([gone.headline, ...gone.paragraphs].join(" ")), 1);
+    }
+  }
+  // A page over by several stories (user decision, 2026-10-01 — the
+  // twenty-second run dropped five pictured page-2 stories and kept
+  // unpictured ones): the latest lower-ranked story without a picture goes
+  // even if it alone isn't enough; pictured stories go last.
+  for (let i = stories.length - 1; i >= Math.floor(stories.length / 2); i--) {
+    if (!stories[i].image) {
       const [gone] = stories.splice(i, 1);
       return act("drop-item", gone.headline, wordCount([gone.headline, ...gone.paragraphs].join(" ")), 1);
     }

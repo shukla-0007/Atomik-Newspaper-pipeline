@@ -10,6 +10,7 @@ import { judgeImage, pageImageFrom, placeImages, samePicture, withoutImageData, 
 import { stripHtml } from "../src/lib/text.js";
 import { LayoutEngine } from "../src/render/v2/render.js";
 import { figure } from "../src/render/v2/front.js";
+import { shrinkStoryList } from "../src/render/v2/fit.js";
 import { stylesheet } from "../src/render/v2/styles.js";
 
 let failures = 0;
@@ -145,6 +146,30 @@ expect(many.page2.stories.map(src).join() === "m1,m2,m3,m4,m5", "every inside-pa
 
 const saved = withoutImageData(p);
 expect(saved.front.lead.image?.src === "https://img.test/lead.jpg" && p.front.lead.image?.src?.startsWith("data:") === true, "saved papers keep each picture's address, not its data; the paper being printed is untouched");
+
+// --- The fit keeps pictured stories (user decisions, 2026-10-01) ---
+{
+  const story = (h: string, pic: boolean): StoryBlock => ({ headline: h, paragraphs: ["One sentence only."], sourceIds: [h], ...(pic ? { image: { src: "data:x", alt: h } } : {}) });
+  const dropped: string[] = [];
+  const act = ((action: string, detail: string) => (dropped.push(`${action}:${detail}`), true)) as Parameters<typeof shrinkStoryList>[2];
+  // Over by several stories: no single removal is enough.
+  const page = ["A", "B", "C", "D", "E", "F"].map((h, i) => story(h, [true, false, true, false, true, true][i]));
+  const never = async () => true;
+  await shrinkStoryList(page, 1, act, never);
+  await shrinkStoryList(page, 1, act, never);
+  expect(dropped.join() === "drop-item:D,drop-item:F", "a page over by several: the lower-ranked story without a picture goes first (D), pictured stories only after (F) — the twenty-second run dropped five pictured stories");
+  expect(page.map((s) => s.headline).join() === "A,B,C,E" && page.find((s) => s.headline === "B") !== undefined, "the top half is protected: an unpictured top story (B) stays");
+  // Over by one: an unpictured lower story whose removal is enough goes.
+  dropped.length = 0;
+  const page2 = ["A", "B", "C", "D"].map((h, i) => story(h, [true, true, false, true][i]));
+  await shrinkStoryList(page2, 1, act, async (i) => i !== 2);
+  expect(dropped.join() === "drop-item:C", "over by one: the unpictured lower story whose removal fits goes");
+  // At the floor, only then a picture.
+  dropped.length = 0;
+  const floor = [story("Only", true)];
+  await shrinkStoryList(floor, 1, act, never);
+  expect(dropped.join() === "drop-item:Only: image" && floor.length === 1 && !floor[0].image, "at the floor the story stays and only its picture goes");
+}
 
 // --- Rendering: colour, credited ---
 const fig = figure({ src: "data:image/jpeg;base64,x", alt: "A", credit: "Wired" });

@@ -157,6 +157,19 @@ expect(searched.includes("anchor") && searched.includes("p2-story-1"), "second r
 expect(rounds.includes("1:anchor") && rounds.includes("2:p2-story-1"), "and looked at again — only those slots, one call per page");
 expect(srcOf(p3.front.anchor).includes("other-test-anchor") && r3.audit.some((a) => a.slot === "anchor" && a.action === "chosen"), "the anchor gets the photo found in the second round instead of the logo");
 
+// Skipped stories are asked about again (the twenty-second run's anchor and a feed story went without pictures only because the answer left them out).
+const asked: string[] = [];
+const skipsAnchorOnce: DeskDeps["judgePage"] = async (page, slots, candidates) => {
+  asked.push(slots.map((s) => s.key).join("+"));
+  const firstTime = asked.filter((a) => a.includes("anchor")).length === 1;
+  const choices = slots.filter((s) => !(s.key === "anchor" && firstTime && slots.length > 1)).map((s) => ({ slot: s.key, candidate: candidates.get(s.key)![0]?.id, reason: "ok" }));
+  return { choices: choicesFrom({ choices }, new Map(slots.map((s) => [s.key, candidates.get(s.key)!]))), usage: { stage: `pictures:judge:${page}`, model: "claude-sonnet-5-5", inputTokens: 1, outputTokens: 1, cacheCreationInputTokens: 0, cacheReadInputTokens: 0 } };
+};
+const p4 = paper();
+const r4 = await pictureDesk(p4, byId, own, engine, deps(skipsAnchorOnce));
+expect(asked.includes("anchor") && p4.front.anchor?.image !== undefined, "a story the editor's answer skipped is asked about again, alone, and gets its picture");
+expect(r4.audit.some((a) => a.action === "re-asked" && (a.slots as string[]).join() === "anchor" && a.answered === 1), "the re-ask is recorded in the audit");
+
 // The plan itself.
 const plan = pictureSlots(paper());
 expect(plan[0].key === "front-lead" && plan.filter((s) => s.big).length === 4 && plan.length === 11, "the plan: four big slots first (leads, deep dive), then every story in the paper (11 here)");
