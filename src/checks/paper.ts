@@ -1,4 +1,5 @@
 import type { CheckResult, FactCheckStats, SourceItem } from "../types/index.js";
+import { pictureCoverage, PICTURE_COVERAGE_TARGET } from "../lib/images.js";
 import type { Paper } from "../render/v2/types.js";
 import { SENSITIVE_PATTERNS } from "../lib/text.js";
 
@@ -92,6 +93,14 @@ export function runPaperChecks(p: Paper, render: RenderFacts, itemsById: Map<str
     name: "pages-filled",
     passed: holes.length === 0,
     detail: holes.length ? `modules with over ${UNDERFILL_LIMIT_MM}mm empty (summed over empty columns): ${holes.map((m) => `${m.module} ${Math.round(m.spareMm)}mm`).join(", ")}` : undefined,
+  });
+
+  // User decision, 2026-10-01: "if there are 20 stories, at least 15 should have a picture". Reported, never blocks a paper.
+  const cover = pictureCoverage(p);
+  results.push({
+    name: "picture-coverage",
+    passed: cover.share >= PICTURE_COVERAGE_TARGET,
+    detail: `${cover.withPicture} of ${cover.stories} printed stories have a picture (${Math.round(cover.share * 100)}%; target ${Math.round(PICTURE_COVERAGE_TARGET * 100)}%)`,
   });
 
   for (const [path, lead] of [["front.lead", p.front.lead], ["page2.lead", p.page2.lead], ["page3.lead", p.page3.lead], ["page4.deepDive", p.page4.deepDive]] as const) {

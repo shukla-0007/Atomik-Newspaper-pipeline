@@ -29,7 +29,13 @@ import { client, MODEL_HAIKU, usageFrom, wordCount } from "./shared.js";
 
 export const MODEL_PICTURE_JUDGE = "claude-sonnet-5-5";
 const MAX_CANDIDATES = 4;
-const MAX_SEARCHED_SLOTS = 10; // bounds the web-search bill: at most ~20 searches ($0.20) a paper
+// The web-search bill (user decision, 2026-10-01: "increase the web search to
+// 3 searches" and "at least 15 of 20 stories with a picture"): up to 3 searches
+// per story, for up to PICTURE_SEARCH_SLOTS stories a paper (default 24 —
+// in practice every story without a good picture). ~$0.05-0.07 per story searched.
+const SEARCHES_PER_SLOT = 3;
+const MAX_SEARCHED_SLOTS = Math.max(0, Math.floor(Number(process.env.PICTURE_SEARCH_SLOTS ?? 24)) || 0);
+const SLOTS_PER_EDITOR_CALL = 6; // ~24 thumbnails a call, so each judgment stays focused
 const UA = "AtomikNews/1.0 (https://atomikgrowth.com)"; // Wikimedia asks every API client to identify itself
 
 export type CandidateKind = "own" | "coverage" | "licensed" | "stock";
@@ -54,7 +60,7 @@ const KIND_LABEL: Record<CandidateKind, string> = {
 
 // ---- Step 2: where else to look (Haiku + web search) -------------------------
 
-const LEADS_SYSTEM = `You help a newspaper's picture desk. You get one news story. Use web search (once or twice) to find other news articles reporting this same story, then call report_leads once:
+const LEADS_SYSTEM = `You help a newspaper's picture desk. You get one news story. Use web search (up to three times — vary the query: the company or person, the product, the event) to find other news articles reporting this same story, preferably ones with a photo, then call report_leads once:
 - articles: up to 3 URLs from your search results of articles about this exact story (not the story's own link). None if nothing matches.
 - subject: a short Wikimedia Commons search phrase for the story's main photographable subject — a named person, company, product, building or place (e.g. "Jensen Huang", "Nvidia headquarters", "Tesla Cybercab"). Empty if there's no specific subject.
 - topic: 2-4 words for a stock photo of the story's general scene (e.g. "electric delivery trucks", "data center servers"). Empty if a stock photo would mislead.`;
@@ -103,7 +109,7 @@ async function findLeads(slot: PictureSlot, byId: Map<string, SourceItem>): Prom
     max_tokens: 1024,
     system: LEADS_SYSTEM,
     messages: [{ role: "user", content: brief }],
-    tools: [{ type: "web_search_20250305", name: "web_search", max_uses: 2 }, LEADS_TOOL],
+    tools: [{ type: "web_search_20250305", name: "web_search", max_uses: SEARCHES_PER_SLOT }, LEADS_TOOL],
     tool_choice: { type: "auto" },
   });
   return { leads: leadsFrom(response.content, items.map((i) => i.url ?? "")), usage: usageFrom(`pictures:search:${slot.key}`, MODEL_HAIKU, response) };
@@ -226,7 +232,8 @@ A picture must:
 - be fit for print: nothing graphic, gory or distressing.
 
 People: never identify anyone from their face. A picture of a named person is acceptable only if its source text names that person; otherwise treat the people in it as unidentified, and accept it only if the story doesn't depend on who they are.
-Prefer, in order: the story's own picture or another outlet's news photo of it; a licensed photo of the story's subject; a stock photo only when it plainly shows the story's general subject and nothing better fits. A stock photo must not show identifiable people (it would suggest they are part of the story).
+Prefer, in order: the story's own picture or another outlet's news photo of it; a licensed photo of the story's subject; a stock photo that plainly shows the story's topic (a data centre for a story about data centres, a delivery drone for one about drone delivery). A stock photo must never be something a reader could take for the story's own people, product or event, and must not show identifiable people.
+The paper aims for a picture on most stories (at least three in four), so when a candidate is relevant and printable, choose it rather than "none" — but never at the cost of the rules above.
 Give a short reason for every choice, including "none". Set weak to true when your pick is only a logo, a generic graphic or a poor fit — or when you chose none — and a real photo of the story's subject would serve the reader better; the desk will then look further.`;
 
 const CHOOSE_TOOL: Anthropic.Tool = {
@@ -414,9 +421,11 @@ export async function pictureDesk(paper: Paper, byId: Map<string, SourceItem>, i
 
   // Step 4: the picture editor, one call per page (at most ~20 thumbnails each).
   const choices = new Map<string, Choice>();
-  const failedPages = new Set<string>();
+  const failedSlots = new Set<string>(); // slots whose editor call failed: their own pictures only
   const judge = async (subset: PictureSlot[], round: number) => {
-    const pages = ["1", "2", "3", "4"].map((n) => ({ n, slots: subset.filter((s) => PAGE_OF[s.group] === n && candidates.get(s.key)!.length > 0) })).filter((p) => p.slots.length);
+    const pages = ["1", "2", "3", "4"]
+      .map((n) => ({ n, slots: subset.filter((s) => PAGE_OF[s.group] === n && candidates.get(s.key)!.length > 0) }))
+      .flatMap(({ n, slots: all }) => Array.from({ length: Math.ceil(all.length / SLOTS_PER_EDITOR_CALL) }, (_, i) => ({ n, slots: all.slice(i * SLOTS_PER_EDITOR_CALL, (i + 1) * SLOTS_PER_EDITOR_CALL) })));
     await mapLimited(pages, 4, async ({ n, slots: pageSlots }) => {
       try {
         const r = await deps.judgePage(n, pageSlots, candidates, engine);
@@ -426,7 +435,7 @@ export async function pictureDesk(paper: Paper, byId: Map<string, SourceItem>, i
         const u = (err as { usage?: ApiCallUsage }).usage;
         if (u) usage.push(u);
         // A failed second look keeps the first round's choices.
-        if (round === 1) failedPages.add(n);
+        if (round === 1) for (const s of pageSlots) failedSlots.add(s.key);
         audit.push({ stage: "picture-desk", action: "judge-failed", round, page: n, detail: String(err), fallback: round === 1 ? "the stories' own pictures" : "the first round's choices" });
       }
     });
@@ -442,7 +451,7 @@ export async function pictureDesk(paper: Paper, byId: Map<string, SourceItem>, i
   // it never looked past): where the editor picked nothing or flagged its pick
   // as weak (a logo, a generic graphic), search too and let it look again.
   const retry = slots
-    .filter((s) => !failedPages.has(PAGE_OF[s.group]) && searchable(s) && (() => { const c = choices.get(s.key); return !c?.candidate || c.weak === true; })())
+    .filter((s) => !failedSlots.has(s.key) && searchable(s) && (() => { const c = choices.get(s.key); return !c?.candidate || c.weak === true; })())
     .slice(0, Math.max(0, MAX_SEARCHED_SLOTS - searched.size));
   const gained: PictureSlot[] = [];
   await mapLimited(retry, 4, async (slot) => {
@@ -460,8 +469,8 @@ export async function pictureDesk(paper: Paper, byId: Map<string, SourceItem>, i
     if ((count[slot.group] ?? 0) >= GROUP_MAX[slot.group]) continue;
     const list = candidates.get(slot.key)!;
     const choice = choices.get(slot.key);
-    const chosen = failedPages.has(PAGE_OF[slot.group]) ? list.find((c) => c.kind === "own") : list.find((c) => c.id === choice?.candidate);
-    if (choice || failedPages.has(PAGE_OF[slot.group])) {
+    const chosen = failedSlots.has(slot.key) ? list.find((c) => c.kind === "own") : list.find((c) => c.id === choice?.candidate);
+    if (choice || failedSlots.has(slot.key)) {
       audit.push({ stage: "picture-desk", action: chosen ? "chosen" : "none", slot: slot.key, headline: slot.story.headline, candidates: list.map((c) => `${c.id} ${c.kind} ${c.img.credit}`), chosen: chosen ? `${chosen.kind}: ${chosen.img.credit} ${chosen.img.sourceUrl}` : undefined, reason: choice?.reason, ...(choice?.weak ? { weak: true } : {}), ...(choice?.raw ? { editorWrote: choice.raw } : {}) });
     }
     if (!chosen || isRepeat(chosen.img, used)) continue;

@@ -31,7 +31,20 @@ const expect = (ok: boolean, what: string) => {
 };
 const failed = (p: Paper, render = cleanRender) => runPaperChecks(p, render, byId).filter((r) => !r.passed && !r.skipped).map((r) => r.name);
 
-expect(failed(good).length === 0, `a clean paper passes every check (failed: ${failed(good).join(", ") || "none"})`);
+// picture-coverage is a report (this fixture has no pictures); it has its own tests below.
+const failedButCoverage = (p: Paper) => failed(p).filter((n) => n !== "picture-coverage");
+expect(failedButCoverage(good).length === 0, `a clean paper passes every check (failed: ${failedButCoverage(good).join(", ") || "none"})`);
+{
+  const cov = (p: Paper) => runPaperChecks(p, cleanRender, byId).find((r) => r.name === "picture-coverage")!;
+  const bare = cov(good);
+  expect(!bare.passed && /^0 of \d+ printed stories have a picture/.test(bare.detail ?? ""), `picture coverage is reported: "${bare.detail}"`);
+  const pictured = structuredClone(good);
+  for (const s of [pictured.front.lead, ...pictured.front.feed, pictured.front.anchor, pictured.page2.lead, ...pictured.page2.stories, pictured.page3.lead, ...pictured.page3.stories, pictured.page4.deepDive, ...(pictured.page4.stories ?? [])]) {
+    if (s) s.image = { src: "data:image/jpeg;base64,x", alt: "" };
+  }
+  expect(cov(pictured).passed, `every story pictured: coverage passes ("${cov(pictured).detail}")`);
+  expect(criticalFailure(runPaperChecks(good, cleanRender, byId)) === undefined, "low picture coverage never fails a paper (not a critical check)");
+}
 
 const broken: Paper = structuredClone(good);
 broken.page3.stories = [

@@ -119,7 +119,7 @@ const src = (s: StoryBlock | undefined) => s?.image?.sourceUrl?.replace(/^https:
 expect(src(p.front.lead) === "lead" && src(p.front.anchor) === "small", "a lead takes the first of its items with a picture big enough (a 600px one goes to the anchor instead)");
 expect(src(p.page4.deepDive) === "deep", "the deep dive: from any of its items");
 expect(p.front.feed.map(src).join() === "f1,f2," , "every feed story with a picture gets it (up to 3; user decision 2026-10-01: about 15-18 pictures)");
-expect(p.page2.stories.map(src).join() === "s1,,s3,s4", "up to three stories on each inside page, the highest-ranked with a picture");
+expect(p.page2.stories.map(src).join() === "s1,,s3,s4", "each inside-page story with a picture gets it");
 expect(src(p.page3.lead) === "p3" && p.page3.stories.map(src).join() === ",t2,t3", "a picture is never printed twice (T1 shares the lead's item, so it gets none)");
 expect(p.page2.lead.image === undefined && notes.length === 11, "a story whose items have no picture gets none; 11 pictures in all here");
 expect(p.front.lead.image?.alt === "Lead" && p.front.lead.image?.credit === "Outlet lead" && p.front.lead.image?.src?.startsWith("data:") === true, "each carries its credit, alt text and embedded data");
@@ -141,7 +141,7 @@ const many = paper();
 many.page2.stories = ["m1", "m2", "m3", "m4", "m5"].map((id) => st(id.toUpperCase(), [id]));
 const manyImages = new Map(["m1", "m2", "m3", "m4", "m5"].map((id) => [id, img(id)]));
 placeImages(many, manyImages);
-expect(many.page2.stories.map(src).join() === "m1,m2,m3,,", "at most three pictures on an inside page's stories, the highest-ranked");
+expect(many.page2.stories.map(src).join() === "m1,m2,m3,m4,m5", "every inside-page story with a picture gets it (user decision, 2026-10-01: at least 15 of 20 stories)");
 
 const saved = withoutImageData(p);
 expect(saved.front.lead.image?.src === "https://img.test/lead.jpg" && p.front.lead.image?.src?.startsWith("data:") === true, "saved papers keep each picture's address, not its data; the paper being printed is untouched");

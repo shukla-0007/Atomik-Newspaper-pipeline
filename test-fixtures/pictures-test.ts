@@ -7,7 +7,7 @@ import type { SourceItem } from "../src/types/index.js";
 import type { Paper, StoryBlock } from "../src/render/v2/types.js";
 import type { LayoutEngine } from "../src/render/v2/render.js";
 import type { PrintImage, PictureSlot } from "../src/lib/images.js";
-import { GROUP_MAX, pictureSlots } from "../src/lib/images.js";
+import { pictureSlots } from "../src/lib/images.js";
 import { choicesFrom, leadsFrom, parseCommons, parsePexels, parsePixabay, pictureDesk, type Candidate, type DeskDeps } from "../src/editorial/v2/pictures.js";
 import { costForCall } from "../src/lib/usage.js";
 
@@ -118,11 +118,11 @@ expect(searched.sort().join() === "deep-dive,feed-1,feed-2,front-lead,p2-lead,p3
 expect(!searched.includes("anchor") && !searched.includes("p2-story-1"), "a small slot with its own picture isn't searched (no search bill)");
 expect(srcOf(p1.front.lead) === "https://img.test/lead.jpg" && srcOf(p1.front.feed[0]).includes("other-test-feed-1"), "the editor's choices are placed: the lead's own picture, another outlet's picture for a feed story");
 expect(p1.front.feed[1].image === undefined && p1.page2.lead.image === undefined, "\"none\" means no picture, even when candidates exist");
-expect(p1.page2.stories.filter((s) => s.image).length === GROUP_MAX["p2-stories"], "no more than three pictures on page 2's stories, even when four were approved");
+expect(p1.page2.stories.filter((s) => s.image).length === 4, "every approved page-2 story gets its picture (user decision, 2026-10-01: at least 15 of 20 stories)");
 expect(p1.page3.lead.image !== undefined && judged.sort().join() === "1,2,3,4", "one editor call per page");
 expect(r1.usage.filter((u) => u.stage.startsWith("pictures:search")).length === 6 && r1.usage.filter((u) => u.stage.startsWith("pictures:judge")).length === 4, "every call's usage is reported (6 searches, 4 editor calls)");
 console.log("    placed:", r1.placed.join(" · "));
-expect(r1.audit.some((a) => a.action === "none" && a.slot === "feed-2" && a.reason === "test") && r1.placed.length === 8, "the audit records each decision and its reason; 8 pictures placed (lead, feed 1, anchor, three page-2 stories, page-3 lead, deep dive)");
+expect(r1.audit.some((a) => a.action === "none" && a.slot === "feed-2" && a.reason === "test") && r1.placed.length === 9, "the audit records each decision and its reason; 9 pictures placed (lead, feed 1, anchor, four page-2 stories, page-3 lead, deep dive)");
 
 // A page whose editor call fails keeps its stories' own pictures (never an unchecked found one).
 const failPage2: DeskDeps["judgePage"] = async (page, slots, candidates) => {
@@ -159,7 +159,7 @@ expect(srcOf(p3.front.anchor).includes("other-test-anchor") && r3.audit.some((a)
 
 // The plan itself.
 const plan = pictureSlots(paper());
-expect(plan[0].key === "front-lead" && plan.filter((s) => s.big).length === 4 && Object.values(GROUP_MAX).reduce((a, b) => a + b, 0) === 16, "the plan: four big slots first (leads, deep dive); at most 16 pictures a paper");
+expect(plan[0].key === "front-lead" && plan.filter((s) => s.big).length === 4 && plan.length === 11, "the plan: four big slots first (leads, deep dive), then every story in the paper (11 here)");
 
 console.log(failures ? `\n${failures} pictures test(s) FAILED` : "\nall pictures tests passed");
 if (failures) process.exitCode = 1;

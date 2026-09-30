@@ -49,6 +49,9 @@ const CONCURRENCY = 8; // 16 lost 46 of ~110 downloads to sites throttling burst
 const UA = "Mozilla/5.0 (compatible; AtomikNews/1.0; +https://atomik-newspaper-links-deploy.pages.dev)";
 
 const LOGO_LIKE = /(logo|favicon|avatar|placeholder|default[-_]?(image|og|share)|sprite|icon|blank|spacer)/i;
+// Link cards a site generates from the page's text — a title on a plain
+// background, not a picture (GitHub's printed as a page-3 lead, 2026-10-01).
+const AUTO_CARD = /^https?:\/\/(opengraph\.githubassets\.com|og\.(vercel|image)\.)/i;
 // Pages whose preview image is the site's own branding, not the story's.
 const NO_PAGE_IMAGE = /(^|\.)(x\.com|twitter\.com|youtube\.com|youtu\.be|news\.ycombinator\.com|techmeme\.com)$/i;
 const AGGREGATORS = /^(hacker news|techmeme)$/i;
@@ -59,6 +62,7 @@ type Verdict = { ok: true; image: PrintImage } | { ok: false; why: string };
 /** Whether a prepared picture is good enough to print, and why not. Exported for tests. */
 export function judgeImage(p: Pick<PreparedImage, "width" | "height" | "flatShare">, url: string): string | undefined {
   if (LOGO_LIKE.test(safePath(url))) return "looks like a logo or placeholder";
+  if (AUTO_CARD.test(url)) return "an auto-generated link card (text, not a picture)";
   if (p.width < MIN_WIDTH_PX || p.height < MIN_HEIGHT_PX) return `too small (${p.width}x${p.height})`;
   const ratio = p.width / p.height;
   if (ratio < ASPECT.min || ratio > ASPECT.max) return `wrong shape (${p.width}x${p.height})`;
@@ -227,11 +231,12 @@ function storyBlocks(p: Paper): StoryBlock[] {
   return [p.front.lead, ...p.front.feed, ...(p.front.anchor ? [p.front.anchor] : []), p.page2.lead, ...p.page2.stories, p.page3.lead, ...p.page3.stories, p.page4.deepDive, ...(p.page4.stories ?? [])];
 }
 
-// Where pictures go (user decision, 2026-10-01: about 15-18 per paper, in
-// the current design): each lead and the deep dive, the anchor, all three
-// "Today in your feed" stories, three stories on each of pages 2-3 and two on
-// page 4 — at most 16. Stories are offered highest-ranked first, and only the
-// first few of each page (the fit step drops stories from the end).
+// Where pictures go. User decisions, 2026-10-01: first "about 15-18 per
+// paper"; then "if there are 20 stories, at least 15 should have a picture" —
+// so EVERY story is a slot: each lead and the deep dive, the anchor, the feed
+// stories and all stories on pages 2-4. The fit step then drops whole
+// low-ranked stories rather than pictures (fit.ts), so most printed stories
+// keep theirs; the picture-coverage check reports the share.
 export interface PictureSlot {
   key: string; // e.g. "p2-story-1"
   story: StoryBlock;
@@ -239,7 +244,8 @@ export interface PictureSlot {
   group: string;
   where: string; // for logs and the picture desk, e.g. "page 2 story"
 }
-export const GROUP_MAX: Record<string, number> = { "front-lead": 1, "deep-dive": 1, "p2-lead": 1, "p3-lead": 1, anchor: 1, feed: 3, "p2-stories": 3, "p3-stories": 3, "p4-stories": 2 };
+export const GROUP_MAX: Record<string, number> = { "front-lead": 1, "deep-dive": 1, "p2-lead": 1, "p3-lead": 1, anchor: 1, feed: 3, "p2-stories": 12, "p3-stories": 12, "p4-stories": 6 };
+export const PICTURE_COVERAGE_TARGET = 0.75; // 15 of 20 stories
 
 export function pictureSlots(p: Paper): PictureSlot[] {
   const slots: PictureSlot[] = [];
@@ -252,10 +258,18 @@ export function pictureSlots(p: Paper): PictureSlot[] {
   add(p.page3.lead, "p3-lead", true, "p3-lead", "page 3 lead");
   add(p.front.anchor, "anchor", false, "anchor", "anchor");
   p.front.feed.forEach((s, i) => add(s, `feed-${i + 1}`, false, "feed", "feed story"));
-  p.page2.stories.slice(0, 5).forEach((s, i) => add(s, `p2-story-${i + 1}`, false, "p2-stories", "page 2 story"));
-  p.page3.stories.slice(0, 5).forEach((s, i) => add(s, `p3-story-${i + 1}`, false, "p3-stories", "page 3 story"));
-  (p.page4.stories ?? []).slice(0, 4).forEach((s, i) => add(s, `p4-story-${i + 1}`, false, "p4-stories", "page 4 story"));
+  p.page2.stories.slice(0, GROUP_MAX["p2-stories"]).forEach((s, i) => add(s, `p2-story-${i + 1}`, false, "p2-stories", "page 2 story"));
+  p.page3.stories.slice(0, GROUP_MAX["p3-stories"]).forEach((s, i) => add(s, `p3-story-${i + 1}`, false, "p3-stories", "page 3 story"));
+  (p.page4.stories ?? []).slice(0, GROUP_MAX["p4-stories"]).forEach((s, i) => add(s, `p4-story-${i + 1}`, false, "p4-stories", "page 4 story"));
   return slots;
+}
+
+/** How many of the paper's printed stories carry a picture (leads, the deep
+ *  dive, the anchor, feed and page stories; briefs and quick hits aren't stories). */
+export function pictureCoverage(p: Paper): { withPicture: number; stories: number; share: number } {
+  const stories = storyBlocks(p).filter((s) => s.paragraphs.length > 0);
+  const withPicture = stories.filter((s) => s.image?.src).length;
+  return { withPicture, stories: stories.length, share: stories.length ? withPicture / stories.length : 0 };
 }
 
 /** Whether a picture repeats one already used — by address, or the same

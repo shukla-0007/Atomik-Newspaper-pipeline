@@ -111,16 +111,19 @@ function shrinkModule(module: string, s: State): boolean {
       if (p.variant === "banner" && p.adSlot && p.inBrief.length > 0) {
         return dropLast(p.inBrief, 0, (b) => `in brief: ${b.lead}`, (b) => wordCount(`${b.lead} ${b.text}`));
       }
-      // Lowest-ranked story first: trim its prose, then its image, then the story itself.
+      // Lowest-ranked story first: trim its prose, then drop the story; a
+      // picture goes only when the floor is reached (user decision,
+      // 2026-10-01: at least 15 of 20 printed stories carry a picture).
       const last = p.feed[p.feed.length - 1];
       if (!last) return false;
       const cut = trimLastSentence(last, 1);
       if (cut !== null) return act("trim-sentence", `${last.headline}: ${cut}`, wordCount(cut));
+      if (p.feed.length > MIN_ITEMS.feed) return dropLast(p.feed, MIN_ITEMS.feed, (st) => st.headline, storyWords);
       if (last.image) {
         delete last.image;
         return act("drop-item", `${last.headline}: image`);
       }
-      return dropLast(p.feed, MIN_ITEMS.feed, (st) => st.headline, storyWords);
+      return false;
     }
     case "wire":
       return dropLast(p.wire, MIN_ITEMS.wire, (w) => w.company, (w) => wordCount(`${w.company} ${w.note}`));
@@ -274,11 +277,21 @@ async function shrinkStoryList(stories: StoryBlock[], min: number, act: ReturnTy
   if (!last) return false;
   const cut = trimLastSentence(last, 1);
   if (cut !== null) return act("trim-sentence", `${last.headline}: ${cut}`, wordCount(cut));
-  if (last.image) {
+  // Stories go before pictures (user decision, 2026-10-01: at least 15 of 20
+  // printed stories carry a picture); a picture goes only at the floor.
+  if (stories.length <= min) {
+    if (!last.image) return false;
     delete last.image;
     return act("drop-item", `${last.headline}: image`);
   }
-  if (stories.length <= min) return false;
+  // Among the lower-ranked half, a story WITHOUT a picture whose removal lets
+  // the rest fit goes first — the paper keeps its pictures, and its top stories.
+  for (let i = stories.length - 1; i >= Math.floor(stories.length / 2); i--) {
+    if (!stories[i].image && !(await overflowsWithout(i))) {
+      const [gone] = stories.splice(i, 1);
+      return act("drop-item", gone.headline, wordCount([gone.headline, ...gone.paragraphs].join(" ")), 1);
+    }
+  }
   // A story never splits across columns, so the last one isn't always the one
   // to drop: a short story can fit a gap that a longer one can't. Drop the
   // latest story whose removal lets the rest fit; failing that, the last.
