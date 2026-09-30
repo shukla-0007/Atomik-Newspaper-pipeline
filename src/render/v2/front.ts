@@ -186,11 +186,12 @@ export async function frontPageHtml(p: FrontPage, layout: LayoutOptions = {}): P
       <main class="main${p.wire.length ? "" : " no-wire lead-first"}">
         ${p.wire.length ? wireModule(p) : ""}
         ${await leadModule(p, { withHeadline: false })}
-        ${feedModule(p, true)}
+        ${feedModule(p, Boolean(p.adSlot))}
       </main>
+      <!-- No ad tonight: In brief moves from under the feed into the ad's corner (it printed empty, 2026-10-01); the feed keeps its space for pictures. -->
       <div class="band band-banner">
         ${p.anchor ? await anchorModule(p.anchor, !p.masthead.linksUrl) : "<div></div>"}
-        ${p.adSlot ? await adSlotModule(p.adSlot, !p.masthead.linksUrl) : "<div></div>"}
+        ${p.adSlot ? await adSlotModule(p.adSlot, !p.masthead.linksUrl) : inBriefModule(p.inBrief)}
       </div>
       ${footer}
     </section>`;
@@ -206,7 +207,7 @@ export async function frontPageHtml(p: FrontPage, layout: LayoutOptions = {}): P
     </main>
     <div class="band band-classic">
       ${p.anchor ? await anchorModule(p.anchor, !p.masthead.linksUrl) : "<div></div>"}
-      ${p.shortVersion ? shortVersionModule(p.shortVersion) : "<div></div>"}
+      ${p.shortVersion ? shortVersionModule(p.shortVersion) : p.adSlot ? await adSlotModule(p.adSlot, !p.masthead.linksUrl) : "<div></div>"}
       ${inBriefModule(p.inBrief)}
     </div>
     ${footer}

@@ -55,6 +55,21 @@ expect(ch.find((c) => c.slot === "front-lead")?.candidate === "front-lead:b", "a
 expect(ch.find((c) => c.slot === "anchor")?.candidate === undefined, "a candidate from another slot is refused (no picture)");
 expect(ch.find((c) => c.slot === "feed-1")?.candidate === undefined && /no answer/.test(ch.find((c) => c.slot === "feed-1")!.reason), "a slot the editor skipped gets no picture, and says why");
 
+// The nineteenth run: page-2 answers approved pictures in their reasons but placed none (the id didn't match).
+const c4 = new Map([["p2-story-2", [cand("p2-story-2:a"), cand("p2-story-2:b")]], ["p2-story-5", [cand("p2-story-5:a")]], ["p2-story-3", [cand("p2-story-3:a")]], ["p2-story-4", [cand("p2-story-4:a")]]]);
+const loose = choicesFrom({ choices: [
+  { slot: "p2-story-2", candidate: "Candidate p2-story-2:b (own source)", reason: "relevant and clear" },
+  { slot: "p2-story-5", candidate: "a", reason: "named in its source" },
+  { slot: "p2-story-3", candidate: "none — text-heavy", reason: "a title card" },
+  { slot: "p2-story-4", candidate: "the second one", reason: "?" },
+] }, c4);
+const pick = (s: string) => loose.find((c) => c.slot === s)!;
+expect(pick("p2-story-2").candidate === "p2-story-2:b", "an id inside longer text is read");
+expect(pick("p2-story-5").candidate === "p2-story-5:a", "a bare letter is read as that slot's candidate");
+expect(pick("p2-story-3").candidate === undefined && pick("p2-story-3").raw === undefined, '"none" with an explanation is none (and not flagged)');
+expect(pick("p2-story-4").candidate === undefined && pick("p2-story-4").raw === "the second one", "anything else is no picture, and what the editor wrote is kept for diagnosis");
+expect(choicesFrom({ choices: [{ slot: "p2-story-2", candidate: "p2-story-2:ab", reason: "" }] }, c4)[0].candidate === undefined, "a longer id isn't mistaken for a shorter one");
+
 // --- Cost: web searches are billed per search ---
 expect(Math.abs(costForCall({ stage: "s", model: "claude-haiku-4-5", inputTokens: 0, outputTokens: 0, cacheCreationInputTokens: 0, cacheReadInputTokens: 0, webSearches: 3 }) - 0.03) < 1e-9, "each web search adds $0.01 to the call's cost");
 
@@ -118,6 +133,29 @@ const p2 = paper();
 const r2 = await pictureDesk(p2, byId, own, engine, deps(failPage2));
 expect(p2.page2.lead.image === undefined && p2.page2.stories.filter((s) => s.image).every((s) => s.image!.sourceUrl.startsWith("https://img.test/")), "a failed page: only its stories' own pictures (the lead's found picture isn't used unchecked)");
 expect(r2.audit.some((a) => a.action === "judge-failed" && a.page === "2"), "the failure is recorded");
+
+// Round 2 (the nineteenth run's anchor printed a bare Google logo it never looked past):
+// a pick the editor flags as weak — or "none" on an unsearched slot — gets a search and a second look.
+searched.length = 0;
+const rounds: string[] = [];
+const flagAnchor: DeskDeps["judgePage"] = async (page, slots, candidates) => {
+  rounds.push(`${page}:${slots.map((s) => s.key).join("+")}`);
+  const choices = slots.map((s) => {
+    const list = candidates.get(s.key)!;
+    if (s.key === "anchor") {
+      const found = list.find((c) => c.kind !== "own"); // second look: the found photo
+      return found ? { slot: s.key, candidate: found.id, reason: "a real photo" } : { slot: s.key, candidate: list[0].id, weak: true, reason: "only a logo" };
+    }
+    if (s.key === "p2-story-1") return { slot: s.key, candidate: undefined, reason: "unrelated" };
+    return { slot: s.key, candidate: list[0]?.id, reason: "ok" };
+  });
+  return { choices, usage: { stage: `pictures:judge:${page}`, model: "claude-sonnet-5-5", inputTokens: 100, outputTokens: 10, cacheCreationInputTokens: 0, cacheReadInputTokens: 0 } };
+};
+const p3 = paper();
+const r3 = await pictureDesk(p3, byId, own, engine, deps(flagAnchor));
+expect(searched.includes("anchor") && searched.includes("p2-story-1"), "second round: the weak pick (a logo) and an unsearched \"none\" are searched");
+expect(rounds.includes("1:anchor") && rounds.includes("2:p2-story-1"), "and looked at again — only those slots, one call per page");
+expect(srcOf(p3.front.anchor).includes("other-test-anchor") && r3.audit.some((a) => a.slot === "anchor" && a.action === "chosen"), "the anchor gets the photo found in the second round instead of the logo");
 
 // The plan itself.
 const plan = pictureSlots(paper());

@@ -56,6 +56,14 @@ function briefList(label: string, items: BriefItem[]): string {
   return `<div class="label">${escapeHtml(label)}</div><div class="brief-list">${items.map(briefItem).join("")}</div>`;
 }
 
+// A short page lead with a picture (user decision, 2026-10-01): the picture
+// spans two columns and the text takes the third — in three columns, a
+// 45-word lead left two of them empty beside its picture (nineteenth run).
+export const SHORT_LEAD_WORDS = 90;
+function shortLead(s: StoryBlock): boolean {
+  return Boolean(s.image) && s.paragraphs.join(" ").split(/\s+/).filter(Boolean).length <= SHORT_LEAD_WORDS;
+}
+
 export async function sectionPageHtml(front: FrontPage, sp: SectionPage, pageNo: number, layout: InsideLayout = {}): Promise<string> {
   const lead = sp.lead;
   return `<section class="page inside section-page" data-page="${pageNo}"${knob(layout)}>
@@ -66,7 +74,11 @@ export async function sectionPageHtml(front: FrontPage, sp: SectionPage, pageNo:
           ${lead.kicker ? `<div class="kicker">${escapeHtml(lead.kicker)}</div>` : ""}
           <h2 class="headline">${escapeHtml(lead.headline)}</h2>
           ${lead.dek ? `<p class="dek">${escapeHtml(lead.dek)}</p>` : ""}
-          <div class="body" data-flow="section-lead-body">${figure(lead.image)}${paragraphs(lead.paragraphs)}</div>
+          ${
+            shortLead(lead)
+              ? `<div class="short-split">${figure(lead.image)}<div class="body" data-flow="section-lead-body">${paragraphs(lead.paragraphs)}</div></div>`
+              : `<div class="body" data-flow="section-lead-body">${figure(lead.image)}${paragraphs(lead.paragraphs)}</div>`
+          }
           ${await sourceRow(lead.source, lead.ref, !front.masthead.linksUrl)}
         </article>
       <aside class="inside-rail" data-module="rail">

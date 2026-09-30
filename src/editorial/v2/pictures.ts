@@ -227,7 +227,7 @@ A picture must:
 
 People: never identify anyone from their face. A picture of a named person is acceptable only if its source text names that person; otherwise treat the people in it as unidentified, and accept it only if the story doesn't depend on who they are.
 Prefer, in order: the story's own picture or another outlet's news photo of it; a licensed photo of the story's subject; a stock photo only when it plainly shows the story's general subject and nothing better fits. A stock photo must not show identifiable people (it would suggest they are part of the story).
-Give a short reason for every choice, including "none".`;
+Give a short reason for every choice, including "none". Set weak to true when your pick is only a logo, a generic graphic or a poor fit — or when you chose none — and a real photo of the story's subject would serve the reader better; the desk will then look further.`;
 
 const CHOOSE_TOOL: Anthropic.Tool = {
   name: "choose_pictures",
@@ -240,8 +240,13 @@ const CHOOSE_TOOL: Anthropic.Tool = {
         type: "array",
         items: {
           type: "object",
-          properties: { slot: { type: "string" }, candidate: { type: "string", description: 'the chosen candidate\'s id, or "none"' }, reason: { type: "string" } },
-          required: ["slot", "candidate", "reason"],
+          properties: {
+            slot: { type: "string" },
+            candidate: { type: "string", description: 'the chosen candidate\'s id, or "none"' },
+            weak: { type: "boolean", description: "true if your pick is only a logo, a generic graphic or a poor fit (or none) and a real photo of the story's subject would serve the reader better" },
+            reason: { type: "string" },
+          },
+          required: ["slot", "candidate", "weak", "reason"],
           additionalProperties: false,
         },
       },
@@ -255,18 +260,36 @@ export interface Choice {
   slot: string;
   candidate?: string; // undefined = none
   reason: string;
+  raw?: string; // what the editor wrote, when it wasn't a candidate id (kept for diagnosis)
+  weak?: boolean; // the editor would prefer a better picture (a logo, a generic graphic, none)
+}
+
+/** Reads the candidate the editor named for a slot. It should be the exact id
+ *  ("p2-story-2:a"), but on the nineteenth run (2026-10-01) every page-2 answer
+ *  whose reason approved a picture still placed none — the id didn't match.
+ *  Also accepted: the id inside longer text ("Candidate p2-story-2:a (own)")
+ *  or the bare letter ("a"). Anything else, or "none", is no picture. */
+function candidateId(slot: string, written: string, list: Candidate[]): string | undefined {
+  const w = written.trim();
+  if (!w || /^none\b/i.test(w)) return undefined;
+  if (list.some((c) => c.id === w)) return w;
+  const inside = list.find((c) => new RegExp(`(^|[^\\w-])${c.id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w-])`).test(w));
+  if (inside) return inside.id;
+  const letter = /^(?:candidate\s+)?([a-d])[).:]?$/i.exec(w)?.[1]?.toLowerCase();
+  return letter && list.some((c) => c.id === `${slot}:${letter}`) ? `${slot}:${letter}` : undefined;
 }
 
 /** Validates the editor's answer: one choice per known slot, a candidate that
  *  belongs to that slot, or none. A slot it skipped gets no picture. Exported for tests. */
 export function choicesFrom(input: unknown, candidates: Map<string, Candidate[]>): Choice[] {
-  const raw = Array.isArray((input as { choices?: unknown })?.choices) ? ((input as { choices: unknown[] }).choices as Partial<{ slot: unknown; candidate: unknown; reason: unknown }>[]) : [];
+  const raw = Array.isArray((input as { choices?: unknown })?.choices) ? ((input as { choices: unknown[] }).choices as Partial<{ slot: unknown; candidate: unknown; reason: unknown; weak: unknown }>[]) : [];
   const out: Choice[] = [];
   for (const [slot, list] of candidates) {
     const c = raw.find((r) => r.slot === slot);
-    const id = typeof c?.candidate === "string" ? c.candidate.trim() : "none";
+    const written = typeof c?.candidate === "string" ? c.candidate : "none";
+    const id = candidateId(slot, written, list);
     const reason = typeof c?.reason === "string" ? c.reason : c ? "" : "no answer for this slot — left without a picture";
-    out.push({ slot, candidate: list.some((x) => x.id === id) ? id : undefined, reason });
+    out.push({ slot, candidate: id, reason, ...(c?.weak === true ? { weak: true } : {}), ...(!id && !/^\s*none\b/i.test(written) ? { raw: written.slice(0, 80) } : {}) });
   }
   return out;
 }
@@ -352,10 +375,16 @@ export async function pictureDesk(paper: Paper, byId: Map<string, SourceItem>, i
   const audit: Record<string, unknown>[] = [];
   const slots = pictureSlots(paper);
   const candidates = new Map<string, Candidate[]>(slots.map((s) => [s.key, ownCandidates(s, images, byId)]));
+  const searched = new Set<string>();
+  const searchable = (s: PictureSlot) => !searched.has(s.key) && wordCount(s.story.paragraphs.join(" ")) >= 12;
+  const labelIds = (list: Candidate[], key: string) => {
+    list.splice(MAX_CANDIDATES);
+    list.forEach((c, i) => (c.id = `${key}:${String.fromCharCode(97 + i)}`));
+  };
 
-  // Step 2-3: look further where the story's own pictures fall short.
-  const needy = slots.filter((s) => (candidates.get(s.key)!.length === 0 || (s.big && candidates.get(s.key)!.length < 2)) && wordCount(s.story.paragraphs.join(" ")) >= 12).slice(0, MAX_SEARCHED_SLOTS);
-  await mapLimited(needy, 4, async (slot) => {
+  // Steps 2-3 for one slot: other coverage, a licensed photo of its subject, stock.
+  const search = async (slot: PictureSlot): Promise<number> => {
+    searched.add(slot.key);
     try {
       const { leads, usage: u } = await deps.findLeads(slot, byId);
       usage.push(u);
@@ -373,33 +402,54 @@ export async function pictureDesk(paper: Paper, byId: Map<string, SourceItem>, i
         }
       }
       const list = candidates.get(slot.key)!;
+      const before = list.length;
       for (const f of found) if (fitsSlot(f.img, slot) && !isRepeat(f.img, list.map((c) => c.img))) list.push({ id: "", ...f });
       audit.push({ stage: "picture-desk", action: "searched", slot: slot.key, headline: slot.story.headline, articles: leads.articles.length, subject: leads.subject, topic: leads.topic, found: found.length });
+      return list.length - before;
     } catch (err) {
       audit.push({ stage: "picture-desk", action: "search-failed", slot: slot.key, detail: String(err) });
+      return 0;
     }
-  });
-  for (const [key, list] of candidates) {
-    list.splice(MAX_CANDIDATES);
-    list.forEach((c, i) => (c.id = `${key}:${String.fromCharCode(97 + i)}`));
-  }
+  };
 
   // Step 4: the picture editor, one call per page (at most ~20 thumbnails each).
-  const pages = ["1", "2", "3", "4"].map((n) => ({ n, slots: slots.filter((s) => PAGE_OF[s.group] === n && candidates.get(s.key)!.length > 0) })).filter((p) => p.slots.length);
   const choices = new Map<string, Choice>();
   const failedPages = new Set<string>();
-  await mapLimited(pages, 4, async ({ n, slots: pageSlots }) => {
-    try {
-      const r = await deps.judgePage(n, pageSlots, candidates, engine);
-      usage.push(r.usage);
-      for (const c of r.choices) choices.set(c.slot, c);
-    } catch (err) {
-      const u = (err as { usage?: ApiCallUsage }).usage;
-      if (u) usage.push(u);
-      failedPages.add(n);
-      audit.push({ stage: "picture-desk", action: "judge-failed", page: n, detail: String(err), fallback: "the stories' own pictures" });
-    }
+  const judge = async (subset: PictureSlot[], round: number) => {
+    const pages = ["1", "2", "3", "4"].map((n) => ({ n, slots: subset.filter((s) => PAGE_OF[s.group] === n && candidates.get(s.key)!.length > 0) })).filter((p) => p.slots.length);
+    await mapLimited(pages, 4, async ({ n, slots: pageSlots }) => {
+      try {
+        const r = await deps.judgePage(n, pageSlots, candidates, engine);
+        usage.push(r.usage);
+        for (const c of r.choices) choices.set(c.slot, c);
+      } catch (err) {
+        const u = (err as { usage?: ApiCallUsage }).usage;
+        if (u) usage.push(u);
+        // A failed second look keeps the first round's choices.
+        if (round === 1) failedPages.add(n);
+        audit.push({ stage: "picture-desk", action: "judge-failed", round, page: n, detail: String(err), fallback: round === 1 ? "the stories' own pictures" : "the first round's choices" });
+      }
+    });
+  };
+
+  // Round 1: search where the story's own pictures fall short, then judge everything.
+  const needy = slots.filter((s) => (candidates.get(s.key)!.length === 0 || (s.big && candidates.get(s.key)!.length < 2)) && searchable(s)).slice(0, MAX_SEARCHED_SLOTS);
+  await mapLimited(needy, 4, async (slot) => void (await search(slot)));
+  for (const [key, list] of candidates) labelIds(list, key);
+  await judge(slots, 1);
+
+  // Round 2 (user decision, 2026-10-01 — the anchor printed a bare Google logo
+  // it never looked past): where the editor picked nothing or flagged its pick
+  // as weak (a logo, a generic graphic), search too and let it look again.
+  const retry = slots
+    .filter((s) => !failedPages.has(PAGE_OF[s.group]) && searchable(s) && (() => { const c = choices.get(s.key); return !c?.candidate || c.weak === true; })())
+    .slice(0, Math.max(0, MAX_SEARCHED_SLOTS - searched.size));
+  const gained: PictureSlot[] = [];
+  await mapLimited(retry, 4, async (slot) => {
+    if ((await search(slot)) > 0) gained.push(slot);
   });
+  for (const s of gained) labelIds(candidates.get(s.key)!, s.key);
+  if (gained.length) await judge(gained, 2);
 
   // Place: plan order, group limits, never the same picture twice.
   const used: PrintImage[] = [];
@@ -412,7 +462,7 @@ export async function pictureDesk(paper: Paper, byId: Map<string, SourceItem>, i
     const choice = choices.get(slot.key);
     const chosen = failedPages.has(PAGE_OF[slot.group]) ? list.find((c) => c.kind === "own") : list.find((c) => c.id === choice?.candidate);
     if (choice || failedPages.has(PAGE_OF[slot.group])) {
-      audit.push({ stage: "picture-desk", action: chosen ? "chosen" : "none", slot: slot.key, headline: slot.story.headline, candidates: list.map((c) => `${c.id} ${c.kind} ${c.img.credit}`), chosen: chosen ? `${chosen.kind}: ${chosen.img.credit} ${chosen.img.sourceUrl}` : undefined, reason: choice?.reason });
+      audit.push({ stage: "picture-desk", action: chosen ? "chosen" : "none", slot: slot.key, headline: slot.story.headline, candidates: list.map((c) => `${c.id} ${c.kind} ${c.img.credit}`), chosen: chosen ? `${chosen.kind}: ${chosen.img.credit} ${chosen.img.sourceUrl}` : undefined, reason: choice?.reason, ...(choice?.weak ? { weak: true } : {}), ...(choice?.raw ? { editorWrote: choice.raw } : {}) });
     }
     if (!chosen || isRepeat(chosen.img, used)) continue;
     used.push(chosen.img);

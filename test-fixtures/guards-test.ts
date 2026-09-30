@@ -8,6 +8,7 @@ import { applyGuards, PROFANITY } from "../src/editorial/v2/guards.js";
 import { jsonProblems, normalizeDraft, UnusableWriteError, writeWithRetry } from "../src/editorial/v2/write.js";
 import { factCheckModelFor, listVerdicts, removalOnly } from "../src/editorial/v2/factcheck.js";
 import { EditorialStageError, itemForModel, MAX_ITEM_WORDS, textForModel, wordCount } from "../src/editorial/v2/shared.js";
+import { topUpMoreThisWeek } from "../src/editorial/v2/index.js";
 
 let failures = 0;
 const expect = (ok: boolean, what: string) => {
@@ -290,6 +291,31 @@ expect(secondThrew, "retry: a second unusable output fails the stage (fallback e
 let refusalCalls = 0;
 await writeWithRetry(async () => { refusalCalls++; throw new EditorialStageError("write: the model refused", []); }, () => {}).catch(() => {});
 expect(refusalCalls === 1, "retry: a refusal or other error is not retried");
+
+// "More this week" top-up (page 4's rail printed 65mm short, nineteenth run).
+{
+  const it = (id: string, title: string, source: "rss" | "x" = "rss"): SourceItem => ({ id, source, readerId: "R000", url: `https://n.test/${id}`, author: "A", publication: "Outlet", publishedAt: "2026-10-01T00:00:00Z", title, text: "t" });
+  const printedItem = it("p1", "Amazon unveils a thinner Fire TV Stick 4K");
+  const pool = [
+    printedItem,
+    it("dup", "Amazon's thinner Fire TV Stick 4K arrives with a new remote"),
+    it("wire", "EliseAI raises $350M as its valuation doubles"),
+    it("ok1", "Tinder adds group hangouts as an alternative to one-on-one dates"),
+    it("xpost", "An X post that should never be a headline here", "x"),
+    it("short", "Too short"),
+    it("ok2", "NRC issues first US construction permit for the BWRX-300 reactor"),
+  ];
+  const byIdTop = new Map(pool.map((i) => [i.id, i]));
+  const paper = {
+    front: { variant: "classic", masthead: {}, stats: [], lead: { headline: "Fire TV Stick 4K drops the power brick", paragraphs: ["p"], sourceIds: ["p1"] }, feed: [], wire: [{ company: "EliseAI", meta: "", note: "", sourceIds: ["w0"] }], inBrief: [], footer: { left: "" } },
+    page2: { label: "", lead: { headline: "L2", paragraphs: [] }, stories: [], quickHits: [] },
+    page3: { label: "", lead: { headline: "L3", paragraphs: [] }, stories: [], quickHits: [] },
+    page4: { deepDive: { headline: "Deep", paragraphs: [] }, worthWatching: [], stories: [], moreThisWeek: [], feedback: { headline: "", text: "" }, colophon: "" },
+  } as unknown as Paper;
+  const added = topUpMoreThisWeek(paper, pool, byIdTop);
+  expect(added === 2 && paper.page4.moreThisWeek.map((b) => b.sourceIds![0]).join() === "ok1,ok2", "more this week: unused web headlines are added — not one already printed, not the same story from another outlet, not a VC Wire company, not an X post, not a stub");
+  expect(paper.page4.moreThisWeek[0].text === "Tinder adds group hangouts as an alternative to one-on-one dates" && paper.page4.moreThisWeek[0].lead === "", "the headline is printed word for word (nothing written, nothing to fact-check)");
+}
 
 console.log(failures ? `\n${failures} guard test(s) FAILED` : "\nall guard tests passed");
 if (failures) process.exitCode = 1;

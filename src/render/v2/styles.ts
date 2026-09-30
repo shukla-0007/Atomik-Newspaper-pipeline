@@ -332,6 +332,10 @@ body {
 }
 .section-lead .body { column-fill: balance; }
 .section-lead .figure .img { height: var(--inside-img, 38mm); }
+.section-lead .short-split { display: grid; grid-template-columns: 2fr 1fr; gap: calc(var(--gutter) * 2); min-height: 0; }
+.section-lead .short-split .figure { margin: 0; }
+.section-lead .short-split .figure .img { height: calc(var(--inside-img, 38mm) + 12mm); }
+.section-lead .short-split .body { column-count: 1; padding-left: var(--gutter); margin-left: calc(var(--gutter) * -1); border-left: 0.4pt solid var(--rule); } /* the rule sits mid-gap */
 .section-lead .figure, .deep-dive .figure { break-inside: avoid; }
 .section-lead .source-row, .deep-dive .source-row { display: flex; align-items: center; justify-content: space-between; gap: 2mm; margin-top: 1.4mm; }
 

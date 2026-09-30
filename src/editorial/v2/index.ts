@@ -10,6 +10,7 @@ import { applyGuards } from "./guards.js";
 import { factCheckDraft } from "./factcheck.js";
 import { findGaps, mergeRefill, promoteToDeepDive, promoteToFrontLead, refillDraft } from "./refill.js";
 import { EditorialStageError, wordCount } from "./shared.js";
+import { printedUnits } from "../../checks/paper.js";
 import { pictureDesk } from "./pictures.js";
 
 // The AI editorial stage for the Atomik News layout:
@@ -102,6 +103,36 @@ function assemble(d: Draft, byId: Map<string, SourceItem>, reader: Reader, opts:
   };
 }
 
+// Page 4's rail printed 65mm short on the nineteenth run (user decision,
+// 2026-10-01: fill it). "More this week" is topped up with unused items'
+// own headlines, verbatim — nothing is written, so nothing needs checking —
+// skipping any that repeat a story already printed or a VC Wire company.
+// The fit step trims the list from the end when it overflows.
+const MORE_THIS_WEEK_MAX = 16;
+const STOP = new Set(["that", "this", "with", "from", "have", "will", "their", "about", "after", "into", "your", "what", "when", "they", "says", "said", "more", "than", "over", "just", "been", "were", "which"]);
+const keyWords = (s: string) => new Set((s.toLowerCase().match(/[\p{L}\p{N}$]+/gu) ?? []).filter((w) => w.length >= 4 && !STOP.has(w)));
+export function topUpMoreThisWeek(p: Paper, pool: SourceItem[], byId: Map<string, SourceItem>): number {
+  const units = printedUnits(p);
+  const used = new Set(units.flatMap((u) => u.sourceIds));
+  const printed = [...units.map((u) => u.headline ?? ""), ...[...used].map((id) => byId.get(id)?.title ?? "")].filter(Boolean).map(keyWords);
+  const companies = p.front.wire.map((w) => w.company.toLowerCase()).filter((c) => c.length >= 3);
+  const latin = /^[\p{Script=Latin}\p{N}\p{P}\p{S}\s]+$/u;
+  let added = 0;
+  for (const i of pool) {
+    if (p.page4.moreThisWeek.length >= MORE_THIS_WEEK_MAX) break;
+    const title = i.title?.trim() ?? "";
+    if (used.has(i.id) || i.source === "x" || title.length < 20 || title.length > 140 || !latin.test(title)) continue;
+    const words = keyWords(title);
+    const repeats = printed.some((w) => [...words].filter((x) => w.has(x)).length >= Math.max(2, Math.ceil(Math.min(words.size, w.size) * 0.4)));
+    if (repeats || companies.some((c) => title.toLowerCase().includes(c))) continue;
+    p.page4.moreThisWeek.push({ lead: "", text: title, source: i.publication ?? i.author, sourceIds: [i.id] });
+    used.add(i.id);
+    printed.push(words);
+    added++;
+  }
+  return added;
+}
+
 export async function buildAIPaper(reader: Reader, items: SourceItem[], opts: EditorialOptions): Promise<EditorialResult> {
   const usage: ApiCallUsage[] = [];
   // What each stage produced, kept for the failure report if the stage fails.
@@ -187,6 +218,8 @@ export async function buildAIPaper(reader: Reader, items: SourceItem[], opts: Ed
     const second = applyGuards(checked.draft, byId, { xPage }, usage);
 
     const paper = assemble(second.draft, byId, reader, { ...opts, xPage });
+    const toppedUp = topUpMoreThisWeek(paper, [...selected, ...candidates.filter((i) => !byId.has(i.id))], new Map(items.map((i) => [i.id, i])));
+    if (toppedUp) console.log(`  more this week: ${toppedUp} unused headline(s) added (the fit keeps what fits)`);
 
     // The picture desk (user decision, 2026-10-01): best relevant picture per
     // slot, from the stories' own sources or found online, approved by Claude.

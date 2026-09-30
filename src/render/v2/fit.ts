@@ -106,8 +106,9 @@ function shrinkModule(module: string, s: State): boolean {
 
   switch (module) {
     case "feed": {
-      // Banner variant stacks "in brief" under the feed: those go first.
-      if (p.variant === "banner" && p.inBrief.length > 0) {
+      // Banner variant stacks "in brief" under the feed (when an ad holds the
+      // corner): those go first.
+      if (p.variant === "banner" && p.adSlot && p.inBrief.length > 0) {
         return dropLast(p.inBrief, 0, (b) => `in brief: ${b.lead}`, (b) => wordCount(`${b.lead} ${b.text}`));
       }
       // Lowest-ranked story first: trim its prose, then its image, then the story itself.
