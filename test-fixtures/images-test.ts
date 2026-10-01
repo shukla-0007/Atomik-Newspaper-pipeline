@@ -10,7 +10,8 @@ import { judgeImage, pageImageFrom, placeImages, samePicture, withoutImageData, 
 import { stripHtml } from "../src/lib/text.js";
 import { LayoutEngine } from "../src/render/v2/render.js";
 import { figure } from "../src/render/v2/front.js";
-import { shrinkStoryList } from "../src/render/v2/fit.js";
+import { keepSentences } from "../src/render/v2/fit.js";
+import { arrangeForPrint, asBrief } from "../src/lib/arrange.js";
 import { stylesheet } from "../src/render/v2/styles.js";
 
 let failures = 0;
@@ -147,28 +148,48 @@ expect(many.page2.stories.map(src).join() === "m1,m2,m3,m4,m5", "every inside-pa
 const saved = withoutImageData(p);
 expect(saved.front.lead.image?.src === "https://img.test/lead.jpg" && p.front.lead.image?.src?.startsWith("data:") === true, "saved papers keep each picture's address, not its data; the paper being printed is untouched");
 
-// --- The fit keeps pictured stories (user decisions, 2026-10-01) ---
+// --- Picture cards: every story carries a picture (user decisions, 2026-10-01) ---
 {
-  const story = (h: string, pic: boolean): StoryBlock => ({ headline: h, paragraphs: ["One sentence only."], sourceIds: [h], ...(pic ? { image: { src: "data:x", alt: h } } : {}) });
-  const dropped: string[] = [];
-  const act = ((action: string, detail: string) => (dropped.push(`${action}:${detail}`), true)) as Parameters<typeof shrinkStoryList>[2];
-  // Over by several stories: no single removal is enough.
-  const page = ["A", "B", "C", "D", "E", "F"].map((h, i) => story(h, [true, false, true, false, true, true][i]));
-  const never = async () => true;
-  await shrinkStoryList(page, 1, act, never);
-  await shrinkStoryList(page, 1, act, never);
-  expect(dropped.join() === "drop-item:D,drop-item:F", "a page over by several: the lower-ranked story without a picture goes first (D), pictured stories only after (F) — the twenty-second run dropped five pictured stories");
-  expect(page.map((s) => s.headline).join() === "A,B,C,E" && page.find((s) => s.headline === "B") !== undefined, "the top half is protected: an unpictured top story (B) stays");
-  // Over by one: an unpictured lower story whose removal is enough goes.
-  dropped.length = 0;
-  const page2 = ["A", "B", "C", "D"].map((h, i) => story(h, [true, true, false, true][i]));
-  await shrinkStoryList(page2, 1, act, async (i) => i !== 2);
-  expect(dropped.join() === "drop-item:C", "over by one: the unpictured lower story whose removal fits goes");
-  // At the floor, only then a picture.
-  dropped.length = 0;
-  const floor = [story("Only", true)];
-  await shrinkStoryList(floor, 1, act, never);
-  expect(dropped.join() === "drop-item:Only: image" && floor.length === 1 && !floor[0].image, "at the floor the story stays and only its picture goes");
+  const pic = (h: string, label = "Outlet"): StoryBlock => ({ headline: h, paragraphs: ["Text."], sourceIds: [h], source: { label }, image: { src: `data:${h}`, alt: h } });
+  const bare = (h: string, label = "Outlet"): StoryBlock => ({ headline: h, paragraphs: ["Text."], sourceIds: [h], source: { label } });
+  const q = paper();
+  q.front.feed = [pic("F1", "X · @one"), bare("F2", "X · @two")];
+  q.front.anchor = pic("A");
+  q.front.inBrief = [{ lead: "", text: "old brief", sourceIds: ["ob"] }];
+  q.page2.stories = [pic("X1", "X · @a"), bare("X2", "X · @b"), pic("X3", "X · @c")];
+  q.page2.quickHits = [];
+  q.page2.label = "From your X feed";
+  q.page2.intro = "Posts from the accounts you follow · last 24 hours";
+  q.page3.stories = [...Array.from({ length: 14 }, (_, i) => pic(`W${i}`)), bare("N1"), bare("N2")];
+  q.page4.stories = [pic("B1"), bare("B2"), pic("B3")];
+  const notes = arrangeForPrint(q);
+  const heads = (l: { headline: string }[] | undefined) => (l ?? []).map((x) => x.headline).join();
+  expect(q.front.inBrief[0].text === "F2" && q.front.inBrief[0].source === "@two" && q.front.inBrief[1].text === "old brief", "a feed story without a picture becomes a headline at the top of In brief, credited to its @handle");
+  expect(q.page2.quickHits[0].text === "X2" && q.page3.quickHits.slice(0, 2).map((b) => b.text).join() === "N1,N2" && q.page4.moreThisWeek[0].text === "B2", "a page 2/3/4 story without a picture becomes a headline at the top of that page's list");
+  expect(heads(q.front.stories) === "A,W0,W1,W2,W3,W4" && q.front.anchor === undefined, "the front page's cards: the anchor, then page 3's top pictured stories");
+  expect(heads(q.front.feed) === "F1,W12,W13", `the feed (one pictured X post) is topped up from the bottom of page 3 when page 2 has none to spare (got ${heads(q.front.feed)})`);
+  expect(heads(q.page2.stories) === "X1,X3,W8,W9,W10,W11" && heads(q.page3.stories) === "W5,W6,W7", `page 2 is topped up from the bottom of page 3's list; page 3 keeps at least three, its best (got ${heads(q.page2.stories)} / ${heads(q.page3.stories)})`);
+  expect(q.page2.intro === "Posts from the accounts you follow, with pictured stories from the sites you read · last 24 hours", `page 2's intro says it's topped up with web stories (got "${q.page2.intro}")`);
+  const cards = [...q.front.feed, ...(q.front.stories ?? []), ...q.page2.stories, ...q.page3.stories, ...(q.page4.stories ?? [])];
+  expect(cards.every((c) => c.image?.src) && notes.length > 0, "after arranging, every story card has a picture (and the log says what moved)");
+  expect(asBrief(bare("Y", "The Verge · Jay Peters")).source === "The Verge", "a web story's headline is credited to its outlet, not the writer");
+
+  // The feed is topped up from page 2 when it's short (page 2 keeps two).
+  const r = paper();
+  r.front.feed = [];
+  r.page2.stories = [pic("X1"), pic("X2"), pic("X3"), pic("X4")];
+  r.page3.stories = [];
+  arrangeForPrint(r);
+  expect(heads(r.front.feed) === "X3,X4" && heads(r.page2.stories) === "X1,X2", "an empty feed takes page 2's lower-ranked pictured stories; page 2 keeps its top two");
+}
+
+// --- The fit keeps leading sentences ---
+{
+  const s: StoryBlock = { headline: "H", paragraphs: ["One. Two. Three.", "Four, which is longer; and more. Five."] };
+  keepSentences(s, 4);
+  expect(s.paragraphs.join(" | ") === "One. Two. Three. | Four, which is longer; and more.", "keeps the first sentences across paragraphs");
+  keepSentences(s, 4, 3);
+  expect(s.paragraphs.join(" | ") === "One. Two. Three. | Four, which is…", "a last sentence cut at a clause keeps its opening words and ends with …");
 }
 
 // --- Rendering: colour, credited ---

@@ -97,7 +97,11 @@ export interface FrontPage {
   lead: StoryBlock;
   feed: StoryBlock[]; // "Today in your feed" rail
   wire: WireItem[]; // "The VC Wire"
-  anchor?: StoryBlock; // bottom-of-page feature
+  anchor?: StoryBlock; // bottom-of-page feature; arrangeForPrint makes it the first picture card
+  // Picture cards under the lead (user decision, 2026-10-01: a picture with
+  // every story). Filled by arrangeForPrint (lib/arrange.ts) — the anchor and
+  // page 3's top pictured stories — never by the writer directly.
+  stories?: StoryBlock[];
   shortVersion?: NumberedList;
   inBrief: BriefItem[];
   adSlot?: AdSlot;

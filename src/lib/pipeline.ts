@@ -20,6 +20,7 @@ import { printedForName } from "./printedFor.js";
 import { linksPageHtml, numberPaper } from "../render/v2/links.js";
 import { linksSettings, linksSlug, writeLinksPage } from "./linksSite.js";
 import { placeImages, resolveImages, withoutImageData, type PrintImage } from "./images.js";
+import { arrangeForPrint } from "./arrange.js";
 
 // One reader, end to end, for the Atomik News layout:
 //   ingest -> build the paper (AI or no-AI) -> fit every page -> render the
@@ -215,6 +216,9 @@ export async function runPipelineForReader(reader: Reader, options: PipelineOpti
       const placed = placeImages(p, images);
       if (placed.length) console.log(`  pictures placed: ${placed.join(" · ")}`);
     }
+    // Every story card carries a picture; the rest become one-line headlines (lib/arrange.ts).
+    const arranged = arrangeForPrint(p);
+    if (arranged.length) console.log(`  arranged: ${arranged.join(" · ")}`);
     if (links && slug) {
       p.front.masthead.linksUrl = `${links.baseUrl}/${slug}`;
       numberPaper(p);

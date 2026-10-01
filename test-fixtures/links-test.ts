@@ -42,8 +42,8 @@ expect(!isNumbered(p), "a paper starts un-numbered (the links page is off unless
 numberPaper(p);
 const f = p.front;
 expect(
-  [f.stats[0].ref, f.feed[0].ref, f.lead.ref, f.wire[0].ref, f.anchor!.ref, f.inBrief[0].ref].join() === "1,2,3,4,5,6" && f.inBrief[1].ref === undefined,
-  "page 1 is numbered in reading order — stats, feed, lead, wire, anchor, In Brief; an item with no source gets no number"
+  [f.stats[0].ref, f.lead.ref, f.anchor!.ref, f.inBrief[0].ref, f.feed[0].ref, f.wire[0].ref].join() === "1,2,3,4,5,6" && f.inBrief[1].ref === undefined,
+  "page 1 is numbered in reading order — lead, cards, In Brief, then the feed column and the VC Wire; an item with no source gets no number"
 );
 expect(p.page3.lead.ref === 1 && p.page3.stories[1].ref === 3 && p.page4.deepDive.ref === 1, "numbers restart on each page");
 p.page3.stories.splice(0, 1); // as if the fit dropped S1
@@ -81,7 +81,7 @@ const onPages = await renderAll(on);
 expect(onPages.every((h) => svgs(h).length === 1) && new Set(onPages.map((h) => svgs(h)[0])).size === 1, "links page on: exactly one QR code on each page, the same one on all four");
 expect(!onPages[0].includes("#p1") && linksPageHtml(on, byId).includes('href="https://example.com/feedback"'), "the QR has no page anchor (it opens the whole links page); the feedback link moves onto the links page");
 const offPages = await renderAll(withSources());
-expect(svgs(offPages[0]).length === 2 && svgs(offPages[3]).length === 2 && !offPages[0].includes("qr-links"), "links page off (test runs): the per-story QR codes stay, and there's no footer QR");
+expect(svgs(offPages[0]).length === 0 && svgs(offPages[3]).length === 1 && !offPages[0].includes("qr-links"), "links page off (test runs): no footer QR, and only the feedback QR (picture cards carry no per-story QR codes)");
 
 const saved = { ...process.env };
 for (const k of ["LINKS_BASE_URL", "CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_PAGES_PROJECT"]) delete process.env[k];

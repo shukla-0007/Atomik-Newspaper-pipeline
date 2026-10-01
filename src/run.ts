@@ -21,6 +21,7 @@ import { buildAIPaper } from "./editorial/v2/index.js";
 import { editionDate, paperTimeZone } from "./lib/editionDate.js";
 import { feedsFetched } from "./ingest/rss.js";
 import type { Reader } from "./types/index.js";
+import { picturesPerPage } from "./lib/images.js";
 import { deployLinksSite, linksSettings, pruneLinksSite } from "./lib/linksSite.js";
 
 if (existsSync(".env")) process.loadEnvFile();
@@ -121,7 +122,7 @@ try {
       const result = await runPipelineForReader(reader, { simulateFailure, date: values.date, editorial, sampleX: values["sample-x"], store, engine });
 
       console.log(`  Status: ${result.usedFallback ? "FALLBACK" : "built"}${result.fallbackReason ? ` (${result.fallbackReason})` : ""}`);
-      console.log(`  PDF: ${path.relative(process.cwd(), result.pdfPath)} — ${result.pageCount} page(s), ${result.variant} front page, ${result.wordsTrimmed} words trimmed to fit`);
+      console.log(`  PDF: ${path.relative(process.cwd(), result.pdfPath)} — ${result.pageCount} page(s), pictures per page ${picturesPerPage(result.paper).join(" / ")}, ${result.wordsTrimmed} words trimmed to fit`);
       const failed = result.checks.filter((c) => !c.passed && !c.skipped);
       console.log(`  Checks: ${result.checks.length - failed.length}/${result.checks.length} passed`);
       for (const c of failed) console.log(`    FAIL ${c.name}: ${c.detail}`);

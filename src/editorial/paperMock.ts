@@ -46,10 +46,15 @@ function untruncated(body: string): string {
   return ss.length > 1 ? ss.slice(0, -1).join(" ") : t;
 }
 
-function excerpt(text: string, maxSentences: number): string[] {
+/** An item's text as it may be printed: one paragraph, without linked-page
+ *  lines, bare links or a feed's cut-off ending. Removal only. */
+export function printableText(text: string): string {
   // Linked-page metadata lines added by X ingestion are context for the AI, not print.
-  const body = untruncated(withoutUrls(text.split("\n").filter((l) => !l.startsWith("[Linked page:")).join(" ")));
-  const kept = sentences(body).slice(0, maxSentences).join(" ");
+  return untruncated(withoutUrls(text.split("\n").filter((l) => !l.startsWith("[Linked page:")).join(" ")));
+}
+
+function excerpt(text: string, maxSentences: number): string[] {
+  const kept = sentences(printableText(text)).slice(0, maxSentences).join(" ");
   return kept ? [kept] : [];
 }
 
@@ -67,7 +72,7 @@ export function clampHeadline(t: string): string {
   return `${cut.slice(0, cut.lastIndexOf(" "))}…`;
 }
 
-function headlineFor(item: SourceItem): string {
+export function headlineFor(item: SourceItem): string {
   if (item.title?.trim()) return clampHeadline(item.title.trim());
   const text = withoutUrls(item.text);
   const first = sentences(text.split("\n")[0])[0] ?? text;
@@ -95,6 +100,8 @@ function rank(items: SourceItem[], reader: Reader): SourceItem[] {
 
 // Enough text to fill a lead's excerpt (the front lead holds ~150 words).
 const LEAD_MIN_WORDS = 100;
+// A deep dive with a picture needs about this much text to fill its page (picture-card layout).
+const DEEP_MIN_WORDS = 150;
 
 export interface MockPaperOptions {
   date: string;
@@ -115,7 +122,9 @@ export function buildMockPaper(reader: Reader, items: SourceItem[], opts: MockPa
   // one-line briefs, but never stories.
   // @mentions don't count: a reply that's mostly mentions says nothing.
   const hasText = (i: SourceItem) => excerpt(i.text, 1).length > 0 && words(withoutUrls(i.text)).filter((w) => !w.startsWith("@")).length >= 5;
-  const eligible = items.filter((i) => !matchesAny(`${i.title ?? ""} ${i.text}`, skip) && (hasText(i) || Boolean(i.title?.trim())));
+  // Deals and promo pieces ("30% Off Canon Promo Codes") are never printed — the writer's rule too.
+  const promo = (i: SourceItem) => /promo codes?|coupons?|\b\d+% off\b|\bdeals? (of|on|for)\b|buying guide|best .{0,40} deals/i.test(i.title ?? "");
+  const eligible = items.filter((i) => !promo(i) && !matchesAny(`${i.title ?? ""} ${i.text}`, skip) && (hasText(i) || Boolean(i.title?.trim())));
   // X posts are used whenever they were fetched — including in the fallback
   // edition when only the AI stage failed (it used to drop them, which printed
   // a paper with no X at all on a night X worked fine, 2026-10-01).
@@ -153,12 +162,15 @@ export function buildMockPaper(reader: Reader, items: SourceItem[], opts: MockPa
   // item on a thin night and leave page 4 empty. (Found on a real run where a
   // rate-limited feed left fewer web items than usual.)
   const leadItem = takeOne(web);
-  const deepItem = web.filter((i) => !used.has(i.id) && hasText(i)).sort((a, b) => words(b.text).length - words(a.text).length)[0];
+  // The longest one with a picture when it's substantial (a text-only deep dive
+  // left page 4 without a photo, 2026-10-01), else the longest.
+  const byLength = web.filter((i) => !used.has(i.id) && hasText(i)).sort((a, b) => words(b.text).length - words(a.text).length);
+  const deepItem = byLength.find((i) => pictured(i.id) && words(i.text).length >= DEEP_MIN_WORDS) ?? byLength[0];
   if (deepItem) used.add(deepItem.id);
   const xPage = x.length >= MIN_X_ITEMS_FOR_X_PAGE;
   const feedItems = xPage ? take(x, 3) : take(web, 3);
   const [anchorItem] = take(web, 1, substantial);
-  const inBriefItems = take(web, 5, () => true);
+  const inBriefItems = take(web, 10, () => true);
 
   // Page 2: the reader's X feed, or — on a thin X night — more web stories, honestly labelled.
   const p2Pool = xPage ? x : web;
@@ -189,7 +201,11 @@ export function buildMockPaper(reader: Reader, items: SourceItem[], opts: MockPa
 
   // Page 3: web.
   const p3Lead = p3Reserved ?? takeOne(web);
-  const p3Stories = take(web, 10);
+  // Page 3's top pictured stories become the front page's cards (lib/arrange.ts), so it gets the most.
+  // Stories are picture cards (lib/arrange.ts): with pictures known, page 3 and
+  // page 4 take items that have one; the rest still reach the paper as headlines.
+  const storyPred = opts.pictured ? (i: SourceItem) => hasText(i) && pictured(i.id) : hasText;
+  const p3Stories = take(web, 24, storyPred);
   const p3Hits = take(web, 16, () => true);
   const page3: SectionPage = {
     label: "Around the web",
@@ -200,7 +216,7 @@ export function buildMockPaper(reader: Reader, items: SourceItem[], opts: MockPa
   };
 
   // Page 4: the deep dive reserved above, plus stories to fill beneath it.
-  const backStories = take(web, 8);
+  const backStories = take(web, 8, storyPred);
   const more = take(web, 20, () => true);
 
   const allCited = [leadItem, ...feedItems, anchorItem, ...inBriefItems, p2Lead, ...p2Stories, quoteItem, ...p2Hits, p3Lead, ...p3Stories, ...p3Hits, deepItem, ...backStories, ...more].filter(Boolean) as SourceItem[];

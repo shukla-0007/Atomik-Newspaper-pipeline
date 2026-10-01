@@ -26,6 +26,96 @@ export interface PreparedImage {
   fingerprint: string; // 64 bits, 1 = brighter than average on an 8x8 grey thumbnail: near-identical pictures match
 }
 
+/** What the fit step's trimming pass kept (see TRIM_SCRIPT). */
+export interface TrimResult {
+  texts: Record<string, { sentences: number; total: number; words?: number }>; // data-trim key -> sentences kept (words: the one sentence left was cut to this many words)
+  lists: Record<string, { kept: number; split?: number }>; // data-list key -> items kept; split: how many print before its continuation
+  dropped: string[]; // data-card keys of cards whose row or rail slot was dropped
+}
+
+// The trimming pass, run in the page (cards.ts lists the markers). Passed as
+// text: tsx's helpers for named functions don't exist inside the browser.
+//   1. while a column overflows, its optional blocks go, last first (card
+//      boxes have fixed maximum sizes, so this doesn't depend on step 2);
+//   2. each text block loses whole sentences from the end until it fits — at
+//      least one stays; if that one alone is too long it's cut at a word, "…".
+//      When a removed sentence leaves a gap, its opening clauses come back up
+//      to a comma, semicolon, colon or dash, with "…" (at least 6 words;
+//      never mid-clause, which could change what it says);
+//   3. each list loses items from the bottom until it fits; a continued list
+//      first skips the items its first part shows.
+const TRIM_SCRIPT = `(() => {
+  const over = (el) => el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1;
+  const dropped = [];
+  for (const col of document.querySelectorAll("[data-col]")) {
+    let opt = col.querySelectorAll("[data-optional]");
+    while (over(col) && opt.length) {
+      const el = opt[opt.length - 1];
+      for (const c of el.matches("[data-card]") ? [el] : el.querySelectorAll("[data-card]")) dropped.push(c.dataset.card);
+      el.remove();
+      opt = col.querySelectorAll("[data-optional]");
+    }
+  }
+  const texts = {};
+  for (const el of document.querySelectorAll("[data-trim]")) {
+    let spans = el.querySelectorAll(".s");
+    const total = spans.length;
+    let removed = null;
+    while (over(el) && spans.length > 1) {
+      const last = spans[spans.length - 1];
+      const p = last.parentElement;
+      removed = { text: last.textContent.trim(), p, pGone: false };
+      last.remove();
+      if (!p.querySelector(".s")) { p.remove(); removed.pGone = true; }
+      spans = el.querySelectorAll(".s");
+    }
+    let words;
+    if (removed && !over(el)) {
+      const cuts = [];
+      const re = /[,;:\u2014\u2013](?=\\s)|\\s[-\u2014\u2013]\\s/g;
+      let m;
+      while ((m = re.exec(removed.text))) cuts.push(m.index);
+      const host = removed.pGone ? el.appendChild(removed.p) : removed.p;
+      for (const at of cuts.reverse()) {
+        const prefix = removed.text.slice(0, at).trim();
+        const n = prefix.split(/\\s+/).length;
+        if (n < 6) break;
+        const span = document.createElement("span");
+        span.className = "s";
+        span.textContent = prefix + "\u2026 ";
+        host.appendChild(span);
+        if (!over(el)) { words = n; break; }
+        span.remove();
+      }
+      if (words === undefined && removed.pGone) host.remove();
+      spans = el.querySelectorAll(".s");
+    }
+    if (words === undefined && over(el) && spans.length === 1) {
+      const w = spans[0].textContent.trim().split(/\\s+/);
+      while (over(el) && w.length > 4) {
+        w.pop();
+        spans[0].textContent = w.join(" ").replace(/[,;:\u2014\u2013-]+$/, "") + "\u2026 ";
+      }
+      words = w.length;
+    }
+    texts[el.dataset.trim] = words === undefined ? { sentences: spans.length, total } : { sentences: spans.length, total, words };
+  }
+  const lists = {};
+  for (const el of document.querySelectorAll("[data-list]")) {
+    while (over(el) && el.lastElementChild) el.lastElementChild.remove();
+    lists[el.dataset.list] = { kept: el.children.length };
+  }
+  for (const el of document.querySelectorAll("[data-cont]")) {
+    const key = el.dataset.cont;
+    const start = el.dataset.contStart;
+    const first = start !== undefined ? Number(start) : lists[key] ? lists[key].kept : 0;
+    if (start === undefined) for (let i = 0; i < first && el.firstElementChild; i++) el.firstElementChild.remove();
+    while (over(el) && el.lastElementChild) el.lastElementChild.remove();
+    lists[key] = { kept: first + el.children.length, split: first };
+  }
+  return { texts, lists, dropped };
+})()`;
+
 export function isOverflowing(f: ModuleFit): boolean {
   return f.overflowMm > 0 || f.hiddenColumnText;
 }
@@ -131,6 +221,12 @@ export class LayoutEngine {
     await this.tab.evaluate(() => document.fonts.ready);
   }
 
+  /** The fit step's trimming pass over one rendered page (TRIM_SCRIPT). */
+  async trim(html: string): Promise<TrimResult> {
+    await this.load(html, false);
+    return (await this.tab.evaluate(TRIM_SCRIPT)) as TrimResult;
+  }
+
   async measure(html: string, opts: { markOverflow?: boolean } = {}): Promise<ModuleFit[]> {
     await this.load(html, false);
     return this.tab.evaluate(
@@ -213,13 +309,15 @@ export class LayoutEngine {
     // whose height comes from flex layout loses that height: all its text went
     // into the first column and ran past the module (front lead, fifth paid
     // run, 2026-09-26 — the screen previews were fine, the PDF wasn't).
+    // The picture-card layout's flexible boxes (columns, text blocks, lists)
+    // are frozen the same way, so the PDF is laid out exactly as measured.
     await this.tab.evaluate(() => {
-      for (const flow of Array.from(document.querySelectorAll<HTMLElement>("[data-flow]"))) {
-        const cs = getComputedStyle(flow);
-        if (cs.columnCount === "auto" || cs.columnFill !== "auto") continue;
-        flow.style.height = `${flow.getBoundingClientRect().height}px`;
-        flow.style.flex = "none";
-      }
+      const boxes = Array.from(document.querySelectorAll<HTMLElement>("[data-flow], [data-col], [data-trim], .fill, .fill-list, .deep"));
+      const heights = boxes.map((b) => b.getBoundingClientRect().height);
+      boxes.forEach((b, i) => {
+        b.style.height = `${heights[i]}px`;
+        b.style.flex = "none";
+      });
     });
     await this.tab.pdf({ path, preferCSSPageSize: true, printBackground: true });
   }

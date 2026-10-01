@@ -31,10 +31,12 @@ export const MODEL_PICTURE_JUDGE = "claude-sonnet-5-5";
 const MAX_CANDIDATES = 4;
 // The web-search bill (user decision, 2026-10-01: "increase the web search to
 // 3 searches" and "at least 15 of 20 stories with a picture"): up to 3 searches
-// per story, for up to PICTURE_SEARCH_SLOTS stories a paper (default 24 —
-// in practice every story without a good picture). ~$0.05-0.07 per story searched.
+// per story, for up to PICTURE_SEARCH_SLOTS stories a paper (default 32 since
+// the picture-card layout, 2026-10-01: a story without a picture prints only as
+// a headline — in practice every story without a good picture). ~$0.05-0.07
+// per story searched.
 const SEARCHES_PER_SLOT = 3;
-const MAX_SEARCHED_SLOTS = Math.max(0, Math.floor(Number(process.env.PICTURE_SEARCH_SLOTS ?? 24)) || 0);
+const MAX_SEARCHED_SLOTS = Math.max(0, Math.floor(Number(process.env.PICTURE_SEARCH_SLOTS ?? 32)) || 0);
 const SLOTS_PER_EDITOR_CALL = 6; // ~24 thumbnails a call, so each judgment stays focused
 const UA = "AtomikNews/1.0 (https://atomikgrowth.com)"; // Wikimedia asks every API client to identify itself
 
@@ -233,7 +235,7 @@ A picture must:
 
 People: never identify anyone from their face. A picture of a named person is acceptable only if its source text names that person; otherwise treat the people in it as unidentified, and accept it only if the story doesn't depend on who they are.
 Prefer, in order: the story's own picture or another outlet's news photo of it; a licensed photo of the story's subject; a stock photo that plainly shows the story's topic (a data centre for a story about data centres, a delivery drone for one about drone delivery). A stock photo must never be something a reader could take for the story's own people, product or event, and must not show identifiable people.
-The paper aims for a picture on most stories (at least three in four), so when a candidate is relevant and printable, choose it rather than "none" — but never at the cost of the rules above.
+The paper is laid out in picture cards: a story without a picture prints only as a one-line headline. So when a candidate is relevant and printable, choose it rather than "none" — but never at the cost of the rules above.
 Give a short reason for every choice, including "none". Set weak to true when your pick is only a logo, a generic graphic or a poor fit — or when you chose none — and a real photo of the story's subject would serve the reader better; the desk will then look further.`;
 
 const CHOOSE_TOOL: Anthropic.Tool = {

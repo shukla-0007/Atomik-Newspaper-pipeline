@@ -154,130 +154,89 @@ body {
   line-height: 1.35;
 }
 
-/* ---------- stat strip ---------- */
-.stats {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  padding: 2mm 0 1.8mm;
-  border-bottom: 0.4pt solid var(--rule);
-}
-.stat { padding: 0 var(--gutter); }
-.stat:first-child { padding-left: 0; }
-.stat + .stat { border-left: 0.4pt solid var(--rule); }
-.stat-value { font-family: var(--display); font-weight: 800; font-size: 14pt; line-height: 1.05; margin: 0.4mm 0 0.2mm; }
-.stat-note { font-family: var(--sans); font-size: 5pt; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
 
-/* ---------- banner (variant) ---------- */
-.banner { padding: 2.4mm 0 2.2mm; border-bottom: 1.2pt solid var(--ink); }
-.banner h2 {
-  font-family: var(--display); font-weight: 800; font-size: 31pt; line-height: 1.0;
-  letter-spacing: -0.012em; margin: 1mm 0 1.4mm; text-wrap: balance;
-}
-.banner .dek { font-size: 9.6pt; }
-
-/* ---------- main grid ---------- */
-.main {
-  display: grid;
-  grid-template-columns: 1fr 2fr 1fr;
-  min-height: 0;
-  padding-top: 2.2mm;
-  padding-bottom: 2.2mm;
-}
-.main > * { min-height: 0; overflow: hidden; padding: 0 var(--gutter); }
-.main > *:first-child { padding-left: 0; }
-.main > *:last-child { padding-right: 0; }
-.main > * + * { border-left: 0.4pt solid var(--rule); }
-/* No VC wire (no sourced funding items tonight): the lead takes the wire's column
-   rather than leaving it blank. */
-.main.no-wire { grid-template-columns: 1fr 3fr; }
-.main.no-wire.lead-first { grid-template-columns: 3fr 1fr; }
-.main.no-wire .lead .body { column-count: 3; }
-
-/* ---------- stories ---------- */
+/* ---------- stories (shared) ---------- */
 .headline { font-family: var(--display); font-weight: 700; line-height: 1.08; margin: 0.6mm 0 1mm; text-wrap: balance; letter-spacing: -0.003em; }
 .dek { font-style: italic; color: var(--ink-2); line-height: 1.3; margin: 0 0 1.6mm; text-wrap: pretty; }
-.body p { margin: 0 0 1.3mm; text-align: var(--body-align); text-wrap: pretty; }
-.body p:last-child { margin-bottom: 0; }
+.body p, .card-body p, .lead-body p, .lead-cols p, .deep-body p { margin: 0 0 1.3mm; text-align: var(--body-align); text-wrap: pretty; }
+.body p:last-child, .card-body p:last-child, .lead-body p:last-child, .lead-cols p:last-child, .deep-body p:last-child { margin-bottom: 0; }
 
-.lead { display: flex; flex-direction: column; }
-.lead .headline { font-weight: 800; font-size: 24.5pt; line-height: 1.0; letter-spacing: -0.012em; margin: 0.8mm 0 1.6mm; }
-.lead .dek { font-size: 9.6pt; padding-bottom: 1.8mm; border-bottom: 0.4pt solid var(--rule); margin-bottom: 2mm; }
-.lead .body {
-  flex: 1 1 auto; min-height: 0;
-  column-count: 2; column-gap: calc(var(--gutter) * 2); column-rule: 0.4pt solid var(--rule);
-  column-fill: auto; overflow: hidden;
-}
-.lead .source-row, .anchor .source-row { display: flex; align-items: center; justify-content: space-between; gap: 2mm; margin-top: 1.6mm; }
-
-.figure { margin: 0 0 1.8mm; break-inside: avoid; } /* a picture never splits from its credit across columns */
-.figure .img { width: 100%; background: var(--placeholder); display: flex; align-items: center; justify-content: center; }
-/* Colour photos (user decision, 2026-09-30), cropped to the slot; the crop sits
-   a little above centre, where faces and subjects usually are. */
-.figure .img { overflow: hidden; }
+/* Pictures: a fixed 3:2 frame (5:2 for the deep dive), cropped to fit, the crop
+   a little above centre where faces and subjects usually are. Colour (user
+   decision, 2026-09-30); every picture credited. */
+.figure { margin: 0 0 1.4mm; break-inside: avoid; }
+.figure .img { width: 100%; aspect-ratio: 3 / 2; overflow: hidden; background: var(--placeholder); display: flex; align-items: center; justify-content: center; }
 .figure .img img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 35%; display: block; }
 .figure .img .ph { font-family: var(--sans); font-size: 5pt; letter-spacing: 0.12em; color: var(--placeholder-text); text-transform: uppercase; }
-.figure figcaption { font-style: italic; font-size: 6.3pt; line-height: 1.3; color: var(--muted); margin-top: 0.8mm; }
-.figure .credit { display: block; font-family: var(--sans); font-style: normal; font-size: 4.8pt; letter-spacing: 0.06em; text-transform: uppercase; text-align: right; color: var(--muted); margin-top: 0.3mm; }
-/* Image heights are fit-step knobs (set inline on .page by the fit step). */
-.lead .figure .img { height: var(--lead-img, 44mm); }
+.figure figcaption { font-style: italic; font-size: 6.3pt; line-height: 1.3; color: var(--muted); margin-top: 0.4mm; }
+.figure .credit { display: block; font-family: var(--sans); font-style: normal; font-size: 4.8pt; letter-spacing: 0.06em; text-transform: uppercase; text-align: right; color: var(--muted); }
 
-.rail .item { padding-bottom: 2mm; margin-bottom: 2.2mm; border-bottom: 0.4pt solid var(--rule); }
-.rail .item:last-child { border-bottom: 0; }
-.rail .headline { font-size: 10pt; text-wrap: pretty; }
-.rail .body p { font-size: var(--small-size); line-height: 1.33; }
-.rail .figure .img { height: 21mm; }
-.rail .source { margin-top: 1mm; }
-
-.wire-item { padding: 0 0 1.6mm; margin-bottom: 1.8mm; border-bottom: 0.4pt solid var(--rule); }
+.wire-item { padding: 0 0 1.4mm; margin-bottom: 1.6mm; border-bottom: 0.4pt solid var(--rule); }
 .wire-item:last-child { border-bottom: 0; }
 .wire-name { font-family: var(--sans); font-weight: 700; font-size: 7.4pt; line-height: 1.2; }
 .wire-meta { font-family: var(--sans); font-size: 5.2pt; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0.2mm 0 0.5mm; }
 .wire-note { font-size: var(--small-size); line-height: 1.32; }
-
-.brief-item { font-size: var(--small-size); line-height: 1.34; margin-bottom: 1.6mm; text-wrap: pretty; }
+.brief-item { font-size: var(--small-size); line-height: 1.34; margin: 0 0 1.6mm; text-wrap: pretty; }
 .brief-item b { font-weight: 700; }
-
-/* ---------- bottom band ---------- */
-.band { display: grid; border-top: 1.6pt solid var(--ink); padding: 2.4mm 0 2mm; min-height: 0; }
-/* Fixed heights, from the measured design (band = ~27% of the page in the
-   classic variant, ~17% in the banner variant), so a busy bottom band can
-   never squeeze the main area — overflow stays inside its own module. */
-.band-classic { grid-template-columns: 2fr 1fr 1fr; height: 76mm; }
-.band-banner { grid-template-columns: 3fr 1fr; height: 50mm; }
-.band > * { min-height: 0; overflow: hidden; padding: 0 var(--gutter); }
-.band > *:first-child { padding-left: 0; }
-.band > *:last-child { padding-right: 0; }
-.band > .anchor + * { border-left: 0.4pt solid var(--rule); }
-.band > .boxed + * { border-left: 0.4pt solid var(--rule); }
-
-.anchor .headline { text-wrap: pretty; font-weight: 800; font-size: 17pt; line-height: 1.04; margin: 0.8mm 0 2mm; letter-spacing: -0.008em; }
-.anchor .split { display: grid; grid-template-columns: 40% 1fr; gap: calc(var(--gutter) * 1.6); }
-.band-banner .anchor .split { grid-template-columns: 30% 1fr; }
-.band-banner .anchor .headline { font-size: 15pt; margin-bottom: 1.4mm; }
-.band-banner .anchor .body { column-count: 2; column-gap: calc(var(--gutter) * 2); }
-.anchor .figure .img { height: var(--anchor-img, 32mm); }
-.anchor .anchor-text { min-width: 0; }
-.anchor.no-image .split { grid-template-columns: 1fr; }
-.anchor.no-image .body { column-count: 2; column-gap: calc(var(--gutter) * 2); }
-.band-banner .anchor.no-image .body { column-count: 3; }
-.anchor .body p { font-size: var(--small-size); line-height: 1.34; }
-
-.boxed-inner { border: 0.8pt solid var(--ink); padding: 2mm 2.4mm; }
-.shortlist-title { color: var(--accent); }
-.shortlist { list-style: none; counter-reset: n; margin: 1.6mm 0 0; padding: 0; }
-.shortlist li { counter-increment: n; font-size: 7.6pt; line-height: 1.3; margin-bottom: 0.9mm; display: grid; grid-template-columns: 4mm 1fr; }
-.shortlist li::before { content: counter(n) "."; font-weight: 700; }
-
-.ad-slot .boxed-inner { border-width: 1.2pt; padding: 2mm 2.4mm; }
-.ad-slot .qr { width: 9mm; height: 9mm; }
-.ad-slot .ad-label { font-family: var(--sans); font-size: 4.8pt; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
-.ad-slot .ad-headline { font-family: var(--display); font-weight: 800; font-size: 12pt; line-height: 1.02; margin: 1mm 0 1.2mm; }
-.ad-slot .ad-text { font-size: 7.4pt; line-height: 1.28; margin: 0; }
-.ad-slot .cta { display: flex; gap: 2mm; align-items: center; margin-top: 1.4mm; font-family: var(--sans); font-weight: 700; font-size: 6.6pt; }
-.pull-quote { font-family: var(--display); font-style: italic; font-weight: 700; font-size: 12pt; line-height: 1.2; }
-
 .qr { flex: none; width: 11mm; height: 11mm; }
 .qr svg { width: 100%; height: 100%; display: block; }
+
+/* ---------- the picture-card layout (all four pages) ---------- */
+.page.cards-page { display: flex; flex-direction: column; }
+.cards-main { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: 3fr 1fr; margin: 2.4mm 0 2.2mm; }
+.col { display: flex; flex-direction: column; min-height: 0; overflow: hidden; gap: 2.4mm; }
+.col-main { padding-right: calc(var(--gutter) * 2); }
+.col-rail { padding-left: calc(var(--gutter) * 2); border-left: 0.4pt solid var(--rule); gap: 0; }
+.col > * { flex: none; }
+
+/* Leads: the picture two columns wide, the text beside it (the picture sets the
+   height); without a picture, the text in three balanced columns. */
+.lead-block .headline { font-weight: 800; letter-spacing: -0.01em; margin: 0.6mm 0 1.8mm; }
+.lead-front .headline { font-size: 25pt; line-height: 1.0; }
+.lead-section .headline { font-size: 20pt; line-height: 1.02; }
+.lead-block .dek { font-size: 9.4pt; }
+.lead-row { display: grid; grid-template-columns: 2fr 1fr; column-gap: calc(var(--gutter) * 2); }
+.lead-row .figure { margin: 0; }
+.lead-text { position: relative; min-height: 0; border-left: 0.4pt solid var(--rule); margin-left: calc(var(--gutter) * -1); }
+.lead-inner { position: absolute; inset: 0 0 0 var(--gutter); display: flex; flex-direction: column; }
+.lead-body { flex: 1 1 auto; min-height: 0; overflow: hidden; }
+.lead-inner .source { margin-top: 1mm; }
+.lead-cols { column-count: 3; column-gap: calc(var(--gutter) * 2); column-rule: 0.4pt solid var(--rule); column-fill: balance; max-height: 78mm; overflow: hidden; }
+.lead-block.text-only > .source { margin-top: 1.2mm; }
+
+/* Card rows: as tall as the tallest card; a card's source line sits at its foot. */
+.card-row { display: grid; column-gap: calc(var(--gutter) * 2); border-top: 0.8pt solid var(--ink); padding-top: 2mm; }
+.card-row > .card + .card { border-left: 0.4pt solid var(--rule); padding-left: calc(var(--gutter) * 2); margin-left: calc(var(--gutter) * -2); }
+.card { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }
+.card .kicker { margin-top: 0.4mm; }
+.card .headline { font-size: 10.5pt; line-height: 1.1; margin: 0.4mm 0 1mm; text-wrap: pretty; }
+.card-body { flex: none; max-height: 22mm; overflow: hidden; }
+.card-body p { font-size: var(--small-size); line-height: 1.34; }
+.card > .source { margin-top: auto; padding-top: 1mm; }
+/* A row of one: the picture beside the text instead of page-wide. */
+.card-row.single .card { display: grid; grid-template-columns: 1fr 2fr; column-gap: calc(var(--gutter) * 2); grid-auto-rows: min-content; }
+.card-row.single .card-pic { grid-row: 1 / span 4; margin: 0; }
+.card-row.single .card > :not(.card-pic) { grid-column: 2; }
+.col-rail > .card { padding-bottom: 2mm; margin-bottom: 2.2mm; border-bottom: 0.4pt solid var(--rule); }
+.col-rail > .card .card-body { max-height: 26mm; }
+.col-rail > .label { margin-bottom: 1.6mm; }
+
+/* What's left of a column: one-line headlines, trimmed from the bottom. */
+.fill { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+/* The rule sits on the label, not the box, so an empty fill can shrink to nothing. */
+.col-main > .fill > .label { border-top: 0.8pt solid var(--ink); padding-top: 1.6mm; }
+.fill-list { flex: 1 1 auto; min-height: 0; overflow: hidden; }
+.col-main .fill-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: calc(var(--gutter) * 2); align-content: start; }
+.col-rail > .fill { margin-top: 0.6mm; }
+
+/* The deep dive: headline, a wide picture, text in three balanced columns that
+   take the room the cards beneath leave. */
+.deep { display: flex; flex-direction: column; min-height: 0; overflow: hidden; flex: 0 1 auto; }
+.deep .headline { font-weight: 800; font-size: 22pt; line-height: 1.02; letter-spacing: -0.012em; margin: 0.6mm 0 1.8mm; }
+.deep .dek { font-size: 9.4pt; }
+.deep .deep-pic .img { aspect-ratio: 5 / 2; }
+.deep-body { flex: 0 1 auto; min-height: 0; overflow: hidden; column-count: 3; column-gap: calc(var(--gutter) * 2); column-rule: 0.4pt solid var(--rule); column-fill: balance; }
+.deep > .source { margin-top: 1.2mm; }
 
 /* ---------- footer ---------- */
 .page-footer {
@@ -292,10 +251,8 @@ body {
 /* An item's number on the links page, e.g. [7]. */
 .ref { font-family: var(--sans); font-size: 5.6pt; letter-spacing: 0.02em; color: var(--accent); white-space: nowrap; }
 
-/* ---------- inside pages (2-3) + back page (4) ---------- */
-.page.section-page { grid-template-rows: auto auto minmax(0, 1fr) auto; }
-.page.back-page { grid-template-rows: auto auto minmax(0, 1fr) auto auto; }
 
+/* ---------- running head, quotes, back page ---------- */
 .running-head {
   display: grid; grid-template-columns: 1fr auto 1fr; align-items: baseline;
   padding-bottom: 1.4mm; border-bottom: 1.6pt solid var(--ink);
@@ -304,77 +261,12 @@ body {
 .rh-section { font-family: var(--sans); font-weight: 700; font-size: 6.4pt; letter-spacing: 0.16em; text-transform: uppercase; color: var(--accent); }
 .rh-meta { justify-self: end; font-size: 5.8pt; letter-spacing: 0.08em; text-transform: uppercase; }
 .section-intro { font-style: italic; font-size: 7.6pt; color: var(--ink-2); padding: 1.2mm 0; border-bottom: 0.4pt solid var(--rule); }
-
-.inside-grid { display: grid; grid-template-columns: 3fr 1fr; min-height: 0; padding: 2.4mm 0 2.2mm; }
-.inside-grid > * { min-height: 0; overflow: hidden; padding: 0 var(--gutter); }
-.inside-grid > *:first-child { padding-left: 0; }
-.inside-grid > *:last-child { padding-right: 0; border-left: 0.4pt solid var(--rule); }
-
-/* Pages 2-4 share one grid: the lead (or deep dive) sized to its content up to
-   a cap, stories in 3 columns underneath it, and a full-height rail on the
-   right. The rail is size-contained so its own length can't stretch the rows —
-   it overflows (and gets fitted) instead; full height means a short lead can't
-   squeeze it out. */
-.section-grid {
-  display: grid; grid-template-columns: 3fr 1fr; grid-template-rows: fit-content(62%) minmax(0, 1fr);
-  min-height: 0; padding: 2.4mm 0 2.2mm;
-}
-.back-page .section-grid { grid-template-rows: fit-content(100%) minmax(0, 1fr); }
-.section-grid > .section-lead, .section-grid > .deep-dive { grid-column: 1; grid-row: 1; padding-right: var(--gutter); }
-.section-grid > .inside-rail { grid-column: 2; grid-row: 1 / -1; contain: size; overflow: hidden; padding: 0 0 0 var(--gutter); border-left: 0.4pt solid var(--rule); }
-.section-grid > .story-columns { grid-column: 1; grid-row: 2; padding-right: var(--gutter); }
-.section-lead { display: flex; flex-direction: column; min-height: 0; overflow: hidden; padding-bottom: 2.4mm; }
-.section-lead .headline { font-weight: 800; font-size: 20pt; line-height: 1.02; letter-spacing: -0.01em; margin: 0.8mm 0 1.4mm; }
-.section-lead .dek { font-size: 9.2pt; }
-.section-lead .body, .deep-dive .body {
-  flex: 1 1 auto; min-height: 0; overflow: hidden;
-  column-count: 3; column-gap: calc(var(--gutter) * 2); column-rule: 0.4pt solid var(--rule);
-}
-.section-lead .body { column-fill: balance; }
-.section-lead .figure .img { height: var(--inside-img, 38mm); }
-.section-lead .short-split { display: grid; grid-template-columns: 2fr 1fr; gap: calc(var(--gutter) * 2); min-height: 0; }
-.section-lead .short-split .figure { margin: 0; }
-.section-lead .short-split .figure .img { height: calc(var(--inside-img, 38mm) + 12mm); }
-.section-lead .short-split .body { column-count: 1; padding-left: var(--gutter); margin-left: calc(var(--gutter) * -1); border-left: 0.4pt solid var(--rule); } /* the rule sits mid-gap */
-.section-lead .figure, .deep-dive .figure { break-inside: avoid; }
-.section-lead .source-row, .deep-dive .source-row { display: flex; align-items: center; justify-content: space-between; gap: 2mm; margin-top: 1.4mm; }
-
-.story-columns { min-height: 0; overflow: hidden; border-top: 1.2pt solid var(--ink); padding-top: 2.2mm; }
-.story-columns .flow {
-  height: 100%; column-count: 3; column-gap: calc(var(--gutter) * 2);
-  column-rule: 0.4pt solid var(--rule); column-fill: balance;
-}
-/* A story may continue into the next column, so columns end level (they used
-   to be break-inside: avoid, leaving gaps and dropping stories that would have
-   fit). A kicker/headline never ends a column, a source line never starts one,
-   and a paragraph keeps 2+ lines on each side of a break. */
-.col-story { break-inside: auto; padding-bottom: 2mm; margin-bottom: 2.4mm; border-bottom: 0.4pt solid var(--rule); }
-.col-story .kicker, .col-story .headline { break-after: avoid; break-inside: avoid; }
-.col-story .source { break-before: avoid; break-inside: avoid; }
-.col-story .body p { orphans: 2; widows: 2; }
-.col-story .headline { font-size: 11pt; text-wrap: pretty; }
-.col-story .body p { font-size: var(--small-size); line-height: 1.33; }
-.col-story .figure .img { height: 22mm; }
-.col-story .source { margin-top: 0.8mm; }
-
 .pull-quote-box { margin: 0 0 3mm; padding: 1.6mm 0 2.4mm; border-top: 1.2pt solid var(--ink); border-bottom: 0.4pt solid var(--rule); }
 .quote-mark { font-family: var(--display); font-weight: 900; font-size: 26pt; line-height: 0.8; color: var(--accent); }
 .pull-quote { font-family: var(--display); font-style: italic; font-weight: 700; font-size: 12pt; line-height: 1.22; margin: 0.6mm 0 1.6mm; }
 .brief-src { font-family: var(--sans); font-size: 5.6pt; letter-spacing: 0.04em; color: var(--muted); }
-.inside-rail .brief-item { margin-bottom: 1.8mm; }
-
-.deep-dive { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
-.deep-dive .headline { font-weight: 800; font-size: 26pt; line-height: 1.0; letter-spacing: -0.012em; margin: 0.8mm 0 1.6mm; }
-.deep-dive .dek { font-size: 9.6pt; padding-bottom: 1.8mm; border-bottom: 0.4pt solid var(--rule); margin-bottom: 2mm; }
-/* Balanced: a slightly short deep dive ends evenly across its columns
-   instead of leaving the last column half empty. */
-.deep-dive .body { column-fill: balance; flex: 0 1 auto; }
-.deep-dive .figure .img { height: var(--inside-img, 44mm); }
-.deep-dive > .source { margin-top: 1.4mm; }
-
 .fun-fact-box { border: 0.8pt solid var(--ink); padding: 2mm 2.4mm; margin-bottom: 3mm; }
 .fun-fact-box p { font-size: var(--small-size); line-height: 1.34; margin: 1mm 0; }
-
 .back-band { display: grid; grid-template-columns: 2fr 1fr; gap: calc(var(--gutter) * 2); align-items: center; border-top: 1.6pt solid var(--ink); padding: 2.6mm 0 2.4mm; }
 .feedback-box { display: flex; gap: 3mm; align-items: center; border: 0.8pt solid var(--ink); padding: 2.4mm 3mm; }
 .feedback-headline { font-family: var(--display); font-weight: 800; font-size: 12pt; }
@@ -382,7 +274,6 @@ body {
 .qr-lg { width: 16mm; height: 16mm; }
 .colophon { text-align: center; }
 .colophon-line { font-style: italic; font-size: 9pt; margin: 0 0 1mm; }
-
 /* ---------- fit diagnostics (preview only) ---------- */
 .overflowing { outline: 1.2pt dashed #d0021b; outline-offset: -1pt; }
 `;

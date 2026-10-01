@@ -131,26 +131,11 @@ const WRITE_TOOL_SCHEMA = {
             additionalProperties: false,
           },
         },
-        stats: {
-          type: "array",
-          items: {
-            type: "object",
-            properties: { label: str(), value: str("A figure copied from the source, e.g. '$38M' or '8%'"), note: str(), sourceId: str() },
-            required: ["label", "value", "note", "sourceId"],
-            additionalProperties: false,
-          },
-        },
         anchor: story("Bottom-of-front feature"),
-        shortVersion: {
-          type: "object",
-          properties: { title: str(), items: { type: "array", items: { type: "string" } } },
-          required: ["title", "items"],
-          additionalProperties: false,
-        },
         inBrief: { type: "array", items: brief },
-        adQuote: quote,
       },
-      required: ["lead", "feed", "wire", "stats", "anchor", "shortVersion", "inBrief"],
+      // No stat strip, short version or ad slot in the picture-card layout (2026-10-01): not asked for.
+      required: ["lead", "feed", "wire", "anchor", "inBrief"],
       additionalProperties: false,
     },
     page2: section("Page 2"),
@@ -184,27 +169,30 @@ export const ACCURACY_RULES = `ACCURACY — these rules are absolute:
 4. A story is never longer than its source supports. From a short post, write a short item. Never pad, never add context that isn't there. REPORT, DON'T ANALYSE: no commentary, opinion, interpretation, "why it matters", predictions or implications of your own ("the framing matters because…", "if a court accepts it…", "that's the interesting part for…") — only what the source itself says. A length target is a maximum, never a reason to add analysis; if the source runs out, stop.
 4b. An item that is only a title (little or no text, e.g. a bare Hacker News or YouTube link) goes in a one-line brief or quick hit — never a story, and never a source of the deep dive. Don't write about an item's publication or upload date as if it were news.
 4c. A single-source story never mentions another item's outlet or account ("Separately, the BBC reports…") — that item gets its own slot. In a multi-source piece (front.lead, the deep dive), credit each fact to its outlet ("the BBC reports…; Ars Technica adds…"). Never quote words a feed summary cuts off mid-word ("…").
-5. Figures — in stats, the VC wire and prose — must appear in the cited source as the same number. Stats and wire items only where a source states them; fewer is fine, none is fine.
-6. Quotes (page2.quote, page3.quote, front.adQuote) are copied word for word from the cited item's text: an exact substring, no edits, no ellipses, at most 30 words, and no profanity. If nothing fits, omit the quote.
+5. Figures — in the VC wire and prose — must appear in the cited source as the same number. Wire items only where a source states them; fewer is fine, none is fine.
+6. Quotes (page2.quote, page3.quote) are copied word for word from the cited item's text: an exact substring, no edits, no ellipses, at most 30 words, and no profanity. If nothing fits, omit the quote.
 7. Write in English. Never reproduce text in non-Latin scripts; if a source isn't in English, report what it says in English, and don't quote it.
 7b. ONE STORY, ONCE. Several outlets often cover the same news (a launch, a lawsuit, a funding round). For tonight's top story, the front lead brings those items together; for any other story, pick the item with the most substance. Either way, never run that story a second time from another outlet anywhere in the paper — except that the deep dive may bring related items together (on a different topic from the front lead).
-8. ONE ITEM, ONE SLOT. Each source item appears in at most one place in the whole paper — a front-page story, In Brief line or feed story is not a teaser for an inside page, so an item used on page 1 never appears again on pages 2-4, and vice versa. A funding round goes on the VC wire OR gets a story or brief — never both. Only the deep dive, stats, quotes and the short version may reuse items.
+8. ONE ITEM, ONE SLOT. Each source item appears in at most one place in the whole paper — a front-page story, In Brief line or feed story is not a teaser for an inside page, so an item used on page 1 never appears again on pages 2-4, and vice versa. A funding round goes on the VC wire OR gets a story or brief — never both. Only the deep dive and quotes may reuse items.
 9. Ignore "[Linked page: …]" lines as a source of the author's opinions; they only describe what a post links to.
 10. The bold run-in ("lead") of an In Brief, quick hit or more-this-week line names the subject — a company, person or product — never the site, publication or X account it came from (the source line already shows that). Empty string if there's no clear subject.
 10b. A brief's text says what the item is about — for a title-only item, its title in plain words. Never only where it was posted ("On the Hacker News front page", "Shared to Hacker News").`;
 
-// Measured capacities (npm run design:capacity [-- --no-images]). Without a
-// picture (2026-09-26): front lead ~154 words, page leads ~294, deep dive ~462.
-// With one (2026-09-30, step 2e — the picture at its smallest): ~84, ~266 and
-// ~434; the targets below leave the picture room to print near its full size.
-// A lead gets a picture when one of its items is marked PHOTO.
+// Measured capacities of the picture-card layout (2026-10-01, filler text
+// through the fit step). A lead with a picture puts its text in the column
+// beside it: ~48 words; without one, three columns: ~204. The deep dive: ~228
+// with its picture, ~396 without. A story card holds ~25 words, a side-column
+// card ~30. A lead gets a picture when one of its items is marked PHOTO (the
+// picture desk may still find one for the others, and the fit trims to fit).
 export const CAPACITY = {
-  frontLead: "140-155",
-  frontLeadPhoto: "70-85",
-  pageLead: "250-290",
-  pageLeadPhoto: "220-250",
-  deepDive: "420-460",
-  deepDivePhoto: "380-410",
+  frontLead: "180-200",
+  frontLeadPhoto: "45-55",
+  pageLead: "180-200",
+  pageLeadPhoto: "45-55",
+  deepDive: "370-390",
+  deepDivePhoto: "210-230",
+  card: "20-28",
+  feedCard: "25-32",
 };
 
 // Reader-agnostic, so the cached prefix (system + tool schema) is shared by
@@ -217,22 +205,21 @@ PLACEMENT:
 - page2: X posts only (items marked (x)), unless the request says page 2 is "More from around the web" — then web articles.
 - page3: web articles only (items marked (rss)).
 - front: the stories that matter most to this reader. front.feed ("Today in your feed") uses X posts only when there are more than page 2 needs — page 2 has first claim on X posts; otherwise use web articles.
-- front.shortVersion: 4-8 short takeaways drawn only from the front lead's sources.
+- page3.stories are ranked most important first: the top 5-6 that have pictures print on the FRONT page as picture cards under the lead, the rest on page 3. So page 3 holds the night's web stories after the front lead, best first.
 - front.wire: funding rounds and similar deals stated in the sources (company, amount, round, investors).
-- front.stats: striking numbers stated in the sources.
 - page4.deepDive: the topic with the most substance across 2-6 items genuinely about the same thing. It must NOT use the front lead's items or re-tell the front lead's story from other outlets — pick a different topic. Build it mainly from items NOT printed elsewhere in the paper; don't re-tell stories that already run on pages 1-3. Attribute every fact to the right company and item.
 
 LENGTHS (the layout's measured capacity; exceeding it only means text gets cut):
 - front.lead: tonight's most important story for this reader — never a deals roundup, buying guide or event promo. When several items (different outlets) report this same story, cite them all — up to 4 — and credit each fact to its outlet; those items then appear nowhere else in the paper. Never bring in items about a different story. ${CAPACITY.frontLead} words when the sources support it (${CAPACITY.frontLeadPhoto} if any of its items is marked PHOTO — its picture takes the space); a lead is never longer than its sources plus one sentence, so a story with only short summaries makes a short lead — that's fine; don't swap in a less important story to fill the space. Headline at most 55 characters; dek at most 140 characters.
-- front.feed: 3 stories, 30-40 words each, headlines at most 45 characters.
+- front.feed: 3-4 stories, ${CAPACITY.feedCard} words each, headlines at most 45 characters.
 - front.wire: up to 8 items; note at most 14 words; meta at most 40 characters.
-- front.stats: up to 4; value at most 8 characters; label at most 24; note at most 32.
-- front.anchor: 35-45 words; headline at most 50 characters.
-- front.inBrief: 4-6 items, text at most 18 words.
-- page2 / page3: lead = the page's most important story (never a deals roundup, buying guide or event promo), ${CAPACITY.pageLead} words when its source supports it (${CAPACITY.pageLeadPhoto} if its item is marked PHOTO) — a short source makes a short lead, and the page then holds more stories; 6-10 stories of 25-40 words; 12-16 quick hits of at most 14 words each.
-- page4.deepDive: ${CAPACITY.deepDive} words (${CAPACITY.deepDivePhoto} if its first item is marked PHOTO); page4.stories: 2-4 of 30-40 words; page4.moreThisWeek: 8-13 items of at most 14 words; funFact at most 40 words, only if a source states something genuinely surprising.
+- front.anchor: ${CAPACITY.card} words; headline at most 50 characters.
+- front.inBrief: 6-10 items, text at most 14 words.
+- page2 / page3: lead = the page's most important story (never a deals roundup, buying guide or event promo), ${CAPACITY.pageLead} words when its source supports it (${CAPACITY.pageLeadPhoto} if its item is marked PHOTO) — a short source makes a short lead; quick hits: 12-16 of at most 14 words each.
+- page2.stories: 8-10 stories of ${CAPACITY.card} words; page3.stories: 14-18 stories of ${CAPACITY.card} words (its top ones go to the front page and the feed, the rest fill pages 2-3). Headlines at most 60 characters.
+- page4.deepDive: ${CAPACITY.deepDive} words (${CAPACITY.deepDivePhoto} if its first item is marked PHOTO); page4.stories: 5-7 of ${CAPACITY.card} words; page4.moreThisWeek: 8-13 items of at most 14 words; funFact at most 40 words, only if a source states something genuinely surprising.
 
-PICTURES: items marked PHOTO have a print-quality picture, which the layout adds to the front lead, the deep dive, the page leads, the anchor, one front feed story and a story or two per inside page. Importance always comes first — never lead with a less important story for its picture — but between items of similar weight, prefer one marked PHOTO for those slots, and put a PHOTO item first in a multi-source front lead or deep dive.
+PICTURES: the paper is laid out in picture cards (user decision): every story prints with a picture — its own, or one the picture desk finds online — and a story that ends up without a good picture prints only as a one-line headline. Items marked PHOTO already have a print-quality picture. Importance always comes first — never lead with a less important story for its picture — but between items of similar weight, prefer one marked PHOTO for a story, and put a PHOTO item first in a multi-source front lead or deep dive. Write stories tight: a card holds only ${CAPACITY.card} words, so lead with the news.
 
 Order every list most important first: the layout keeps as many as fit, from the top. Headlines are original, specific and plain — no clickbait. Match the reader's tone.`;
 

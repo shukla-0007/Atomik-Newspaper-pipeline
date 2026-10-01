@@ -94,22 +94,20 @@ export function findGaps(d: Draft, missing: RequiredSlot[], items: SourceItem[],
   if (!d.front.anchor) want("front.anchor", 0, 1, 0, 1);
   want("front.inBrief", d.front.inBrief.length, 4, 1, 2);
 
-  // Pages 2 and 3: a lead that can't print is replaced; a short one leaves room for more stories.
+  // Pages 2 and 3: a lead that can't print is replaced.
   for (const k of ["page2", "page3"] as const) {
     const p = d[k];
     const leadMissing = missing.includes(`${k}.lead`);
     if (leadMissing && eligible(k).length) gaps.push({ slot: `${k}.lead`, count: 1, why: "the drafted lead couldn't be printed" });
-    const leadWords = leadMissing ? 250 : storyWords(p.lead);
-    const target = leadWords >= 200 ? 3 : leadWords >= 100 ? 6 : 9;
-    want(`${k}.stories`, p.stories.length, target, 1, 2);
+    // Picture cards (2026-10-01): page 3's top stories also fill the front page's cards.
+    want(`${k}.stories`, p.stories.length, k === "page3" ? 14 : 8, 1, 2);
     want(`${k}.quickHits`, p.quickHits.length, p.quote ? 13 : 16, 2, 4);
   }
 
   // Back page.
   const deepMissing = missing.includes("page4.deepDive");
   if (deepMissing) gaps.push({ slot: "page4.deepDive", count: 1, why: "the drafted deep dive couldn't be printed" });
-  const deepWords = deepMissing ? 440 : storyWords(d.page4.deepDive);
-  want("page4.stories", d.page4.stories.length, deepWords >= 400 ? 0 : deepWords >= 300 ? 3 : 6, 1, 2);
+  want("page4.stories", d.page4.stories.length, 5, 1, 2); // a row of three cards and two in the rail
   want("page4.moreThisWeek", d.page4.moreThisWeek.length, 13, 2, 4);
 
   return { gaps, worthCalling };
@@ -218,7 +216,7 @@ SLOTS:
 - Each AVAILABLE item may be used once across everything you write. Don't cover a topic, company or person the paper already covers — the request lists everything already printed: stories, the VC wire, stats and one-line briefs.
 - If an item isn't worth printing for this reader, or is on a topic to skip, leave it out — writing fewer than asked is fine.
 - front.lead (only when requested): the most important story among the AVAILABLE items — never a deals roundup, buying guide or event promo — not on the deep dive's topic; it may cite up to 4 available items reporting that same story, crediting each fact to its outlet; ${CAPACITY.frontLead} words when the sources support it (${CAPACITY.frontLeadPhoto} if any of its items is marked PHOTO); headline at most 55 characters. Also fill frontTakeaways with 4-8 short takeaways drawn only from its items; otherwise leave frontTakeaways empty.
-- Lengths: stories 25-40 words (front.feed 30-40, front.anchor 35-45); a page lead from the most important available item — never a deals roundup, buying guide or event promo — ${CAPACITY.pageLead} words when its source supports it (${CAPACITY.pageLeadPhoto} if marked PHOTO); the deep dive ${CAPACITY.deepDive} words (${CAPACITY.deepDivePhoto} if its first item is marked PHOTO) from 2-6 items genuinely about the same thing, never the front lead's item or topic; briefs at most 14 words.
+- Lengths: stories ${CAPACITY.card} words (front.feed ${CAPACITY.feedCard}); a page lead from the most important available item — never a deals roundup, buying guide or event promo — ${CAPACITY.pageLead} words when its source supports it (${CAPACITY.pageLeadPhoto} if marked PHOTO); the deep dive ${CAPACITY.deepDive} words (${CAPACITY.deepDivePhoto} if its first item is marked PHOTO) from 2-6 items genuinely about the same thing, never the front lead's item or topic; briefs at most 14 words.
 - Headlines are original, specific and plain. Order each slot most important first.`;
 
 /** The refill request: the slots to fill, everything already printed, and

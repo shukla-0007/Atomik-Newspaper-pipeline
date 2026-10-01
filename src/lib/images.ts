@@ -228,7 +228,7 @@ export async function resolveImages(items: SourceItem[], engine: LayoutEngine): 
 
 /** Every story block in the paper that can carry a picture. */
 function storyBlocks(p: Paper): StoryBlock[] {
-  return [p.front.lead, ...p.front.feed, ...(p.front.anchor ? [p.front.anchor] : []), p.page2.lead, ...p.page2.stories, p.page3.lead, ...p.page3.stories, p.page4.deepDive, ...(p.page4.stories ?? [])];
+  return [p.front.lead, ...p.front.feed, ...(p.front.anchor ? [p.front.anchor] : []), ...(p.front.stories ?? []), p.page2.lead, ...p.page2.stories, p.page3.lead, ...p.page3.stories, p.page4.deepDive, ...(p.page4.stories ?? [])];
 }
 
 // Where pictures go. User decisions, 2026-10-01: first "about 15-18 per
@@ -244,7 +244,8 @@ export interface PictureSlot {
   group: string;
   where: string; // for logs and the picture desk, e.g. "page 2 story"
 }
-export const GROUP_MAX: Record<string, number> = { "front-lead": 1, "deep-dive": 1, "p2-lead": 1, "p3-lead": 1, anchor: 1, feed: 3, "p2-stories": 12, "p3-stories": 12, "p4-stories": 6 };
+// Page 3 holds the most: its top pictured stories become the front page's cards (lib/arrange.ts).
+export const GROUP_MAX: Record<string, number> = { "front-lead": 1, "deep-dive": 1, "p2-lead": 1, "p3-lead": 1, anchor: 1, feed: 4, "p2-stories": 12, "p3-stories": 24, "p4-stories": 8 };
 export const PICTURE_COVERAGE_TARGET = 0.75; // 15 of 20 stories
 
 export function pictureSlots(p: Paper): PictureSlot[] {
@@ -270,6 +271,17 @@ export function pictureCoverage(p: Paper): { withPicture: number; stories: numbe
   const stories = storyBlocks(p).filter((s) => s.paragraphs.length > 0);
   const withPicture = stories.filter((s) => s.image?.src).length;
   return { withPicture, stories: stories.length, share: stories.length ? withPicture / stories.length : 0 };
+}
+
+/** Printed pictures on each of the four pages (for the run log). */
+export function picturesPerPage(p: Paper): number[] {
+  const n = (list: (StoryBlock | undefined)[]) => list.filter((s) => s?.image?.src).length;
+  return [
+    n([p.front.lead, ...p.front.feed, p.front.anchor, ...(p.front.stories ?? [])]),
+    n([p.page2.lead, ...p.page2.stories]),
+    n([p.page3.lead, ...p.page3.stories]),
+    n([p.page4.deepDive, ...(p.page4.stories ?? [])]),
+  ];
 }
 
 /** Whether a picture repeats one already used — by address, or the same

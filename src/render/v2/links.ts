@@ -23,7 +23,7 @@ function pageUnits(p: Paper): { page: number; units: { unit: Numbered; title: st
   const f = p.front;
   const b = p.page4;
   return [
-    { page: 1, units: [...stats(f.stats), ...stories(f.feed), ...story(f.lead), ...wire(f.wire), ...story(f.anchor), ...briefs(f.inBrief)] },
+    { page: 1, units: [...stats(f.stats), ...story(f.lead), ...story(f.anchor), ...stories(f.stories), ...briefs(f.inBrief), ...stories(f.feed), ...wire(f.wire)] },
     { page: 2, units: [...story(p.page2.lead), ...stories(p.page2.stories), ...briefs(p.page2.quickHits)] },
     { page: 3, units: [...story(p.page3.lead), ...stories(p.page3.stories), ...briefs(p.page3.quickHits)] },
     {

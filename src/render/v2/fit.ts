@@ -1,253 +1,36 @@
 import type { BackPage, FrontPage, Paper, SectionPage, StoryBlock } from "./types.js";
 import { backPageHtml, sectionPageHtml, type InsideLayout } from "./inside.js";
 import { frontPageHtml, type LayoutOptions } from "./front.js";
-import { isOverflowing, type LayoutEngine, type ModuleFit } from "./render.js";
+import { isOverflowing, type LayoutEngine, type ModuleFit, type TrimResult } from "./render.js";
 import { isNumbered, numberPaper } from "./links.js";
+import { sentenceSplit } from "./cards.js";
+import { stripEmoji } from "./text.js";
 
-// The fit step: makes a paper's content fit the fixed page grid without an
-// LLM and without inventing anything. It only ever REMOVES content, in
-// ranked order, at clean boundaries:
+// The fit step for the picture-card layout (user decision, 2026-10-01). It
+// makes a paper's content fit the fixed page grid without an LLM and without
+// inventing anything. It only ever REMOVES content, at clean boundaries, in
+// one pass in the browser (render.ts TRIM_SCRIPT), then applies the same cuts
+// to the paper's data:
 //
-//   feed rail (stories)  -> trim the lowest-ranked story's trailing sentences, then drop
-//                           its image, then drop the story
-//   wire, in brief, short version -> drop the lowest-ranked item
-//   lead, anchor -> shrink the image a little (to a floor), then trim trailing
-//                   sentences; the anchor may drop its image, then itself
-//   headlines, deks, pull quotes, ads -> never touched; if they don't fit, it's reported
+//   card rows, rail cards -> a column that overflows drops its optional blocks,
+//                            last first (second rows of cards, rail cards after the first)
+//   story text            -> whole sentences from the end, until it fits its box;
+//                            if one sentence alone is too long, it's cut at a word, "…"
+//   lists                 -> one-line headlines from the bottom; a list continued in
+//                            the main column takes the room left there
+//   headlines, pictures, pull quotes -> never touched; pictures keep their size
 //
-// Prose is only cut at sentence boundaries (Intl.Segmenter), from the end —
-// what's left is a subset of the fact-checked text, never a rewrite. If the
-// lead then ends short, the hero image grows back to fill the gap.
-//
-// Type size is deliberately NOT a knob: body text already sits at the brief's
-// 9.5pt minimum, and one size across the paper keeps it consistent.
-//
-// Both variants are fitted; the one that loses least wins (classic preferred
-// on near-ties, since it's the house front page).
+// What's left of a story is a leading run of its fact-checked sentences. A
+// column that still overflows after this is reported (unresolved), never
+// silently clipped. Modules the card layout doesn't print (the stat strip, the
+// short version, the ad slot, worth watching) are cleared, so the saved paper,
+// the checks and the links page describe exactly what's on the page.
 
 export interface FitAction {
   module: string;
-  action: "drop-item" | "trim-sentence" | "shrink-image" | "grow-image";
+  action: "drop-item" | "trim-sentence" | "cut-sentence";
   detail: string;
 }
-
-export interface FitOutcome {
-  variant: FrontPage["variant"];
-  page: FrontPage; // the fitted content — what actually gets printed
-  layout: LayoutOptions;
-  actions: FitAction[];
-  wordsRemoved: number;
-  itemsDropped: number;
-  unresolved: ModuleFit[]; // still overflowing after every allowed action
-  final: ModuleFit[];
-}
-
-// max: a short lead's photo grows to fill the space (step 2e: 56 -> 80mm, a
-// front-page photo rather than white space under two short columns).
-const LEAD_IMAGE = { default: 44, min: 36, max: 80, step: 2 };
-// With no VC wire the lead spans three columns (about 180mm wide): its photo
-// may grow to about 3:2 at that width, or a short lead leaves most of the
-// space empty (fallback edition, 2026-10-01).
-const LEAD_IMAGE_MAX_NO_WIRE = 120;
-const ANCHOR_IMAGE = { classic: 32, banner: 26, min: 22, step: 2 };
-const MIN_ITEMS: Record<string, number> = { feed: 1, wire: 1, "in-brief": 1, "short-version": 3 };
-const MIN_LEAD_SENTENCES = 3;
-const LEAD_UNDERFILL_MM = 12; // grow the hero image back when the lead ends this short
-const PREFER_CLASSIC_WITHIN_WORDS = 40;
-const MAX_ITERATIONS = 500;
-
-const segmenter = new Intl.Segmenter("en", { granularity: "sentence" });
-
-function sentences(text: string): string[] {
-  return [...segmenter.segment(text)].map((s) => s.segment);
-}
-
-function wordCount(text: string): number {
-  return text.trim().split(/\s+/).filter(Boolean).length;
-}
-
-function sentenceCount(paragraphs: string[]): number {
-  return paragraphs.reduce((n, p) => n + sentences(p).length, 0);
-}
-
-// Removes the last sentence of the last paragraph. Returns the removed
-// sentence, or null if that would go below minSentences.
-function trimLastSentence(story: StoryBlock, minSentences: number): string | null {
-  if (sentenceCount(story.paragraphs) <= minSentences) return null;
-  const last = story.paragraphs.length - 1;
-  const parts = sentences(story.paragraphs[last]);
-  const removed = parts.pop()!;
-  const rest = parts.join("").trimEnd();
-  if (rest) story.paragraphs[last] = rest;
-  else story.paragraphs.pop();
-  return removed.trim();
-}
-
-interface State {
-  page: FrontPage;
-  layout: LayoutOptions;
-  actions: FitAction[];
-  wordsRemoved: number;
-  itemsDropped: number;
-}
-
-// Applies the next allowed action for one overflowing module. Returns false
-// when nothing more may be removed from it.
-function shrinkModule(module: string, s: State): boolean {
-  const p = s.page;
-  const act = (action: FitAction["action"], detail: string, words = 0, items = 0) => {
-    s.actions.push({ module, action, detail });
-    s.wordsRemoved += words;
-    s.itemsDropped += items;
-    return true;
-  };
-  const dropLast = <T>(list: T[], min: number, describe: (x: T) => string, words: (x: T) => number) => {
-    if (list.length <= min) return false;
-    const x = list.pop()!;
-    return act("drop-item", describe(x), words(x), 1);
-  };
-  const storyWords = (st: StoryBlock) => wordCount([st.headline, ...st.paragraphs].join(" "));
-
-  switch (module) {
-    case "feed": {
-      // Banner variant stacks "in brief" under the feed (when an ad holds the
-      // corner): those go first.
-      if (p.variant === "banner" && p.adSlot && p.inBrief.length > 0) {
-        return dropLast(p.inBrief, 0, (b) => `in brief: ${b.lead}`, (b) => wordCount(`${b.lead} ${b.text}`));
-      }
-      // Lowest-ranked story first: trim its prose, then drop the story; a
-      // picture goes only when the floor is reached (user decision,
-      // 2026-10-01: at least 15 of 20 printed stories carry a picture).
-      const last = p.feed[p.feed.length - 1];
-      if (!last) return false;
-      const cut = trimLastSentence(last, 1);
-      if (cut !== null) return act("trim-sentence", `${last.headline}: ${cut}`, wordCount(cut));
-      if (p.feed.length > MIN_ITEMS.feed) return dropLast(p.feed, MIN_ITEMS.feed, (st) => st.headline, storyWords);
-      if (last.image) {
-        delete last.image;
-        return act("drop-item", `${last.headline}: image`);
-      }
-      return false;
-    }
-    case "wire":
-      return dropLast(p.wire, MIN_ITEMS.wire, (w) => w.company, (w) => wordCount(`${w.company} ${w.note}`));
-    case "in-brief":
-      return dropLast(p.inBrief, MIN_ITEMS["in-brief"], (b) => b.lead, (b) => wordCount(`${b.lead} ${b.text}`));
-    case "short-version":
-      return p.shortVersion ? dropLast(p.shortVersion.items, MIN_ITEMS["short-version"], (x) => x, wordCount) : false;
-    case "lead": {
-      const img = s.layout.leadImageMm ?? LEAD_IMAGE.default;
-      if (p.lead.image && img > LEAD_IMAGE.min) {
-        s.layout.leadImageMm = img - LEAD_IMAGE.step;
-        return act("shrink-image", `lead image ${img}mm -> ${img - LEAD_IMAGE.step}mm`);
-      }
-      const cut = trimLastSentence(p.lead, MIN_LEAD_SENTENCES);
-      return cut !== null && act("trim-sentence", cut, wordCount(cut));
-    }
-    case "anchor": {
-      if (!p.anchor) return false;
-      const aimg = s.layout.anchorImageMm ?? ANCHOR_IMAGE[p.variant];
-      if (p.anchor.image && aimg > ANCHOR_IMAGE.min) {
-        s.layout.anchorImageMm = aimg - ANCHOR_IMAGE.step;
-        return act("shrink-image", `anchor image ${aimg}mm -> ${aimg - ANCHOR_IMAGE.step}mm`);
-      }
-      const cut = trimLastSentence(p.anchor, 1);
-      if (cut !== null) return act("trim-sentence", cut, wordCount(cut));
-      if (p.anchor.image) {
-        delete p.anchor.image; // images are optional, the story isn't
-        return act("drop-item", "anchor image");
-      }
-      // Last resort: a one-sentence anchor that still doesn't fit (a 55-word
-      // aggregator sentence under a long headline, fallback edition,
-      // 2026-09-27) is dropped whole — an empty cell beats text past the page.
-      const gone = p.anchor;
-      delete p.anchor;
-      return act("drop-item", `anchor: ${gone.headline}`, wordCount([gone.headline, ...gone.paragraphs].join(" ")), 1);
-    }
-    default:
-      return false; // stats, banner, ad-slot: never altered
-  }
-}
-
-// The shared fit loop: measure, apply one allowed removal to every
-// overflowing module (modules sit in fixed grid cells, so they're
-// independent), re-measure, until everything fits or nothing more may go.
-async function runFitLoop(measure: () => Promise<ModuleFit[]>, shrink: (module: string) => boolean | Promise<boolean>): Promise<ModuleFit[]> {
-  const stuck = new Set<string>();
-  let fits = await measure();
-  for (let i = 0; i < MAX_ITERATIONS; i++) {
-    const over = fits.filter((f) => isOverflowing(f) && !stuck.has(f.module));
-    if (over.length === 0) break;
-    for (const f of over) if (!(await shrink(f.module))) stuck.add(f.module);
-    fits = await measure();
-  }
-  return fits;
-}
-
-export async function fitVariant(engine: LayoutEngine, source: FrontPage, variant: FrontPage["variant"]): Promise<FitOutcome> {
-  const s: State = {
-    page: { ...structuredClone(source), variant },
-    layout: { leadImageMm: LEAD_IMAGE.default, anchorImageMm: ANCHOR_IMAGE[variant] },
-    actions: [],
-    wordsRemoved: 0,
-    itemsDropped: 0,
-  };
-
-  const measure = async () => engine.measure(await frontPageHtml(s.page, s.layout));
-  let fits = await runFitLoop(measure, (module) => shrinkModule(module, s));
-
-  // Underfill: the lead ended short — grow the hero image back, one step at a time.
-  const leadFit = () => fits.find((f) => f.module === "lead");
-  const maxImage = s.page.wire.length ? LEAD_IMAGE.max : LEAD_IMAGE_MAX_NO_WIRE;
-  while (s.page.lead.image && (s.layout.leadImageMm ?? LEAD_IMAGE.default) < maxImage && (leadFit()?.spareMm ?? 0) > LEAD_UNDERFILL_MM) {
-    const before = s.layout.leadImageMm ?? LEAD_IMAGE.default;
-    s.layout.leadImageMm = before + LEAD_IMAGE.step;
-    const next = await measure();
-    if (isOverflowing(next.find((f) => f.module === "lead")!)) {
-      s.layout.leadImageMm = before; // one step too far — back off
-      fits = await measure();
-      break;
-    }
-    s.actions.push({ module: "lead", action: "grow-image", detail: `lead image ${before}mm -> ${before + LEAD_IMAGE.step}mm (fill gap)` });
-    fits = next;
-  }
-
-  return {
-    variant,
-    page: s.page,
-    layout: s.layout,
-    actions: s.actions,
-    wordsRemoved: s.wordsRemoved,
-    itemsDropped: s.itemsDropped,
-    unresolved: fits.filter(isOverflowing),
-    final: fits,
-  };
-}
-
-export async function fitFrontPage(engine: LayoutEngine, page: FrontPage): Promise<{ chosen: FitOutcome; considered: FitOutcome[] }> {
-  // The classic front page is built around its stat strip; with fewer than
-  // two sourced stats it would look empty, so only the banner is tried.
-  const variants: FrontPage["variant"][] = page.stats.length >= 2 ? ["classic", "banner"] : ["banner"];
-  const considered: FitOutcome[] = [];
-  for (const v of variants) considered.push(await fitVariant(engine, page, v));
-
-  const chosen = considered.reduce((best, o) => {
-    if (o.unresolved.length !== best.unresolved.length) return o.unresolved.length < best.unresolved.length ? o : best;
-    const margin = o.variant === "classic" ? PREFER_CLASSIC_WITHIN_WORDS : best.variant === "classic" ? -PREFER_CLASSIC_WITHIN_WORDS : 0;
-    return o.wordsRemoved - margin < best.wordsRemoved ? o : best;
-  });
-  return { chosen, considered };
-}
-
-// ---------- pages 2-4 ----------
-// Same rules as the front page: remove only, lowest-ranked first, prose cut at
-// sentence ends, headlines / quotes / fun facts / feedback never touched.
-//   section lead  -> shrink image, then trim sentences (floor 3)
-//   story columns -> trim the last story's sentences -> drop its image -> drop it (floor 1)
-//   rail          -> drop quick hits from the bottom, then the pull quote (whole, never shortened)
-//   deep dive     -> shrink image, then trim sentences (floor 5); grows its image back if short
-//   back stories  -> like story columns, but may drop to none (they only fill a short deep dive's space)
-//   back rail     -> drop "more this week", then "worth watching", from the bottom
 
 export interface PageFitOutcome<T> {
   page: T;
@@ -259,161 +42,120 @@ export interface PageFitOutcome<T> {
   final: ModuleFit[];
 }
 
-const INSIDE_IMAGE = { section: 38, deep: 44, min: 28, max: 60, step: 2 };
+export interface FitOutcome extends PageFitOutcome<FrontPage> {
+  variant: FrontPage["variant"];
+  layout: LayoutOptions;
+}
 
-interface PageState {
-  layout: InsideLayout;
+const words = (t: string) => t.trim().split(/\s+/).filter(Boolean).length;
+
+type Container = Record<string, unknown>;
+
+/** The story a trim key names, e.g. "page2.stories.3" or "front.lead" (prefix removed). */
+function storyAt(page: Container, path: string[]): StoryBlock | undefined {
+  const v = page[path[0]];
+  if (path.length === 1) return v as StoryBlock | undefined;
+  return Array.isArray(v) ? (v[Number(path[1])] as StoryBlock | undefined) : undefined;
+}
+
+/** Keeps the first `n` sentences of a story (and cuts the last to `cutWords` words). Returns the words removed. */
+export function keepSentences(story: StoryBlock, n: number, cutWords?: number): number {
+  const before = words(story.paragraphs.join(" "));
+  const out: string[] = [];
+  let left = n;
+  for (const p of story.paragraphs) {
+    if (left <= 0) break;
+    const ss = sentenceSplit(p).slice(0, left);
+    left -= ss.length;
+    if (ss.length) out.push(ss.join(" "));
+  }
+  if (cutWords !== undefined && out.length) {
+    const last = sentenceSplit(out[out.length - 1]);
+    // Counted as printed (emoji removed), like the trimming pass counted it.
+    const w = stripEmoji(last.pop()!).split(/\s+/).slice(0, cutWords).join(" ").replace(/\s*[,;:—–-]+$/, "");
+    out[out.length - 1] = [...last, `${w}…`].join(" ");
+  }
+  story.paragraphs = out;
+  return before - words(out.join(" "));
+}
+
+interface Applied {
   actions: FitAction[];
   wordsRemoved: number;
   itemsDropped: number;
 }
 
-function actor(module: string, s: PageState) {
-  return (action: FitAction["action"], detail: string, words = 0, items = 0) => {
-    s.actions.push({ module, action, detail });
-    s.wordsRemoved += words;
-    s.itemsDropped += items;
-    return true;
-  };
+/** Applies a trimming pass to one page's content (keys start with `prefix.`). */
+function applyTrim(page: Container, prefix: string, r: TrimResult, layout: { splits?: Record<string, number> }): Applied {
+  const a: Applied = { actions: [], wordsRemoved: 0, itemsDropped: 0 };
+  const mine = (key: string) => key.startsWith(`${prefix}.`);
+  for (const [key, t] of Object.entries(r.texts)) {
+    if (!mine(key) || (t.sentences >= t.total && t.words === undefined)) continue;
+    const story = storyAt(page, key.slice(prefix.length + 1).split("."));
+    if (!story) continue;
+    const removed = keepSentences(story, t.sentences, t.words);
+    a.wordsRemoved += removed;
+    a.actions.push({ module: key, action: t.words === undefined ? "trim-sentence" : "cut-sentence", detail: `${story.headline}: ${t.total - t.sentences} sentence(s), ${removed} words` });
+  }
+  // Dropped cards, highest index first so the others keep their places.
+  const dropped = r.dropped.filter(mine).map((k) => k.slice(prefix.length + 1).split(".")).sort((x, y) => Number(y[1]) - Number(x[1]));
+  for (const [field, index] of dropped) {
+    const list = page[field] as StoryBlock[] | undefined;
+    const [gone] = list?.splice(Number(index), 1) ?? [];
+    if (!gone) continue;
+    a.itemsDropped++;
+    a.wordsRemoved += words([gone.headline, ...gone.paragraphs].join(" "));
+    a.actions.push({ module: `${prefix}.${field}`, action: "drop-item", detail: gone.headline });
+  }
+  for (const [key, l] of Object.entries(r.lists)) {
+    if (!mine(key)) continue;
+    const field = key.slice(prefix.length + 1);
+    const list = page[field] as unknown[] | undefined;
+    if (!list) continue;
+    if (l.split !== undefined) (layout.splits ??= {})[key] = l.split;
+    if (list.length > l.kept) {
+      const gone = list.splice(l.kept);
+      a.itemsDropped += gone.length;
+      a.actions.push({ module: key, action: "drop-item", detail: `${gone.length} item(s)` });
+    }
+  }
+  return a;
 }
 
-export async function shrinkStoryList(stories: StoryBlock[], min: number, act: ReturnType<typeof actor>, overflowsWithout: (i: number) => Promise<boolean>): Promise<boolean> {
-  const last = stories[stories.length - 1];
-  if (!last) return false;
-  const cut = trimLastSentence(last, 1);
-  if (cut !== null) return act("trim-sentence", `${last.headline}: ${cut}`, wordCount(cut));
-  // Stories go before pictures (user decision, 2026-10-01: at least 15 of 20
-  // printed stories carry a picture); a picture goes only at the floor.
-  if (stories.length <= min) {
-    if (!last.image) return false;
-    delete last.image;
-    return act("drop-item", `${last.headline}: image`);
+async function fitPage<T extends Container>(engine: LayoutEngine, source: T, prefix: string, render: (page: T, layout: InsideLayout) => Promise<string>, initial: InsideLayout = {}): Promise<PageFitOutcome<T>> {
+  const page = structuredClone(source);
+  const layout: InsideLayout = { ...initial };
+  const total: Applied = { actions: [], wordsRemoved: 0, itemsDropped: 0 };
+  // One pass normally settles a page; a second runs only if the re-rendered page still overflows.
+  let final: ModuleFit[] = [];
+  for (let pass = 0; pass < 2; pass++) {
+    const r = await engine.trim(await render(page, layout));
+    const a = applyTrim(page, prefix, r, layout);
+    total.actions.push(...a.actions);
+    total.wordsRemoved += a.wordsRemoved;
+    total.itemsDropped += a.itemsDropped;
+    final = await engine.measure(await render(page, layout));
+    if (!final.some(isOverflowing)) break;
   }
-  // Among the lower-ranked half, a story WITHOUT a picture whose removal lets
-  // the rest fit goes first — the paper keeps its pictures, and its top stories.
-  for (let i = stories.length - 1; i >= Math.floor(stories.length / 2); i--) {
-    if (!stories[i].image && !(await overflowsWithout(i))) {
-      const [gone] = stories.splice(i, 1);
-      return act("drop-item", gone.headline, wordCount([gone.headline, ...gone.paragraphs].join(" ")), 1);
-    }
-  }
-  // A page over by several stories (user decision, 2026-10-01 — the
-  // twenty-second run dropped five pictured page-2 stories and kept
-  // unpictured ones): the latest lower-ranked story without a picture goes
-  // even if it alone isn't enough; pictured stories go last.
-  for (let i = stories.length - 1; i >= Math.floor(stories.length / 2); i--) {
-    if (!stories[i].image) {
-      const [gone] = stories.splice(i, 1);
-      return act("drop-item", gone.headline, wordCount([gone.headline, ...gone.paragraphs].join(" ")), 1);
-    }
-  }
-  // A story never splits across columns, so the last one isn't always the one
-  // to drop: a short story can fit a gap that a longer one can't. Drop the
-  // latest story whose removal lets the rest fit; failing that, the last.
-  // (Twelfth paid run: dropping from the end removed a 19-word story that fit
-  // and then a 33-word one, leaving one story where two fit.)
-  let at = stories.length - 1;
-  for (let i = stories.length - 1; i >= 0; i--) {
-    if (!(await overflowsWithout(i))) {
-      at = i;
-      break;
-    }
-  }
-  const [gone] = stories.splice(at, 1);
-  return act("drop-item", gone.headline, wordCount([gone.headline, ...gone.paragraphs].join(" ")), 1);
+  return { page, layout, ...total, unresolved: final.filter(isOverflowing), final };
 }
 
-/** Whether the stories module still overflows with story i taken out (restored after). */
-function storiesOverflowWithout(stories: () => StoryBlock[], measure: () => Promise<ModuleFit[]>) {
-  return async (i: number) => {
-    const list = stories();
-    const [gone] = list.splice(i, 1);
-    try {
-      const f = (await measure()).find((m) => m.module === "stories");
-      return f ? isOverflowing(f) : false;
-    } finally {
-      list.splice(i, 0, gone);
-    }
-  };
-}
-
-function shrinkImageOrTrim(story: StoryBlock, s: PageState, act: ReturnType<typeof actor>, defaultMm: number, minSentences: number): boolean {
-  const img = s.layout.leadImageMm ?? defaultMm;
-  if (story.image && img > INSIDE_IMAGE.min) {
-    s.layout.leadImageMm = img - INSIDE_IMAGE.step;
-    return act("shrink-image", `image ${img}mm -> ${img - INSIDE_IMAGE.step}mm`);
-  }
-  const cut = trimLastSentence(story, minSentences);
-  return cut !== null && act("trim-sentence", cut, wordCount(cut));
+export async function fitFrontPage(engine: LayoutEngine, source: FrontPage): Promise<{ chosen: FitOutcome; considered: FitOutcome[] }> {
+  // Not printed in the card layout: cleared so nothing unprinted is counted as printed.
+  const page: FrontPage = { ...source, stats: [], shortVersion: undefined, adSlot: undefined, anchor: undefined };
+  const o = await fitPage(engine, page as unknown as Container, "front", (p, l) => frontPageHtml(p as unknown as FrontPage, l), { railList: source.wire.length ? "wire" : "inBrief" });
+  const chosen: FitOutcome = { ...o, page: o.page as unknown as FrontPage, variant: source.variant };
+  return { chosen, considered: [chosen] };
 }
 
 export async function fitSectionPage(engine: LayoutEngine, front: FrontPage, source: SectionPage, pageNo: number): Promise<PageFitOutcome<SectionPage>> {
-  const page = structuredClone(source);
-  const s: PageState = { layout: { leadImageMm: INSIDE_IMAGE.section }, actions: [], wordsRemoved: 0, itemsDropped: 0 };
-  const measure = async () => engine.measure(await sectionPageHtml(front, page, pageNo, s.layout));
-  const final = await runFitLoop(measure, (module) => {
-    const act = actor(module, s);
-    switch (module) {
-      case "section-lead":
-        return shrinkImageOrTrim(page.lead, s, act, INSIDE_IMAGE.section, MIN_LEAD_SENTENCES);
-      case "stories":
-        return shrinkStoryList(page.stories, 1, act, storiesOverflowWithout(() => page.stories, measure));
-      case "rail": {
-        const x = page.quickHits.pop();
-        if (x !== undefined) return act("drop-item", `quick hit: ${x.text}`, wordCount(x.text), 1);
-        // Last resort: the pull quote is dropped whole (never shortened — it's verbatim).
-        if (page.quote) {
-          const q = page.quote;
-          delete page.quote;
-          return act("drop-item", `pull quote: ${q.quote.slice(0, 50)}`, wordCount(q.quote), 1);
-        }
-        return false;
-      }
-      default:
-        return false;
-    }
-  });
-  return { page, layout: s.layout, actions: s.actions, wordsRemoved: s.wordsRemoved, itemsDropped: s.itemsDropped, unresolved: final.filter(isOverflowing), final };
+  const o = await fitPage(engine, source as unknown as Container, `page${pageNo}`, (p, l) => sectionPageHtml(front, p as unknown as SectionPage, pageNo, l));
+  return o as unknown as PageFitOutcome<SectionPage>;
 }
 
 export async function fitBackPage(engine: LayoutEngine, front: FrontPage, source: BackPage): Promise<PageFitOutcome<BackPage>> {
-  const page = structuredClone(source);
-  const s: PageState = { layout: { leadImageMm: INSIDE_IMAGE.deep }, actions: [], wordsRemoved: 0, itemsDropped: 0 };
-  const measure = async () => engine.measure(await backPageHtml(front, page, s.layout));
-  let final = await runFitLoop(measure, (module) => {
-    const act = actor(module, s);
-    switch (module) {
-      case "deep-dive":
-        return shrinkImageOrTrim(page.deepDive, s, act, INSIDE_IMAGE.deep, 5);
-      case "stories":
-        // May drop to zero: stories only fill space the deep dive leaves.
-        return shrinkStoryList((page.stories ??= []), 0, act, storiesOverflowWithout(() => page.stories!, measure));
-      case "back-rail": {
-        const more = page.moreThisWeek.pop();
-        if (more) return act("drop-item", `more this week: ${more.text}`, wordCount(more.text), 1);
-        const ww = page.worthWatching.pop();
-        return ww !== undefined && act("drop-item", `worth watching: ${ww.headline}`, wordCount(ww.headline), 1);
-      }
-      default:
-        return false;
-    }
-  });
-
-  // Underfill: a short deep dive grows its image back, one step at a time.
-  const deep = () => final.find((f) => f.module === "deep-dive");
-  while (page.deepDive.image && (s.layout.leadImageMm ?? INSIDE_IMAGE.deep) < INSIDE_IMAGE.max && (deep()?.spareMm ?? 0) > LEAD_UNDERFILL_MM) {
-    const before = s.layout.leadImageMm ?? INSIDE_IMAGE.deep;
-    s.layout.leadImageMm = before + INSIDE_IMAGE.step;
-    const next = await measure();
-    if (isOverflowing(next.find((f) => f.module === "deep-dive")!)) {
-      s.layout.leadImageMm = before;
-      final = await measure();
-      break;
-    }
-    s.actions.push({ module: "deep-dive", action: "grow-image", detail: `image ${before}mm -> ${before + INSIDE_IMAGE.step}mm (fill gap)` });
-    final = next;
-  }
-  return { page, layout: s.layout, actions: s.actions, wordsRemoved: s.wordsRemoved, itemsDropped: s.itemsDropped, unresolved: final.filter(isOverflowing), final };
+  const o = await fitPage(engine, { ...source, worthWatching: [] } as unknown as Container, "page4", (p, l) => backPageHtml(front, p as unknown as BackPage, l));
+  return o as unknown as PageFitOutcome<BackPage>;
 }
 
 export interface FittedPaper {

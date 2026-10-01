@@ -43,6 +43,7 @@ export function printedUnits(p: Paper): Unit[] {
   story("front.lead", p.front.lead);
   p.front.feed.forEach((s, i) => story(`front.feed[${i}]`, s));
   story("front.anchor", p.front.anchor);
+  p.front.stories?.forEach((s, i) => story(`front.stories[${i}]`, s));
   p.front.stats.forEach((s, i) => units.push({ path: `front.stats[${i}]`, text: `${s.label} ${s.value} ${s.note}`, sourceIds: s.sourceIds ?? [] }));
   p.front.wire.forEach((w, i) => units.push({ path: `front.wire[${i}]`, text: `${w.company} ${w.amount ?? ""} ${w.meta} ${w.note}`, sourceIds: w.sourceIds ?? [] }));
   briefs("front.inBrief", p.front.inBrief);

@@ -37,7 +37,7 @@ expect(!gap("page3.lead"), "a short page lead (42 words) is kept — no replacem
 expect(Boolean(gap("page3.stories")) && gap("page3.stories")!.count <= 4, "page 3 stories requested, capped by the unused web items available (4)");
 expect(!gap("page2.stories") && !gap("page2.quickHits"), "no page-2 (X) gaps requested when no unused X posts are left");
 expect(Boolean(gap("front.feed")) && Boolean(gap("front.inBrief")), "front feed short of 3 and In Brief short of 4 are requested");
-expect(!gap("page4.stories"), "no back-page stories requested under a full deep dive");
+expect(Boolean(gap("page4.stories")), "back-page stories requested even under a full deep dive: page 4 always holds five picture cards (2026-10-01)");
 
 // A nearly full paper: each slot is one or two short, with unused items that could fill them.
 const briefs = (n: number, tag: string) => Array.from({ length: n }, (_, i) => ({ lead: "", text: "t", sourceId: `${tag}${i}` }));
@@ -45,7 +45,8 @@ const full: Draft = structuredClone(draft);
 full.front.feed.push(st("F2", ["w5"]), st("F3", ["w6"]));
 full.front.inBrief = briefs(3, "fb"); // 3 of 4
 full.page3.lead = st("P3 long lead", ["w3"], 260);
-full.page3.stories = [st("S1", ["w4"]), st("S2", ["w7"])]; // 2 of 3
+full.page3.stories = Array.from({ length: 13 }, (_, i) => st(`S${i}`, [`ps${i}`])); // 13 of 14 (its top ones fill the front page's cards)
+full.page4.stories = Array.from({ length: 4 }, (_, i) => st(`B${i}`, [`bs${i}`])); // 4 of 5
 full.page3.quote = { quote: "q", sourceId: "w3" };
 full.page3.quickHits = briefs(11, "qh"); // 11 of 13
 full.page4.moreThisWeek = briefs(11, "mw"); // 11 of 13
