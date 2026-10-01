@@ -45,6 +45,10 @@ export interface FitOutcome {
 // max: a short lead's photo grows to fill the space (step 2e: 56 -> 80mm, a
 // front-page photo rather than white space under two short columns).
 const LEAD_IMAGE = { default: 44, min: 36, max: 80, step: 2 };
+// With no VC wire the lead spans three columns (about 180mm wide): its photo
+// may grow to about 3:2 at that width, or a short lead leaves most of the
+// space empty (fallback edition, 2026-10-01).
+const LEAD_IMAGE_MAX_NO_WIRE = 120;
 const ANCHOR_IMAGE = { classic: 32, banner: 26, min: 22, step: 2 };
 const MIN_ITEMS: Record<string, number> = { feed: 1, wire: 1, "in-brief": 1, "short-version": 3 };
 const MIN_LEAD_SENTENCES = 3;
@@ -194,7 +198,8 @@ export async function fitVariant(engine: LayoutEngine, source: FrontPage, varian
 
   // Underfill: the lead ended short — grow the hero image back, one step at a time.
   const leadFit = () => fits.find((f) => f.module === "lead");
-  while (s.page.lead.image && (s.layout.leadImageMm ?? LEAD_IMAGE.default) < LEAD_IMAGE.max && (leadFit()?.spareMm ?? 0) > LEAD_UNDERFILL_MM) {
+  const maxImage = s.page.wire.length ? LEAD_IMAGE.max : LEAD_IMAGE_MAX_NO_WIRE;
+  while (s.page.lead.image && (s.layout.leadImageMm ?? LEAD_IMAGE.default) < maxImage && (leadFit()?.spareMm ?? 0) > LEAD_UNDERFILL_MM) {
     const before = s.layout.leadImageMm ?? LEAD_IMAGE.default;
     s.layout.leadImageMm = before + LEAD_IMAGE.step;
     const next = await measure();

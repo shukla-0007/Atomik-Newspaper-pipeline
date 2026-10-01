@@ -27,8 +27,9 @@ import { placeImages, resolveImages, withoutImageData, type PrintImage } from ".
 //   edition) -> write outputs -> record the issue in the store.
 // "No reader is ever skipped" (brief): ingestion failing, the editorial stage
 // failing, or the finished paper failing a critical check all end in the
-// fallback edition — shared web feeds only, no AI, so it can't depend on
-// whatever just failed.
+// fallback edition — no AI, each source's own text, so it can't depend on
+// whatever just failed (the reader's X posts when they were fetched, shared
+// web feeds only when they weren't).
 
 export interface PipelineResult {
   reader: Reader;
@@ -134,12 +135,14 @@ export async function runPipelineForReader(reader: Reader, options: PipelineOpti
   let items: SourceItem[];
   let usedFallback = false;
   let fallbackReason: string | undefined;
+  let sourcesFailed = false;
   try {
     if (options.simulateFailure === "ingest") throw new Error("simulated ingestion failure (test-only)");
     items = await ingestAll(reader, { sampleX: options.sampleX });
   } catch (err) {
     console.warn(`pipeline(${reader.readerCode}): ingestion failed (${String(err)}) — falling back to shared-only sources`);
     usedFallback = true;
+    sourcesFailed = true;
     fallbackReason = `ingestion failed: ${String(err)}`;
     items = await ingestSharedOnly(reader);
   }
@@ -159,7 +162,7 @@ export async function runPipelineForReader(reader: Reader, options: PipelineOpti
   // Printed for the X account's own name when the paper is built from it.
   const paperReader: Reader = { ...reader, name: printedForName(reader.name, xAccountFor(reader)) };
   if (paperReader.name !== reader.name) console.log(`  printed for: ${paperReader.name} (the name on the X account)`);
-  const fallbackPaper = () => buildMockPaper(paperReader, items, { date, issueNumber, fallback: true });
+  const fallbackPaper = () => buildMockPaper(paperReader, items, { date, issueNumber, fallback: true, sourcesFailed, pictured: (id) => images.has(id) });
 
   let paper: Paper;
   let factCheck: FactCheckStats | undefined;
@@ -181,7 +184,7 @@ export async function runPipelineForReader(reader: Reader, options: PipelineOpti
       await rm(path.join(outDir, `${date}-${reader.readerCode}-editorial-failure.json`), { force: true }).catch(() => {});
       apiUsage = r.usage;
     } else {
-      paper = buildMockPaper(paperReader, items, { date, issueNumber, fallback: false });
+      paper = buildMockPaper(paperReader, items, { date, issueNumber, fallback: false, pictured: (id) => images.has(id) });
     }
   } catch (err) {
     console.warn(`pipeline(${reader.readerCode}): editorial stage failed (${String(err)}) — falling back`);
