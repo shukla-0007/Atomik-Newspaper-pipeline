@@ -78,5 +78,21 @@ const emptyLead: Paper = structuredClone(good);
 emptyLead.front.lead = { headline: "Empty", paragraphs: [] };
 expect(criticalFailure(runPaperChecks(emptyLead, cleanRender, byId))?.startsWith("has-content:front.lead") === true, "an empty front lead is a critical failure");
 
+// One story, once (2026-10-02): a story retold from another outlet is reported, never blocks a paper.
+{
+  const copies = [
+    { ...item("v", "Google released Gemini 4 Argon."), publication: "The Verge", title: "Google releases Gemini 4 Argon" },
+    { ...item("e", "Gemini 4 Argon is out."), publication: "Engadget", title: "Google's first Gemini 4 model is Argon" },
+  ];
+  const withCopies = new Map([...byId, ...copies.map((i) => [i.id, i] as [string, SourceItem])]);
+  const twice: Paper = structuredClone(good);
+  twice.page3.stories = [story("Google ships Gemini 4 Argon", ["v"])];
+  twice.page3.quickHits = [{ lead: "Argon", text: "Google's first Gemini 4 model.", sourceIds: ["e"] }];
+  const results = runPaperChecks(twice, cleanRender, withCopies);
+  const once = results.find((r) => r.name === "one-story-once")!;
+  expect(!once.passed && once.detail === "page3.quickHits[0] retells page3.stories[0]", `a story printed twice is reported ("${once.detail}")`);
+  expect(criticalFailure(results) === undefined, "a retold story never fails a paper (not a critical check)");
+}
+
 console.log(failures ? `\n${failures} check test(s) FAILED` : "\nall check tests passed");
 if (failures) process.exitCode = 1;

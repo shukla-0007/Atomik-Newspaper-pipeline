@@ -65,5 +65,11 @@ expect(!/Read the full story|Goog/.test(leadText) && leadText.endsWith("today.")
 const withPic = buildMockPaper(reader, items, { date: "2026-10-01", fallback: true, pictured: (id) => id === "short" || id === "s3" || id === "longer" });
 expect(withPic.front.lead.sourceIds?.[0] === "longer", `the front lead prefers a lead-length item with a picture (got ${withPic.front.lead.sourceIds?.[0]})`);
 
+// One story, once (2026-10-02): two outlets' copies of one story print once.
+const copyA: SourceItem = { ...web("copyA", 120), publication: "The Verge", title: "Google releases Gemini 4 Argon, its most powerful model" };
+const copyB: SourceItem = { ...web("copyB", 120), publication: "Engadget", title: "Google's first Gemini 4 model is called Argon" };
+const once = new Set(JSON.stringify(buildMockPaper(reader, [...items, copyA, copyB], { date: "2026-10-02", fallback: true })).match(/"copy[AB]"/g) ?? []);
+expect(once.size === 1, `two outlets' copies of one story print once (printed: ${[...once].join(", ")})`);
+
 console.log(failures ? `\n${failures} fallback test(s) FAILED` : "\nall fallback tests passed");
 if (failures) process.exitCode = 1;

@@ -2,8 +2,8 @@ import type { Reader, SourceItem } from "../types/index.js";
 import type { BriefItem, Paper, SectionPage, StoryBlock } from "../render/v2/types.js";
 import { BRAND, feedbackUrl, masthead, sourceLineFor, windowLabel } from "../render/v2/brand.js";
 import { lookbackHours } from "../ingest/config.js";
-import { keywordsFrom, matchesAny } from "../lib/text.js";
-import { weekScore } from "../lib/weekRank.js";
+import { isSponsored, keywordsFrom, matchesAny } from "../lib/text.js";
+import { printedStory, storyMatcher, weekScore, type PrintedStory } from "../lib/weekRank.js";
 
 // Deterministic Atomik News paper — no AI. Two uses:
 //   1. free test runs (the default, no --ai), to exercise the whole pipeline at $0;
@@ -126,7 +126,7 @@ export function buildMockPaper(reader: Reader, items: SourceItem[], opts: MockPa
   const hasText = (i: SourceItem) => excerpt(i.text, 1).length > 0 && words(withoutUrls(i.text)).filter((w) => !w.startsWith("@")).length >= 5;
   // Deals and promo pieces ("30% Off Canon Promo Codes") are never printed — the writer's rule too.
   const promo = (i: SourceItem) => /promo codes?|coupons?|\b\d+% off\b|\bdeals? (of|on|for)\b|buying guide|best .{0,40} deals/i.test(i.title ?? "");
-  const eligible = items.filter((i) => !promo(i) && !matchesAny(`${i.title ?? ""} ${i.text}`, skip) && (hasText(i) || Boolean(i.title?.trim())));
+  const eligible = items.filter((i) => !promo(i) && !isSponsored(i) && !matchesAny(`${i.title ?? ""} ${i.text}`, skip) && (hasText(i) || Boolean(i.title?.trim())));
   // X posts are used whenever they were fetched — including in the fallback
   // edition when only the AI stage failed (it used to drop them, which printed
   // a paper with no X at all on a night X worked fine, 2026-10-01).
@@ -134,12 +134,22 @@ export function buildMockPaper(reader: Reader, items: SourceItem[], opts: MockPa
   const x = opts.sourcesFailed ? [] : rank(eligible.filter((i) => i.source === "x"), reader);
 
   const used = new Set<string>();
+  // One story, once (lib/weekRank.ts): another outlet's copy of a story
+  // already in the paper is skipped (the strongest copy comes first in rank order).
+  const sameStoryAs = storyMatcher(items);
+  const told: PrintedStory[] = [];
+  const storyOf = (i: SourceItem) => printedStory(headlineFor(i), [i]);
+  const retells = (i: SourceItem) => {
+    const story = storyOf(i);
+    return told.some((t) => sameStoryAs(t, story));
+  };
   const take = (pool: SourceItem[], n: number, pred: (i: SourceItem) => boolean = hasText) => {
     const out: SourceItem[] = [];
     for (const i of pool) {
       if (out.length >= n) break;
-      if (used.has(i.id) || !pred(i)) continue;
+      if (used.has(i.id) || !pred(i) || retells(i)) continue;
       used.add(i.id);
+      told.push(storyOf(i));
       out.push(i);
     }
     return out;
@@ -154,7 +164,7 @@ export function buildMockPaper(reader: Reader, items: SourceItem[], opts: MockPa
   // in a three-column lead, two columns empty (2026-10-01).
   const pictured = opts.pictured ?? (() => false);
   const takeOne = (pool: SourceItem[]): SourceItem | undefined => {
-    const longest = pool.filter((i) => !used.has(i.id) && hasText(i)).sort((a, b) => words(b.text).length - words(a.text).length)[0];
+    const longest = pool.filter((i) => !used.has(i.id) && hasText(i) && !retells(i)).sort((a, b) => words(b.text).length - words(a.text).length)[0];
     const leadLength = (i: SourceItem) => words(i.text).length >= LEAD_MIN_WORDS;
     return take(pool, 1, (i) => leadLength(i) && pictured(i.id))[0] ?? take(pool, 1, leadLength)[0] ?? (longest && take([longest], 1)[0]) ?? take(pool, 1)[0];
   };
@@ -166,9 +176,12 @@ export function buildMockPaper(reader: Reader, items: SourceItem[], opts: MockPa
   const leadItem = takeOne(web);
   // The longest one with a picture when it's substantial (a text-only deep dive
   // left page 4 without a photo, 2026-10-01), else the longest.
-  const byLength = web.filter((i) => !used.has(i.id) && hasText(i)).sort((a, b) => words(b.text).length - words(a.text).length);
+  const byLength = web.filter((i) => !used.has(i.id) && hasText(i) && !retells(i)).sort((a, b) => words(b.text).length - words(a.text).length);
   const deepItem = byLength.find((i) => pictured(i.id) && words(i.text).length >= DEEP_MIN_WORDS) ?? byLength[0];
-  if (deepItem) used.add(deepItem.id);
+  if (deepItem) {
+    used.add(deepItem.id);
+    told.push(storyOf(deepItem));
+  }
   const xPage = x.length >= MIN_X_ITEMS_FOR_X_PAGE;
   const feedItems = xPage ? take(x, 3) : take(web, 3);
   const [anchorItem] = take(web, 1, substantial);

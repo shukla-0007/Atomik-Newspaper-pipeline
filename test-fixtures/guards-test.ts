@@ -8,7 +8,7 @@ import { applyGuards, PROFANITY } from "../src/editorial/v2/guards.js";
 import { brokenSections, jsonProblems, normalizeDraft, UnusableWriteError, writeWithRepair, writeWithRetry, type SectionKey } from "../src/editorial/v2/write.js";
 import { factCheckModelFor, listVerdicts, removalOnly } from "../src/editorial/v2/factcheck.js";
 import { EditorialStageError, itemForModel, MAX_ITEM_WORDS, textForModel, wordCount } from "../src/editorial/v2/shared.js";
-import { topUpMoreThisWeek } from "../src/editorial/v2/index.js";
+import { topUpHeadlines } from "../src/editorial/v2/index.js";
 
 let failures = 0;
 const expect = (ok: boolean, what: string) => {
@@ -338,7 +338,39 @@ expect(refusalCalls === 1, "retry: a refusal or other error is not retried");
   expect(refusalRuns === 1, "repair: a refusal is neither repaired nor retried");
 }
 
-// "More this week" top-up (page 4's rail printed 65mm short, nineteenth run).
+// One story, once (twenty-fifth paid run, 2026-10-02: 3-4 stories per paper
+// printed twice — a story and, from another outlet, the same news as a headline).
+{
+  const outlet = (id: string, publication: string, title: string, text: string) => ({ id, source: "rss", readerId: "R000", url: `https://example.com/${id}`, author: "", publication, publishedAt: "2026-09-25T10:00:00Z", title, text });
+  const ar1 = outlet("ar1", "The Verge", "Google releases Gemini 4 Argon, its most powerful model yet", "Google released Gemini 4 Argon, which it calls its most powerful model, trained for knowledge work and coding.");
+  const ar2 = outlet("ar2", "Engadget", "Google's first Gemini 4 model is called Argon", "Gemini 4 Argon is trained for knowledge work, cybersecurity defense and creative writing.");
+  const ar3 = outlet("ar3", "Wired", "Gemini 4 Argon arrives for coding work", "Argon, the first Gemini 4 model, is aimed at coding.");
+  const bose = outlet("bose", "Engadget", "Bose's first wired earbuds since 2015 add noise cancellation", "Bose launched wired earbuds with noise cancellation, its first wired pair since 2015.");
+  const withArgon = new Map<string, any>([...byId, ...[ar1, ar2, ar3, bose].map((i) => [i.id, i] as [string, any])]);
+
+  const twice: any = structuredClone(draft);
+  twice.page3.stories.push(s("Google ships Gemini 4 Argon", ["Google released Gemini 4 Argon, which it calls its most powerful model."], ["ar1"]));
+  twice.page3.quickHits = [
+    { lead: "Gemini 4 Argon", text: "Trained for knowledge work, cybersecurity defense and creative writing.", sourceId: "ar2" },
+    { lead: "Bose", text: "Its first wired earbuds since 2015, now with noise cancellation.", sourceId: "bose" },
+    { lead: "Argon", text: "The first Gemini 4 model is aimed at coding.", sourceId: "ar3" },
+  ];
+  twice.page3.quote = { quote: "which it calls its most powerful model", sourceId: "ar1" };
+  const tw = applyGuards(twice, withArgon, { xPage: true }, []);
+  const left = tw.draft.page3.quickHits.map((b: any) => b.sourceId).join();
+  expect(tw.draft.page3.stories.some((x: any) => x.sourceIds[0] === "ar1") && left === "bose", `the same story from other outlets is dropped from the headlines — the story keeps it, a different story stays (left: ${left})`);
+  expect(tw.actions.some((a) => a.path === "page3.quickHits[0]" && /same story as page3\.stories\[\d+\] \(.*argon/.test(a.reason)) && tw.actions.some((a) => a.path === "page3.quickHits[2]" && /same story as page3\.stories\[\d+\]/.test(a.reason)), "the guard log names the slot that keeps the story and the words they share; a third copy is matched to the story, not to a dropped copy");
+  expect(tw.draft.page3.quote?.sourceId === "ar1", "a quote may still come from the story's own source");
+
+  const leadTwice: any = structuredClone(draft);
+  leadTwice.front.lead = s("Google ships Gemini 4 Argon", ["Google released Gemini 4 Argon, which it calls its most powerful model."], ["ar1"]);
+  leadTwice.page3.lead = s("Gemini 4 Argon is out", ["Gemini 4 Argon is trained for knowledge work, cybersecurity defense and creative writing."], ["ar2"]);
+  const lt = applyGuards(leadTwice, withArgon, { xPage: true }, []);
+  expect(lt.draft.front.lead.sourceIds[0] === "ar1" && lt.draft.page3.lead.sourceIds[0] !== "ar2" && lt.actions.some((a) => a.path === "page3.lead" && /same story as front\.lead/.test(a.reason)), "a page lead retelling the front lead's story is replaced by the page's first story");
+}
+
+// Unused headlines fill short lists: page 3's quick hits first (twenty-fifth
+// run: page 3 ~190mm short), then page 4's "More this week" (nineteenth run: 65mm short).
 {
   const it = (id: string, title: string, source: "rss" | "x" = "rss"): SourceItem => ({ id, source, readerId: "R000", url: `https://n.test/${id}`, author: "A", publication: "Outlet", publishedAt: "2026-10-01T00:00:00Z", title, text: "t" });
   const printedItem = it("p1", "Amazon unveils a thinner Fire TV Stick 4K");
@@ -346,21 +378,31 @@ expect(refusalCalls === 1, "retry: a refusal or other error is not retried");
     printedItem,
     it("dup", "Amazon's thinner Fire TV Stick 4K arrives with a new remote"),
     it("wire", "EliseAI raises $350M as its valuation doubles"),
+    it("askhn", "Ask HN: Who is hiring? (October 2026)"),
+    { ...it("ad", "Redefining enterprise intelligence with autonomous AI"), author: "MIT Technology Review Insights" },
+    { ...it("ad2", "Build the right AI factory for your needs"), text: "Build the right AI factory for your needs SPONSORED FEATURE: HPE and NVIDIA help organizations." },
     it("ok1", "Tinder adds group hangouts as an alternative to one-on-one dates"),
     it("xpost", "An X post that should never be a headline here", "x"),
     it("short", "Too short"),
     it("ok2", "NRC issues first US construction permit for the BWRX-300 reactor"),
+    it("ok3", "Valve delays the Steam Frame headset to next spring"),
   ];
   const byIdTop = new Map(pool.map((i) => [i.id, i]));
-  const paper = {
-    front: { variant: "classic", masthead: {}, stats: [], lead: { headline: "Fire TV Stick 4K drops the power brick", paragraphs: ["p"], sourceIds: ["p1"] }, feed: [], wire: [{ company: "EliseAI", meta: "", note: "", sourceIds: ["w0"] }], inBrief: [], footer: { left: "" } },
-    page2: { label: "", lead: { headline: "L2", paragraphs: [] }, stories: [], quickHits: [] },
-    page3: { label: "", lead: { headline: "L3", paragraphs: [] }, stories: [], quickHits: [] },
-    page4: { deepDive: { headline: "Deep", paragraphs: [] }, worthWatching: [], stories: [], moreThisWeek: [], feedback: { headline: "", text: "" }, colophon: "" },
-  } as unknown as Paper;
-  const added = topUpMoreThisWeek(paper, pool, byIdTop);
-  expect(added === 2 && paper.page4.moreThisWeek.map((b) => b.sourceIds![0]).join() === "ok1,ok2", "more this week: unused web headlines are added — not one already printed, not the same story from another outlet, not a VC Wire company, not an X post, not a stub");
-  expect(paper.page4.moreThisWeek[0].text === "Tinder adds group hangouts as an alternative to one-on-one dates" && paper.page4.moreThisWeek[0].lead === "", "the headline is printed word for word (nothing written, nothing to fact-check)");
+  const blank = (page3Hits: number) =>
+    ({
+      front: { variant: "classic", masthead: {}, stats: [], lead: { headline: "Fire TV Stick 4K drops the power brick", paragraphs: ["p"], sourceIds: ["p1"] }, feed: [], wire: [{ company: "EliseAI", meta: "", note: "", sourceIds: ["w0"] }], inBrief: [], footer: { left: "" } },
+      page2: { label: "", lead: { headline: "L2", paragraphs: [] }, stories: [], quickHits: [] },
+      page3: { label: "", lead: { headline: "L3", paragraphs: [] }, stories: [], quickHits: Array.from({ length: page3Hits }, (_, n) => ({ lead: "", text: `Hit ${n}`, sourceIds: [`h${n}`] })) },
+      page4: { deepDive: { headline: "Deep", paragraphs: [] }, worthWatching: [], stories: [], moreThisWeek: [], feedback: { headline: "", text: "" }, colophon: "" },
+    }) as unknown as Paper;
+  const short = blank(17);
+  const added = topUpHeadlines(short, pool, byIdTop);
+  const ids = (list: { sourceIds?: string[] }[]) => list.map((b) => b.sourceIds![0]).filter((id) => !id.startsWith("h")).join();
+  expect(added.page3 === 3 && ids(short.page3.quickHits) === "ok1,ok2,ok3" && added.page4 === 0, `page 3's quick hits are topped up first, to 20 — not a headline already printed, not the same story from another outlet, not a VC Wire company, not an X post, not a stub, not a job thread, not an advert (added ${ids(short.page3.quickHits)})`);
+  const full = blank(20);
+  const more = topUpHeadlines(full, pool, byIdTop);
+  expect(more.page3 === 0 && ids(full.page4.moreThisWeek) === "ok1,ok2,ok3", "a full page 3 leaves the unused headlines to page 4's More this week");
+  expect(short.page3.quickHits[17].text === "Tinder adds group hangouts as an alternative to one-on-one dates" && short.page3.quickHits[17].lead === "", "the headline is printed word for word (nothing written, nothing to fact-check)");
 }
 
 console.log(failures ? `\n${failures} guard test(s) FAILED` : "\nall guard tests passed");

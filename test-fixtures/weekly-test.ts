@@ -5,7 +5,7 @@
 // Free — no API calls, no database. Run: npm run test:weekly
 import { rm } from "node:fs/promises";
 import type { Reader, SourceItem } from "../src/types/index.js";
-import { engagementScore, keyWords, markCoverage, sameStory, shortlist, signalsFor } from "../src/lib/weekRank.js";
+import { engagementScore, keyWords, markCoverage, printedStory, sameStory, shortlist, signalsFor, storyMatcher } from "../src/lib/weekRank.js";
 import { formatMs, prefixConsoleWithReader, timed, withReader } from "../src/lib/runContext.js";
 import { splitForSelect } from "../src/editorial/v2/select.js";
 
@@ -44,6 +44,32 @@ expect(top.join() === "v,t,viral", `the shortlist keeps the most-covered story (
 expect(!top.includes("quiet") && !top.includes("p"), "a quiet post and a one-outlet minor story fall off a short list");
 const { kept } = splitForSelect([...Array.from({ length: 45 }, (_, i) => post(`x${i}`, i)), post("star", 99999)]);
 expect(kept.length === 40 && kept[0].id === "star" && !kept.some((k) => k.id === "x0"), "a week of X: the 40 most-liked longer posts are kept, most-liked first");
+
+// --- One story, printed once (twenty-fifth paid run: 3-4 stories per paper printed twice) ---
+{
+  const filler = Array.from({ length: 30 }, (_, n) => web(`f${n}`, "Filler Daily", `Unrelated item ${n} about something else entirely`));
+  // An event all over the week's X: its common words don't make two medals one story.
+  const games = Array.from({ length: 10 }, (_, n) => ({ ...post(`g${n}`, 10), text: `India women team gold medal update ${n}` }));
+  const mitPieces = [web("mit1", "MIT Technology Review", "Who pays when AI agents go wrong"), web("mit2", "MIT Technology Review", "The robot vacuum that maps your home")];
+  const sameStoryAs = storyMatcher([...filler, ...games, ...mitPieces]);
+  const piece = (printed: string, ...sources: SourceItem[]) => printedStory(printed, sources);
+  const verge = web("ar1", "The Verge", "Google releases Gemini 4 Argon, its most powerful model yet");
+  const engadget = web("ar2", "Engadget", "Google's first Gemini 4 model is called Argon");
+  expect(sameStoryAs(piece("Google ships Gemini 4 Argon", verge), piece("Gemini 4 Argon: trained for knowledge work and coding.", engadget))?.includes("argon") === true, "two outlets' copies of one launch are the same story");
+  expect(!sameStoryAs(piece("India's women's hockey team wins gold"), piece("First-ever gold in women's recurve team")), "words common in the week's items (an event's women, team, gold) don't make two medals one story");
+  expect(!sameStoryAs(piece("Salesforce buys Listen Labs for $2B"), piece("AMD buys World Labs for $8.2B")), "news verbs don't make two acquisitions one story");
+  const gt = (id: string) => ({ ...post(id, 10), author: "@garrytan", url: `https://x.com/garrytan/status/${id}` });
+  expect(!sameStoryAs(piece("Garry Tan: that woman is a generated agent", gt("gt1")), piece("Garry Tan recommends CFO.ai, a finance agent", gt("gt2"))), "two posts from one account aren't one story because both name the account");
+  expect(!sameStoryAs(piece("MIT Technology Review on AI liability", mitPieces[0]), piece("MIT Technology Review tests a robot vacuum", mitPieces[1])), "an outlet's name doesn't make two of its pieces one story");
+}
+
+// --- Adverts are never printed (2026-10-03) ---
+{
+  const { isSponsored } = await import("../src/lib/text.js");
+  const base = { title: "A headline", text: "Body text." };
+  expect(isSponsored({ ...base, author: "MIT Technology Review Insights" }) && isSponsored({ ...base, text: "Close the gap SPONSORED POST: How agentic AI helps." }) && isSponsored({ ...base, text: "The VMware Exit PARTNER CONTENT: VergeIO says…" }), "an outlet's own advert markers are recognised (Insights author, SPONSORED POST:, PARTNER CONTENT:)");
+  expect(!isSponsored({ ...base, text: 'Lawyers cited "an unprecedented environment for state sponsored violence".' }) && !isSponsored({ ...base, author: "Jacob Kastrenakes" }), "reporting that mentions sponsorship isn't an advert");
+}
 
 // --- Stage timings and log prefixes ---
 {

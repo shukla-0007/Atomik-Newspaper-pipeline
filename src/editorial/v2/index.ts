@@ -13,6 +13,8 @@ import { EditorialStageError, wordCount } from "./shared.js";
 import { printedUnits } from "../../checks/paper.js";
 import { pictureDesk } from "./pictures.js";
 import { timed } from "../../lib/runContext.js";
+import { printedStory, storyMatcher } from "../../lib/weekRank.js";
+import { isSponsored } from "../../lib/text.js";
 
 // The AI editorial stage for the Atomik News layout:
 //   select (Haiku, skipped for small pools) -> write (Opus 5, whole paper;
@@ -104,34 +106,49 @@ function assemble(d: Draft, byId: Map<string, SourceItem>, reader: Reader, opts:
   };
 }
 
-// Page 4's rail printed 65mm short on the nineteenth run (user decision,
-// 2026-10-01: fill it). "More this week" is topped up with unused items'
-// own headlines, verbatim — nothing is written, so nothing needs checking —
-// skipping any that repeat a story already printed or a VC Wire company.
-// The fit step trims the list from the end when it overflows.
+// Unused headlines fill short lists: page 4's rail printed 65mm short on the
+// nineteenth run (user decision, 2026-10-01) and page 3 ~190mm short on the
+// twenty-fifth, where the one-story-once guard can also shorten its quick
+// hits (user decision, 2026-10-03: fill it). Page 3's quick hits, then page
+// 4's "More this week", are topped up with unused web items' own headlines,
+// verbatim — nothing is written, so nothing needs checking — skipping any that
+// repeat a story already printed (lib/weekRank.ts: storyMatcher, plus a
+// stricter shared-words test) or a VC Wire company. Page 3 is "Around the
+// web", so never an X post; never an advert, a job thread or a deals post
+// either (the first test, 2026-10-03, added "Ask HN: Who is hiring?"). The fit
+// step trims each list from the end when it overflows.
+const PAGE3_QUICK_HITS_MAX = 20;
+const NOT_NEWS = /^(ask|tell) hn\b|who is hiring|who wants to be hired|^roundtables?:|promo codes?|coupons?|\b\d+% off\b|\bdeals? (of|on|for)\b|buying guide|best .{0,40} deals/i;
 const MORE_THIS_WEEK_MAX = 16;
 const STOP = new Set(["that", "this", "with", "from", "have", "will", "their", "about", "after", "into", "your", "what", "when", "they", "says", "said", "more", "than", "over", "just", "been", "were", "which"]);
 const keyWords = (s: string) => new Set((s.toLowerCase().match(/[\p{L}\p{N}$]+/gu) ?? []).filter((w) => w.length >= 4 && !STOP.has(w)));
-export function topUpMoreThisWeek(p: Paper, pool: SourceItem[], byId: Map<string, SourceItem>): number {
+export function topUpHeadlines(p: Paper, pool: SourceItem[], byId: Map<string, SourceItem>): { page3: number; page4: number } {
   const units = printedUnits(p);
   const used = new Set(units.flatMap((u) => u.sourceIds));
   const printed = [...units.map((u) => u.headline ?? ""), ...[...used].map((id) => byId.get(id)?.title ?? "")].filter(Boolean).map(keyWords);
+  const sameStoryAs = storyMatcher([...byId.values()]);
+  const told = units.filter((u) => !u.verbatim).map((u) => printedStory(u.headline ?? u.text, u.sourceIds.map((id) => byId.get(id))));
   const companies = p.front.wire.map((w) => w.company.toLowerCase()).filter((c) => c.length >= 3);
   const latin = /^[\p{Script=Latin}\p{N}\p{P}\p{S}\s]+$/u;
-  let added = 0;
-  for (const i of pool) {
-    if (p.page4.moreThisWeek.length >= MORE_THIS_WEEK_MAX) break;
-    const title = i.title?.trim() ?? "";
-    if (used.has(i.id) || i.source === "x" || title.length < 20 || title.length > 140 || !latin.test(title)) continue;
-    const words = keyWords(title);
-    const repeats = printed.some((w) => [...words].filter((x) => w.has(x)).length >= Math.max(2, Math.ceil(Math.min(words.size, w.size) * 0.4)));
-    if (repeats || companies.some((c) => title.toLowerCase().includes(c))) continue;
-    p.page4.moreThisWeek.push({ lead: "", text: title, source: i.publication ?? i.author, sourceIds: [i.id] });
-    used.add(i.id);
-    printed.push(words);
-    added++;
-  }
-  return added;
+  const fill = (list: BriefItem[], max: number) => {
+    let added = 0;
+    for (const i of pool) {
+      if (list.length >= max) break;
+      const title = i.title?.trim() ?? "";
+      if (used.has(i.id) || i.source === "x" || title.length < 20 || title.length > 140 || !latin.test(title) || NOT_NEWS.test(title) || isSponsored(i)) continue;
+      const words = keyWords(title);
+      const repeats = printed.some((w) => [...words].filter((x) => w.has(x)).length >= Math.max(2, Math.ceil(Math.min(words.size, w.size) * 0.4)));
+      const story = printedStory(title, [i]);
+      if (repeats || told.some((t) => sameStoryAs(t, story)) || companies.some((c) => title.toLowerCase().includes(c))) continue;
+      list.push({ lead: "", text: title, source: i.publication ?? i.author, sourceIds: [i.id] });
+      used.add(i.id);
+      printed.push(words);
+      told.push(story);
+      added++;
+    }
+    return added;
+  };
+  return { page3: fill(p.page3.quickHits, PAGE3_QUICK_HITS_MAX), page4: fill(p.page4.moreThisWeek, MORE_THIS_WEEK_MAX) };
 }
 
 export async function buildAIPaper(reader: Reader, items: SourceItem[], opts: EditorialOptions): Promise<EditorialResult> {
@@ -180,7 +197,7 @@ export async function buildAIPaper(reader: Reader, items: SourceItem[], opts: Ed
 
     // Lenient: a page lead or deep dive that can't print is left for refill
     // rather than failing the paper; the strict pass below enforces it.
-    const lenient = applyGuards(draft, byId, { xPage, lenient: true }, usage);
+    const lenient = applyGuards(draft, byId, { xPage, lenient: true, pool: items }, usage);
     debug.guards = lenient.actions;
     debug.missing = lenient.missing;
     const refillAudit: Record<string, unknown>[] = [];
@@ -207,7 +224,7 @@ export async function buildAIPaper(reader: Reader, items: SourceItem[], opts: Ed
     // Still no printable front lead or deep dive after refill: promote a
     // written story rather than lose the whole paper to the fallback edition —
     // a page 2/3 lead to the front, the longest story to the deep dive.
-    const recheck = applyGuards(refilled, byId, { xPage, lenient: true }, usage);
+    const recheck = applyGuards(refilled, byId, { xPage, lenient: true, pool: items }, usage);
     debug.guardsAfterRefill = recheck.actions;
     let promoted: Draft | undefined;
     if (recheck.missing.includes("front.lead")) {
@@ -226,15 +243,15 @@ export async function buildAIPaper(reader: Reader, items: SourceItem[], opts: Ed
       }
     }
     if (promoted) refilled = promoted;
-    const first = applyGuards(refilled, byId, { xPage }, usage);
+    const first = applyGuards(refilled, byId, { xPage, pool: items }, usage);
     const checked = await timed("fact-check", () => factCheckDraft(first.draft, byId));
     usage.push(...checked.usage);
     // Again after fact-check: its revisions must meet the same exact rules.
-    const second = applyGuards(checked.draft, byId, { xPage }, usage);
+    const second = applyGuards(checked.draft, byId, { xPage, pool: items }, usage);
 
     const paper = assemble(second.draft, byId, reader, { ...opts, xPage });
-    const toppedUp = topUpMoreThisWeek(paper, [...selected, ...candidates.filter((i) => !byId.has(i.id))], new Map(items.map((i) => [i.id, i])));
-    if (toppedUp) console.log(`  more this week: ${toppedUp} unused headline(s) added (the fit keeps what fits)`);
+    const toppedUp = topUpHeadlines(paper, [...selected, ...candidates.filter((i) => !byId.has(i.id))], new Map(items.map((i) => [i.id, i])));
+    if (toppedUp.page3 || toppedUp.page4) console.log(`  unused headlines added (the fit keeps what fits): page 3 quick hits ${toppedUp.page3}, more this week ${toppedUp.page4}`);
 
     // The picture desk (user decision, 2026-10-01): best relevant picture per
     // slot, from the stories' own sources or found online, approved by Claude.

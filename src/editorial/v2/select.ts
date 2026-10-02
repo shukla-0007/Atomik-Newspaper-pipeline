@@ -1,6 +1,6 @@
 import type { Reader, SourceItem } from "../../types/index.js";
 import type { ApiCallUsage } from "../../lib/usage.js";
-import { keywordsFrom, matchesAny, truncateWords } from "../../lib/text.js";
+import { isSponsored, keywordsFrom, matchesAny, truncateWords } from "../../lib/text.js";
 import { client, EditorialStageError, MODEL_HAIKU, toolInput, usageFrom, wordCount } from "./shared.js";
 import { engagementScore, shortlist, signalsFor } from "../../lib/weekRank.js";
 
@@ -62,7 +62,7 @@ const SELECT_SYSTEM = `You are the selection editor for a personalized WEEKLY pr
 
 export function candidatesFor(reader: Reader, items: SourceItem[]): SourceItem[] {
   const skip = keywordsFrom(reader.topicsToSkip);
-  return items.filter((i) => !matchesAny(`${i.title ?? ""} ${i.text}`, skip) && (wordCount(i.text) >= 5 || Boolean(i.title?.trim())));
+  return items.filter((i) => !isSponsored(i) && !matchesAny(`${i.title ?? ""} ${i.text}`, skip) && (wordCount(i.text) >= 5 || Boolean(i.title?.trim())));
 }
 
 export async function selectItems(reader: Reader, candidates: SourceItem[]): Promise<{ selected: SourceItem[]; usage?: ApiCallUsage }> {

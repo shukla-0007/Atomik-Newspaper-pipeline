@@ -133,6 +133,18 @@ export function matchesAny(haystack: string, keywords: string[]): boolean {
   return keywords.some((k) => new RegExp(`\\b${k}`).test(lower));
 }
 
+// An advert, not reporting: never printed, by either editorial stage
+// (2026-10-03: the first test of the page-3 top-up pulled in an "MIT
+// Technology Review Insights" piece; The Register's feed carries "SPONSORED
+// FEATURE:" and "PARTNER CONTENT:" posts). Marked by the outlets themselves.
+export function isSponsored(item: { author?: string; title?: string; text: string }): boolean {
+  return (
+    /\bTechnology Review Insights\b/i.test(item.author ?? "") ||
+    /^(sponsored|partner content|paid post)\b/i.test(item.title?.trim() ?? "") ||
+    /\b(SPONSORED(?: POST| FEATURE| CONTENT)?|PARTNER CONTENT|PAID POST|ADVERTORIAL)\s*:/.test(item.text.slice(0, 300))
+  );
+}
+
 export function truncateWords(text: string, maxWords: number): string {
   const words = text.split(/\s+/).filter(Boolean);
   if (words.length <= maxWords) return text.trim();

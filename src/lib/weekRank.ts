@@ -88,6 +88,77 @@ export function shortlist(items: SourceItem[], reader: Reader, max: number): Sou
     .map((x) => x.i);
 }
 
+// One story, printed once (user decision, 2026-10-02: the twenty-fifth paid
+// run printed 3-4 stories twice in every paper — usually a story and, from
+// another outlet, the same news as a one-line headline). The writer is told
+// not to; guards.ts and the fallback edition make sure. Within one paper only:
+// different readers' papers may carry the same story (user, 2026-10-02). Two printed pieces
+// tell the same story when the telling words of their headlines (or brief
+// lines) and of their sources' own titles pass sameStory. Telling words leave out:
+//   - words common in this week's items (in more than 1.5% of them, and more
+//     than 6): "OpenAI" or "agents" — or an event's "women", "team", "gold" —
+//     don't make two pieces one story; "Argon", "earbuds", "Roslansky" do;
+//   - news verbs and placement words ("launches", "wins", "front page");
+//   - the outlets' names ("Reuters: …", "The Verge notes");
+//   - for two pieces from the same X account, that account's own name (two of
+//     Garry Tan's posts aren't one story because both say "Garry Tan").
+// Tuned on every saved draft (2026-10-02, 75 pairs judged by hand): it caught
+// 49 of 56 real repeats and wrongly joined 2 (two different Reddit changes;
+// two different bronze medals). Matching on one rare shared word was tried
+// and dropped: it joined pieces on "ready", "led", "turned".
+const GENERIC = new Set(
+  ("wins win won winning buys buy bought acquires acquiring launches launch launched launching releases release released " +
+    "ships ship shipped adds add added gets get got takes take took hits hit makes make made brings bring says say first new now " +
+    "report reports reportedly announces announced unveils unveiled debuts starts start sees see lands land arrives goes plans wants " +
+    "can may might all one two three four five six more most best big top latest last next back still own off where who people " +
+    "company companies hacker news front page thread show post posts posted via techmeme").split(" ")
+);
+const COMMON_SHARE = 0.015;
+const COMMON_MIN = 6;
+
+/** A printed piece, as the same-story test sees it. */
+export interface PrintedStory {
+  texts: string[]; // its printed headline or brief line, and its web sources' own titles
+  accounts: string[]; // the X accounts it cites ("garrytan")
+}
+
+export function printedStory(printed: string, sources: (SourceItem | undefined)[]): PrintedStory {
+  const items = sources.filter((i): i is SourceItem => Boolean(i));
+  return {
+    texts: [printed, ...items.filter((i) => i.source !== "x" && i.title?.trim()).map((i) => i.title!)],
+    accounts: items.filter((i) => i.source === "x").map((i) => (i.author ?? "").replace(/^@/, "").toLowerCase()).filter(Boolean),
+  };
+}
+
+/** The same-story test for one paper, knowing which words are common in this
+ *  week's `pool`. Returns the telling words two pieces share, or undefined. */
+export function storyMatcher(pool: SourceItem[]): (a: PrintedStory, b: PrintedStory) => string[] | undefined {
+  const itemsWith = new Map<string, number>();
+  for (const i of pool) for (const w of keyWords(`${i.title ?? ""} ${i.text}`)) itemsWith.set(w, (itemsWith.get(w) ?? 0) + 1);
+  const common = Math.max(COMMON_MIN, pool.length * COMMON_SHARE);
+  const outlets = new Set(pool.filter((i) => i.source !== "x").flatMap((i) => [...keyWords(i.publication ?? "")]));
+  const tellingOf = (text: string, ownNames: string[]) =>
+    new Set([...keyWords(text)].filter((w) => !GENERIC.has(w) && !outlets.has(w) && (itemsWith.get(w) ?? 0) <= common && !ownNames.some((h) => h.includes(w))));
+  // The fallback edition asks about every item it considers: each text is read once.
+  const cache = new Map<string, Set<string>>();
+  const telling = (text: string, ownNames: string[]) => {
+    if (ownNames.length) return tellingOf(text, ownNames);
+    let words = cache.get(text);
+    if (!words) cache.set(text, (words = tellingOf(text, [])));
+    return words;
+  };
+  return (a, b) => {
+    const sameAccount = a.accounts.filter((h) => b.accounts.includes(h));
+    for (const x of a.texts)
+      for (const y of b.texts) {
+        const wa = telling(x, sameAccount);
+        const wb = telling(y, sameAccount);
+        if (sameStory(wa, wb)) return [...wa].filter((w) => wb.has(w));
+      }
+    return undefined;
+  };
+}
+
 /** "covered by 4 outlets" / "♥ 1,234 · ↻ 210" — for the models' view of an item. */
 export function signalsFor(i: SourceItem): string {
   const parts: string[] = [];

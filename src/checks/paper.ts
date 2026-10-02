@@ -2,6 +2,7 @@ import type { CheckResult, FactCheckStats, SourceItem } from "../types/index.js"
 import { pictureCoverage, PICTURE_COVERAGE_TARGET } from "../lib/images.js";
 import type { Paper } from "../render/v2/types.js";
 import { SENSITIVE_PATTERNS } from "../lib/text.js";
+import { printedStory, storyMatcher } from "../lib/weekRank.js";
 
 // Per-paper automated checks for the Atomik News layout (the brief's
 // "Quality and evals": automated checks act as the editor, since nobody can
@@ -124,6 +125,19 @@ export function runPaperChecks(p: Paper, render: RenderFacts, itemsById: Map<str
   const headlines = units.map((u) => u.headline?.trim().toLowerCase()).filter((h): h is string => Boolean(h));
   const dupes = headlines.length - new Set(headlines).size;
   results.push({ name: "no-duplicate-headlines", passed: dupes === 0, detail: dupes ? `${dupes} duplicate headline(s)` : undefined });
+
+  // One story, once (lib/weekRank.ts): the guards drop a piece retelling a
+  // story a bigger slot tells; this reports any that still print. Quotes and
+  // the deep dive may bring related items together. Reported, never blocks a paper.
+  const sameStoryAs = storyMatcher([...itemsById.values()]);
+  const pieces = units
+    .filter((u) => !u.verbatim && !/^(front\.(stats|wire|shortVersion)|page4\.(deepDive|funFact))/.test(u.path))
+    .map((u) => ({ path: u.path, story: printedStory(u.headline ?? u.text, u.sourceIds.map((id) => itemsById.get(id))) }));
+  const retold = pieces.flatMap((piece, j) => {
+    const first = pieces.slice(0, j).find((q) => sameStoryAs(q.story, piece.story));
+    return first ? [`${piece.path} retells ${first.path}`] : [];
+  });
+  results.push({ name: "one-story-once", passed: retold.length === 0, detail: retold.length ? retold.join("; ") : undefined });
 
   const long = units.filter((u) => (u.headline?.length ?? 0) > HEADLINE_MAX_LEN);
   results.push({ name: "headline-length", passed: long.length === 0, detail: long.length ? long.map((u) => `${u.path} (${u.headline!.length} chars)`).join(", ") : undefined });

@@ -2,6 +2,7 @@ import type { SourceItem } from "../../types/index.js";
 import type { Draft, DraftBrief, DraftQuote, DraftStory } from "./write.js";
 import { EditorialStageError, hasUnprintableScript, isVerbatim, sentences, textForModel, TITLE_ONLY_WORDS, unsupportedFigures, wordCount } from "./shared.js";
 import type { ApiCallUsage } from "../../lib/usage.js";
+import { printedStory, storyMatcher, type PrintedStory } from "../../lib/weekRank.js";
 
 // Deterministic checks on the written draft — the "nothing invented" rules
 // that code can enforce exactly, before (and again after) the AI fact-check:
@@ -14,6 +15,11 @@ import type { ApiCallUsage } from "../../lib/usage.js";
 //     story or brief (a lead keeps it and the wire line goes); when two slots cite the same source the
 //     BIGGER slot keeps it (leads > stories > one-line briefs), so a front-page
 //     one-liner never empties an inside page (first paid run, 2026-09-26)
+//   - one story, once: a piece telling a story a bigger slot already tells
+//     (from another outlet or account) is dropped — the bigger slot keeps it,
+//     in the same order as a shared source (lib/weekRank.ts: storyMatcher;
+//     twenty-fifth paid run). Quotes and the deep dive are exempt: they may
+//     bring related items together
 //   - the deep dive doesn't re-tell the front lead (may not cite its source)
 //   - a brief's bold run-in that only repeats the site/account name is removed,
 //     and a brief that only says where the item was posted is dropped
@@ -74,7 +80,7 @@ function runInIsSourceName(lead: string, item: SourceItem): boolean {
 export function applyGuards(
   draft: Draft,
   byId: Map<string, SourceItem>,
-  opts: { xPage: boolean; lenient?: boolean },
+  opts: { xPage: boolean; lenient?: boolean; pool?: SourceItem[] }, // pool: the week's items, for which words are common (default: byId's)
   usage: ApiCallUsage[]
 ): { draft: Draft; actions: GuardAction[]; missing: RequiredSlot[] } {
   const d: Draft = structuredClone(draft);
@@ -163,6 +169,22 @@ export function applyGuards(
     const o = owner.get(id);
     return o && o !== path ? `source already used in ${o}` : undefined;
   };
+  // Filled with the owners: the stories told so far, and each slot that only tells one again.
+  const sameStoryAs = storyMatcher(opts.pool ?? [...byId.values()]);
+  const told: { path: string; story: PrintedStory }[] = [];
+  const retold = new Map<string, string>();
+  const tellsAgain = (path: string, printed: string, ids: string[]): boolean => {
+    const story = printedStory(printed, ids.map((id) => byId.get(id)));
+    for (const t of told) {
+      const shared = sameStoryAs(t.story, story);
+      if (shared) {
+        retold.set(path, `tells the same story as ${t.path} (${shared.join(", ")})`);
+        return true;
+      }
+    }
+    told.push({ path, story });
+    return false;
+  };
 
   // Returns the cleaned story, or undefined if it can't be printed.
   // multi: several sources (the deep dive, 1-6; the front lead, 1-4 — `max`).
@@ -188,6 +210,7 @@ export function applyGuards(
     }
     const reused = !opt.multi ? reuse(ids[0], path) : opt.exclusive ? ids.map((id) => reuse(id, path)).find(Boolean) : undefined;
     if (reused) return void log(path, "dropped", reused, s.headline);
+    if (!probing && retold.has(path)) return void log(path, "dropped", retold.get(path)!, s.headline);
     if (!opt.multi && !opt.lead && onWire.has(ids[0])) return void log(path, "dropped", ON_WIRE, s.headline);
     if (opt.exclude && ids.some((id) => opt.exclude!.includes(id))) return void log(path, "dropped", "cites the front lead's source (would re-tell the front page)", s.headline);
     const src = sourceText(ids);
@@ -243,6 +266,7 @@ export function applyGuards(
     if (!pageAllows(page, item)) return !log(path, "dropped", `source doesn't belong on ${page}`, b.text);
     const reused = reuse(b.sourceId, path);
     if (reused) return !log(path, "dropped", reused, b.text);
+    if (!probing && retold.has(path)) return !log(path, "dropped", retold.get(path)!, b.text);
     if (onWire.has(b.sourceId)) return !log(path, "dropped", ON_WIRE, b.text);
     if (saysOnlyWhere(b.text, item)) return !log(path, "dropped", "says only where the item was posted, not what it's about", b.text);
     if (!probing && runInIsSourceName(b.lead, item)) {
@@ -286,14 +310,18 @@ export function applyGuards(
   // A source cited by several slots stays with the biggest one that can
   // actually print (so a slot dropped for, say, an invented figure doesn't
   // take the source down with it): leads, then stories (front first, as the
-  // reader meets them), then one-line briefs.
+  // reader meets them), then one-line briefs. A story is kept the same way:
+  // by the first of these slots to tell it; a slot that tells it again claims nothing.
   probing = true;
   const claimStory = (path: string, page: Page, st: DraftStory | undefined, opt: Parameters<typeof cleanStory>[3] = {}) => {
     const ok = cleanStory(st, path, page, opt);
-    for (const id of ok ? (opt.exclusive ? ok.sourceIds : [ok.sourceIds[0]]) : []) if (!owner.has(id)) owner.set(id, path);
+    // A source a bigger slot owns: this slot is dropped anyway, and its story is that slot's.
+    if (!ok || owner.has(ok.sourceIds[0]) || tellsAgain(path, ok.headline, ok.sourceIds)) return;
+    for (const id of opt.exclusive ? ok.sourceIds : [ok.sourceIds[0]]) if (!owner.has(id)) owner.set(id, path);
   };
   const claimBrief = (path: string, page: Page, b: DraftBrief) => {
-    if (cleanBrief({ ...b }, path, page) && !owner.has(b.sourceId)) owner.set(b.sourceId, path);
+    if (!cleanBrief({ ...b }, path, page) || owner.has(b.sourceId) || tellsAgain(path, `${b.lead} ${b.text}`, [b.sourceId])) return;
+    owner.set(b.sourceId, path);
   };
   claimStory("front.lead", "front", d.front.lead, FRONT_LEAD);
   claimStory("page2.lead", "page2", d.page2.lead);
