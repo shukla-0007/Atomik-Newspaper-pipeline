@@ -13,7 +13,8 @@ import { editionDate } from "./editionDate.js";
 import { summarizeUsage, type ApiCallUsage, type UsageSummary } from "./usage.js";
 import { FileStore } from "../store/file.js";
 import type { Store } from "../store/index.js";
-import { xAccountFor } from "../ingest/x.js";
+import { xAccountFor, xProfileFor } from "../ingest/x.js";
+import { deriveInterests } from "../editorial/v2/profile.js";
 import { printedForName } from "./printedFor.js";
 import { linksPageHtml, numberPaper } from "../render/v2/links.js";
 import { linksSettings, linksSlug, writeLinksPage } from "./linksSite.js";
@@ -155,13 +156,36 @@ export async function runPipelineForReader(reader: Reader, options: PipelineOpti
   }
   // The week's signals: how many outlets ran each story (lib/weekRank.ts).
   markCoverage(items);
+
+  // A reader without set interests gets them from their X (user decision,
+  // 2026-10-02): what they post and what they follow. AI runs only (it's a
+  // Claude call); saved with the run so the profile can be checked.
+  let profiled: Reader = reader;
+  const extraUsage: ApiCallUsage[] = [];
+  const xProfile = xProfileFor(reader);
+  if (options.editorial && reader.interests.length === 0 && xProfile) {
+    try {
+      const { derived, usage } = await timed("interests from X", () => deriveInterests(xProfile, items));
+      extraUsage.push(usage);
+      profiled = { ...reader, interests: derived.interests };
+      console.log(`  interests from X: ${derived.interests.join(" · ")}`);
+      console.log(`  profile: ${derived.summary}`);
+      await writeFile(
+        path.join(outDir, `${date}-${reader.readerCode}-profile.json`),
+        JSON.stringify({ handle: xProfile.handle, name: xProfile.name, bio: xProfile.bio, derived, ownPostsRead: xProfile.ownPosts.length, followed: xProfile.followed }, null, 2),
+        "utf-8"
+      );
+    } catch (err) {
+      console.warn(`pipeline(${reader.readerCode}): interests from X unavailable (${String(err)}) — choosing stories without them`);
+    }
+  }
   // Pictures (step 2e): found and checked before the editorial stage, so the
   // writer knows which items have one. Never allowed to stop the paper.
   let images = new Map<string, PrintImage>();
   try {
     const started = Date.now();
     // Plus every X post that came with a picture: the writer keeps the week's most-liked posts, whatever their score here.
-    const pool = [...new Set([...shortlist(items, reader, PICTURE_POOL), ...items.filter((i) => i.source === "x" && i.image)])];
+    const pool = [...new Set([...shortlist(items, profiled, PICTURE_POOL), ...items.filter((i) => i.source === "x" && i.image)])];
     const r = await timed("pictures: check", () => resolveImages(pool, options.engine));
     images = r.images;
     const why = Object.entries(r.rejected).map(([k, n]) => `${n} ${k}`).join(", ");
@@ -171,7 +195,7 @@ export async function runPipelineForReader(reader: Reader, options: PipelineOpti
   }
   const itemsById = new Map(items.map((i) => [i.id, i]));
   // Printed for the X account's own name when the paper is built from it.
-  const paperReader: Reader = { ...reader, name: printedForName(reader.name, xAccountFor(reader)) };
+  const paperReader: Reader = { ...profiled, name: printedForName(reader.name, xAccountFor(reader)) };
   if (paperReader.name !== reader.name) console.log(`  printed for: ${paperReader.name} (the name on the X account)`);
   const fallbackPaper = () => buildMockPaper(paperReader, items, { date, issueNumber, fallback: true, sourcesFailed, pictured: (id) => images.has(id) });
 
@@ -193,7 +217,7 @@ export async function runPipelineForReader(reader: Reader, options: PipelineOpti
       if (r.debug) await writeFile(path.join(outDir, `${date}-${reader.readerCode}-editorial-debug.json`), JSON.stringify(r.debug, null, 2)).catch(() => {});
       // An earlier failed run for the same date mustn't look like this one's.
       await rm(path.join(outDir, `${date}-${reader.readerCode}-editorial-failure.json`), { force: true }).catch(() => {});
-      apiUsage = r.usage;
+      apiUsage = r.usage ? [...extraUsage, ...r.usage] : extraUsage.length ? extraUsage : undefined;
     } else {
       paper = buildMockPaper(paperReader, items, { date, issueNumber, fallback: false, pictured: (id) => images.has(id) });
     }
@@ -203,7 +227,7 @@ export async function runPipelineForReader(reader: Reader, options: PipelineOpti
     fallbackReason = fallbackReason ?? `editorial stage failed: ${String(err)}`;
     // The editorial stage can fail AFTER billed API calls; keep that spend visible.
     const partial = (err as { partialUsage?: ApiCallUsage[] }).partialUsage;
-    if (partial) apiUsage = partial;
+    if (partial || extraUsage.length) apiUsage = [...extraUsage, ...(partial ?? [])];
     // The drafts and guard logs at the point of failure, for diagnosis without a paid re-run.
     const debug = (err as { debug?: unknown }).debug;
     if (debug) {

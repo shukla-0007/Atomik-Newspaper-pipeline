@@ -45,6 +45,20 @@ const followingCache = new Map<string, Promise<{ id: string; username: string }[
 const postsCache = new Map<string, Promise<SourceItem[]>>(); // followed account id -> their recent posts (readerId left blank, filled in per-caller)
 const failedAccounts = new Set<string>(); // account ids that already failed this run — don't retry them for every reader
 const readHandles = new Set<string>(); // handles whose follow list was read this run
+
+/** What a reader's X looks like (user decision, 2026-10-02: a reader without
+ *  set interests gets them from "what their X walls look like and what they
+ *  are consuming"): their bio, their own recent posts and reposts, and who
+ *  they follow, with each account's bio. */
+export interface XProfile {
+  handle: string;
+  name?: string;
+  bio?: string;
+  followed: { username: string; name?: string; bio?: string }[];
+  ownPosts: string[];
+}
+const profiles = new Map<string, XProfile>(); // xHandle -> profile, filled when the follow list is read
+const OWN_POSTS = 20; // one page of the reader's own timeline: ~$0.10 at $0.005 a post
 const displayNames = new Map<string, string>(); // xHandle -> the account's display name (comes with the handle lookup — no extra call)
 let notedDisabled = false;
 
@@ -84,7 +98,8 @@ async function getFollowedAccounts(
 
 async function fetchFollowedAccounts(xHandle: string, settings: XSettings): Promise<{ id: string; username: string }[]> {
   const c = client(settings);
-  const userRes = await c.users.getByUsername(xHandle);
+  // Bios come with the same calls (fields of the users already being read).
+  const userRes = await c.users.getByUsername(xHandle, { userFields: ["name", "description"] });
   const userId = userRes.data?.id;
   if (!userId) throw new Error(`could not resolve X handle "${xHandle}" to a user id`);
   const displayName = userRes.data?.name?.trim();
@@ -94,14 +109,39 @@ async function fetchFollowedAccounts(xHandle: string, settings: XSettings): Prom
   // this bounds the follow-read bill. X doesn't document the order results
   // come back in, so if a reader follows more than the cap, which accounts
   // make the cut is up to X.
-  const page = await c.users.getFollowing(userId, { maxResults: settings.maxFollowedAccounts });
+  const page = await c.users.getFollowing(userId, { maxResults: settings.maxFollowedAccounts, userFields: ["name", "description"] });
   const accounts: { id: string; username: string }[] = [];
+  const followed: XProfile["followed"] = [];
   for (const u of page.data ?? []) {
-    if (u.id && u.username) accounts.push({ id: u.id, username: u.username });
+    if (u.id && u.username) {
+      accounts.push({ id: u.id, username: u.username });
+      followed.push({ username: u.username, name: u.name?.trim() || undefined, bio: u.description?.trim() || undefined });
+    }
   }
+
+  // The reader's own recent posts and reposts — what their wall looks like.
+  // Best effort: without them the profile still has the bio and the follows.
+  let ownPosts: string[] = [];
+  try {
+    const own = await c.users.getPosts(userId, { maxResults: OWN_POSTS, exclude: ["replies"], postFields: ["note_post"] });
+    ownPosts = (own.data ?? []).map((p) => (p.notePost?.text ?? p.text ?? "").trim()).filter(Boolean);
+  } catch (err) {
+    console.warn(`ingest(x): @${xHandle}'s own posts couldn't be read (${String(err)})`);
+  }
+  profiles.set(xHandle, { handle: xHandle, name: displayName, bio: userRes.data?.description?.trim() || undefined, followed, ownPosts });
 
   readHandles.add(xHandle);
   return accounts;
+}
+
+/** The reader's X profile as read this run (undefined if their X wasn't read). */
+export function xProfileFor(reader: Reader): XProfile | undefined {
+  try {
+    const handle = resolveXHandle(reader, xSettings());
+    return handle ? profiles.get(handle) : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 type UrlEntity = { url?: string | null; expandedUrl?: string | null; unwoundUrl?: string | null; title?: string | null; description?: string | null; images?: { url?: string | null; width?: number | null }[] | null };
@@ -253,7 +293,7 @@ export async function fetchXForReader(reader: Reader): Promise<SourceItem[]> {
       }
     }
 
-    const estCost = PRICE_PER_USER_READ * (1 + followed.length) + PRICE_PER_POST_READ * postsBilled;
+    const estCost = PRICE_PER_USER_READ * (1 + followed.length) + PRICE_PER_POST_READ * (postsBilled + (profiles.get(handle)?.ownPosts.length ?? 0));
     console.log(
       `ingest(x): reader ${reader.readerCode} (@${handle}) — ${followed.length} followed accounts, ${items.length} posts` +
         `${failures > 0 ? `, ${failures} account(s) skipped` : ""}, est. cost <= $${estCost.toFixed(2)}`

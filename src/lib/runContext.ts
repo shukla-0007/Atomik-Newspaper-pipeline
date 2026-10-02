@@ -61,6 +61,13 @@ export function timingsLine(timings: StageTime[]): string {
   return timings.map((t) => `${t.stage} ${formatMs(t.ms)}`).join(" · ");
 }
 
+// Every console line of the run, kept for the run log file (run.ts writes it;
+// the run report reads it).
+const captured: string[] = [];
+export function capturedLog(): string[] {
+  return captured;
+}
+
 let installed = false;
 /** Prefixes every console line written during a reader's work with "[label] ". Install once. */
 export function prefixConsoleWithReader(): void {
@@ -70,8 +77,9 @@ export function prefixConsoleWithReader(): void {
     const original = console[method].bind(console);
     console[method] = (...args: unknown[]) => {
       const label = als.getStore()?.label;
-      if (!label) return original(...args);
-      original(format(...args).split("\n").map((line) => (line ? `[${label}] ${line}` : line)).join("\n"));
+      const text = label ? format(...args).split("\n").map((line) => (line ? `[${label}] ${line}` : line)).join("\n") : format(...args);
+      captured.push(text);
+      original(text);
     };
   }
 }

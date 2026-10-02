@@ -1,12 +1,13 @@
 {
   "readerCode": "R002",
-  "name": "Daniel Cho",
+  "name": "Kanupriya Jamwal",
   "plusAddress": "in+r002@ourdomain.test",
-  "timeZone": "Europe/London",
-  "interests": ["space exploration", "financial markets", "workplace culture"],
-  "topicsToSkip": ["politics", "war coverage"],
-  "tone": "punchy, skeptical, a bit irreverent",
+  "timeZone": "Europe/Dublin",
+  "interests": [],
+  "topicsToSkip": [],
+  "tone": "concise, direct, a bit informal",
   "youtubeChannelIds": [],
   "status": "active",
-  "forwardConfirmed": true
+  "forwardConfirmed": true,
+  "xHandle": "zoobydparampara"
 }

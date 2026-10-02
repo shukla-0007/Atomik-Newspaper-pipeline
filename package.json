@@ -7,6 +7,7 @@
   "scripts": {
     "run": "tsx src/run.ts",
     "collect": "tsx src/collect.ts",
+    "report": "tsx src/design/runReport.ts",
     "typecheck": "tsc --noEmit",
     "test:checks": "tsx test-fixtures/checks-selftest.ts",
     "db:migrate": "tsx src/db/migrate.ts",

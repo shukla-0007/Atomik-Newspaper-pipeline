@@ -1,12 +1,13 @@
 {
   "readerCode": "R001",
-  "name": "Meera Iyer",
+  "name": "Arthur Zargaryan",
   "plusAddress": "in+r001@ourdomain.test",
-  "timeZone": "America/New_York",
-  "interests": ["climate policy", "global politics", "public health"],
-  "topicsToSkip": ["cryptocurrency", "gadget reviews"],
-  "tone": "warm, narrative, slightly formal",
+  "timeZone": "America/Los_Angeles",
+  "interests": [],
+  "topicsToSkip": [],
+  "tone": "concise, direct, a bit informal",
   "youtubeChannelIds": [],
   "status": "active",
-  "forwardConfirmed": true
+  "forwardConfirmed": true,
+  "xHandle": "ZargaryanArthur"
 }

@@ -33,9 +33,12 @@ import { feedsFetched } from "./ingest/rss.js";
 import type { Reader } from "./types/index.js";
 import { picturesPerPage } from "./lib/images.js";
 import { deployLinksSite, linksSettings, pruneLinksSite } from "./lib/linksSite.js";
-import { formatMs, prefixConsoleWithReader, timingsLine, withReader, type StageTime } from "./lib/runContext.js";
+import { capturedLog, formatMs, prefixConsoleWithReader, timingsLine, withReader, type StageTime } from "./lib/runContext.js";
+import { writeFile } from "node:fs/promises";
 
 if (existsSync(".env")) process.loadEnvFile();
+// From the first line: reader lines get their "[R007]" prefix, and the whole log is kept for the run log file.
+prefixConsoleWithReader();
 
 const HELP = `Usage: npm run run -- [--readers R000,R007] [--date YYYY-MM-DD] [--ai] [--sample-x] [--concurrency N]
 
@@ -179,7 +182,6 @@ async function buildOne(reader: Reader, index: number, engine: LayoutEngine): Pr
   console.log(`[${reader.readerCode}] done in ${formatMs(ms)} (${summary.length} of ${readers.length})`);
 }
 
-prefixConsoleWithReader();
 const runStarted = performance.now();
 const engine = await LayoutEngine.open();
 const engines = [engine, ...(await Promise.all(Array.from({ length: workers - 1 }, () => engine.fork())))];
@@ -242,6 +244,9 @@ try {
 await store.close();
 
 if (failed > 0) process.exitCode = 1;
+
+// The run's whole log, next to its papers (npm run report reads it).
+await writeFile(path.resolve("data/output", `${values.date ?? editionDate()}-run.log`), capturedLog().join("\n") + "\n", "utf-8").catch(() => {});
 
 // Everything is awaited above; a feed download's leftover open connection
 // mustn't keep the run (or its scheduled job) alive.
