@@ -1,0 +1,72 @@
+# Builds every active reader's weekly paper: Sunday 21:30 IST (16:00 UTC),
+# covering Monday to Sunday, read Monday morning (user decision, 2026-10-02).
+# COSTS REAL MONEY (Claude, X, picture search), so it only runs once the
+# repository variable WEEKLY_RUN_ENABLED is set to "true". It can also be
+# started by hand (Actions -> Weekly paper -> Run workflow).
+#
+# Readers are built RUN_CONCURRENCY at a time (default 16); the job log ends
+# with the run's timing summary. The PDFs are kept as a downloadable artifact.
+#
+# Needs repository secrets: ANTHROPIC_API_KEY, X_API_BEARER_TOKEN, X_HANDLES,
+# DATABASE_URL, DATABASE_CA_CERT, PIXABAY_API_KEY, CLOUDFLARE_API_TOKEN,
+# CLOUDFLARE_ACCOUNT_ID. Repository variables: LINKS_BASE_URL,
+# CLOUDFLARE_PAGES_PROJECT, and optionally FEEDBACK_URL, EXTRA_RSS_FEEDS,
+# RUN_CONCURRENCY, X_MAX_FOLLOWED_ACCOUNTS.
+name: Weekly paper
+
+on:
+  schedule:
+    - cron: "0 16 * * 0" # Sunday 16:00 UTC = 21:30 IST
+  workflow_dispatch:
+
+concurrency:
+  group: weekly-paper
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: vars.WEEKLY_RUN_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      X_API_BEARER_TOKEN: ${{ secrets.X_API_BEARER_TOKEN }}
+      X_HANDLES: ${{ secrets.X_HANDLES }}
+      X_INGEST_ENABLED: "true"
+      X_LOOKBACK_HOURS: "168"
+      X_MAX_POSTS_PER_ACCOUNT: "20"
+      X_MAX_FOLLOWED_ACCOUNTS: ${{ vars.X_MAX_FOLLOWED_ACCOUNTS || '35' }}
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      DATABASE_CA_CERT: ${{ secrets.DATABASE_CA_CERT }}
+      PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_PAGES_PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT }}
+      LINKS_BASE_URL: ${{ vars.LINKS_BASE_URL }}
+      FEEDBACK_URL: ${{ vars.FEEDBACK_URL }}
+      EXTRA_RSS_FEEDS: ${{ vars.EXTRA_RSS_FEEDS }}
+      RUN_CONCURRENCY: ${{ vars.RUN_CONCURRENCY || '16' }}
+      RSS_LOOKBACK_HOURS: "168"
+      YOUTUBE_LOOKBACK_HOURS: "168"
+      RAW_RETENTION_HOURS: "192"
+      PAPER_TIME_ZONE: Asia/Kolkata
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      # One last collection, so the paper has the last few hours too.
+      - run: npm run collect
+      - run: npm run run -- --ai
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: weekly-papers-${{ github.run_id }}
+          path: |
+            data/output/*.pdf
+            data/output/*-timings.json
+            data/output/*-checks.json
+          retention-days: 30

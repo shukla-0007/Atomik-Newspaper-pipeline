@@ -33,7 +33,10 @@ const item = (id: string, source: SourceItem["source"], hoursOld: number): Sourc
 const pool = [item("fresh-rss", "rss", 3), item("old-rss", "rss", 30), item("fresh-yt", "youtube", 20), item("old-yt", "youtube", 24 * 40)];
 delete process.env.RSS_LOOKBACK_HOURS;
 delete process.env.YOUTUBE_LOOKBACK_HOURS;
-expect(withinLookback(pool, now).map((i) => i.id).join() === "fresh-rss,fresh-yt", "default 24h window: a 30-hour-old article and a 40-day-old video are left out");
+expect(withinLookback(pool, now).map((i) => i.id).join() === "fresh-rss,old-rss,fresh-yt", "default 7-day window (weekly paper, 2026-10-02): a 30-hour-old article is in, a 40-day-old video is out");
+process.env.RSS_LOOKBACK_HOURS = "24";
+expect(withinLookback(pool, now).map((i) => i.id).join() === "fresh-rss,fresh-yt", "a 24h window (set in .env) leaves out a 30-hour-old article");
+delete process.env.RSS_LOOKBACK_HOURS;
 process.env.YOUTUBE_LOOKBACK_HOURS = "1000";
 threw = false;
 try {
@@ -43,7 +46,7 @@ try {
 }
 expect(threw, "an out-of-range lookback in .env fails loudly");
 process.env.YOUTUBE_LOOKBACK_HOURS = "168";
-expect(withinLookback(pool, now).map((i) => i.id).join() === "fresh-rss,fresh-yt", "a 7-day YouTube window still excludes a 40-day-old video");
+expect(withinLookback(pool, now).map((i) => i.id).join() === "fresh-rss,old-rss,fresh-yt", "a 7-day YouTube window still excludes a 40-day-old video");
 delete process.env.YOUTUBE_LOOKBACK_HOURS;
 
 expect(windowLabel(24) === "last 24 hours" && windowLabel(168) === "last 7 days" && windowLabel(36) === "last 36 hours", "page labels follow the window");

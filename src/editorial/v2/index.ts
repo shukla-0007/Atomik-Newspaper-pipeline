@@ -12,6 +12,7 @@ import { findGaps, mergeRefill, promoteToDeepDive, promoteToFrontLead, refillDra
 import { EditorialStageError, wordCount } from "./shared.js";
 import { printedUnits } from "../../checks/paper.js";
 import { pictureDesk } from "./pictures.js";
+import { timed } from "../../lib/runContext.js";
 
 // The AI editorial stage for the Atomik News layout:
 //   select (Haiku, skipped for small pools) -> write (Opus 5, whole paper;
@@ -72,7 +73,7 @@ function assemble(d: Draft, byId: Map<string, SourceItem>, reader: Reader, opts:
     },
     page2: {
       label: opts.xPage ? "From your X feed" : "More from around the web",
-      intro: opts.xPage ? `Posts from the accounts you follow · ${windowLabel(lookbackHours("x"))}` : "Not enough from your X feed tonight — more from the sites you read instead",
+      intro: opts.xPage ? `Posts from the accounts you follow · ${windowLabel(lookbackHours("x"))}` : "Not enough from your X feed this week — more from the sites you read instead",
       lead: toStory(d.page2.lead, byId),
       stories: d.page2.stories.map((s) => toStory(s, byId)),
       quote: p2,
@@ -139,7 +140,7 @@ export async function buildAIPaper(reader: Reader, items: SourceItem[], opts: Ed
   const debug: Record<string, unknown> = {};
   try {
     const candidates = candidatesFor(reader, items);
-    const { selected, usage: selectUsage } = await selectItems(reader, candidates);
+    const { selected, usage: selectUsage } = await timed("select", () => selectItems(reader, candidates));
     if (selectUsage) usage.push(selectUsage);
     const byId = new Map(selected.map((i) => [i.id, i]));
 
@@ -150,7 +151,7 @@ export async function buildAIPaper(reader: Reader, items: SourceItem[], opts: Ed
     // rewritten when the rest is fine; otherwise (or if that fails) the whole
     // paper gets one more call. Raw outputs are kept for diagnosis.
     const retries: Record<string, unknown>[] = [];
-    const { draft, usage: writeUsage, shapeIssues } = await writeWithRepair(
+    const { draft, usage: writeUsage, shapeIssues } = await timed("write", () => writeWithRepair(
       (stage) => writePaper(reader, selected, { xPage, stage }),
       async (_err, broken, root) => {
         console.warn(`write: ${broken.join(" and ")} unusable — rewriting only ${broken.length > 1 ? "those sections" : "that section"}`);
@@ -171,7 +172,7 @@ export async function buildAIPaper(reader: Reader, items: SourceItem[], opts: Ed
           console.warn(`write: section rewrite failed (${String(err)}) — writing the whole paper once more`);
         },
       }
-    );
+    ));
     usage.push(writeUsage);
     debug.draft = draft;
     debug.shapeIssues = shapeIssues;
@@ -189,7 +190,7 @@ export async function buildAIPaper(reader: Reader, items: SourceItem[], opts: Ed
     if (gaps.length) refillAudit.push({ stage: "refill-gaps", called: worthCalling, gaps });
     if (worthCalling) {
       try {
-        const r = await refillDraft(reader, lenient.draft, lenient.missing, gaps, selected, { xPage });
+        const r = await timed("refill", () => refillDraft(reader, lenient.draft, lenient.missing, gaps, selected, { xPage }));
         usage.push(r.usage);
         debug.refillOutput = r.output;
         const merged = mergeRefill(lenient.draft, lenient.missing, gaps, r.output, selected);
@@ -226,7 +227,7 @@ export async function buildAIPaper(reader: Reader, items: SourceItem[], opts: Ed
     }
     if (promoted) refilled = promoted;
     const first = applyGuards(refilled, byId, { xPage }, usage);
-    const checked = await factCheckDraft(first.draft, byId);
+    const checked = await timed("fact-check", () => factCheckDraft(first.draft, byId));
     usage.push(...checked.usage);
     // Again after fact-check: its revisions must meet the same exact rules.
     const second = applyGuards(checked.draft, byId, { xPage }, usage);
@@ -242,7 +243,7 @@ export async function buildAIPaper(reader: Reader, items: SourceItem[], opts: Ed
     let picturesPlaced = false;
     if (opts.images && opts.engine && process.env.PICTURE_DESK?.trim().toLowerCase() !== "off") {
       try {
-        const desk = await pictureDesk(paper, byId, opts.images, opts.engine);
+        const desk = await timed("picture desk", () => pictureDesk(paper, byId, opts.images!, opts.engine!));
         usage.push(...desk.usage);
         pictureAudit.push(...desk.audit);
         picturesPlaced = true;

@@ -1,6 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import type { SourceItem } from "../../types/index.js";
 import type { ApiCallUsage } from "../../lib/usage.js";
+import { signalsFor } from "../../lib/weekRank.js";
 
 // Shared by the AI editorial stage for the Atomik News layout.
 
@@ -17,7 +18,10 @@ export const MODEL_CHECK_LONG = "claude-sonnet-5";
 let _client: Anthropic | undefined;
 export function client(): Anthropic {
   // Lazy: ANTHROPIC_API_KEY is loaded from .env at CLI startup, after imports.
-  if (!_client) _client = new Anthropic();
+  // Readers are built in parallel (run.ts), so rate limits (429) and overload
+  // (529) are expected now and then: the SDK waits as the API asks (retry-after)
+  // and tries again, up to this many times, before a stage fails.
+  if (!_client) _client = new Anthropic({ maxRetries: 8 });
   return _client;
 }
 
@@ -90,7 +94,9 @@ export function itemForModel(item: SourceItem): string {
   // ninth paid run led the front page with a 44-word item).
   // A print-quality picture was found for it (lib/images.ts, step 2e).
   const photo = item.photo ? " · PHOTO" : "";
-  return `[${item.id}] (${item.source}) ${where} · ${words} words${photo}${titleOnly}${item.title ? `\nTitle: ${item.title}` : ""}\n${textForModel(item)}`;
+  // The week's signals (weekly paper, 2026-10-02): how widely it ran, how widely it was shared.
+  const signals = signalsFor(item);
+  return `[${item.id}] (${item.source}) ${where} · ${words} words${photo}${signals ? ` · ${signals}` : ""}${titleOnly}${item.title ? `\nTitle: ${item.title}` : ""}\n${textForModel(item)}`;
 }
 
 const segmenter = new Intl.Segmenter("en", { granularity: "sentence" });

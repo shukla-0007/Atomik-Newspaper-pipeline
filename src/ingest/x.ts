@@ -38,9 +38,13 @@ const MAX_CONSECUTIVE_FAILURES = 5;
 // next run. Stage 1 has no database, so — same honesty limitation already
 // documented for the `date` CLI option — this is "once per run," not a
 // truly persistent nightly cache; revisit if/when Stage 2 adds real storage.
-const followingCache = new Map<string, { id: string; username: string }[]>(); // xHandle -> followed accounts
-const postsCache = new Map<string, SourceItem[]>(); // followed account id -> their recent posts (readerId left blank, filled in per-caller)
+// Requests are cached while in flight, not just when done: readers run in
+// parallel (run.ts), and two readers following one account must still pay for
+// its posts once.
+const followingCache = new Map<string, Promise<{ id: string; username: string }[]>>(); // xHandle -> followed accounts
+const postsCache = new Map<string, Promise<SourceItem[]>>(); // followed account id -> their recent posts (readerId left blank, filled in per-caller)
 const failedAccounts = new Set<string>(); // account ids that already failed this run — don't retry them for every reader
+const readHandles = new Set<string>(); // handles whose follow list was read this run
 const displayNames = new Map<string, string>(); // xHandle -> the account's display name (comes with the handle lookup — no extra call)
 let notedDisabled = false;
 
@@ -73,9 +77,12 @@ async function getFollowedAccounts(
   xHandle: string,
   settings: XSettings
 ): Promise<{ id: string; username: string }[]> {
-  const cached = followingCache.get(xHandle);
-  if (cached) return cached;
+  let pending = followingCache.get(xHandle);
+  if (!pending) followingCache.set(xHandle, (pending = fetchFollowedAccounts(xHandle, settings)));
+  return pending;
+}
 
+async function fetchFollowedAccounts(xHandle: string, settings: XSettings): Promise<{ id: string; username: string }[]> {
   const c = client(settings);
   const userRes = await c.users.getByUsername(xHandle);
   const userId = userRes.data?.id;
@@ -93,7 +100,7 @@ async function getFollowedAccounts(
     if (u.id && u.username) accounts.push({ id: u.id, username: u.username });
   }
 
-  followingCache.set(xHandle, accounts);
+  readHandles.add(xHandle);
   return accounts;
 }
 
@@ -140,8 +147,13 @@ async function getRecentPostsCached(
   settings: XSettings
 ): Promise<{ posts: SourceItem[]; freshlyFetched: boolean }> {
   const cached = postsCache.get(account.id);
-  if (cached) return { posts: cached, freshlyFetched: false }; // the actual union-fetch saving: already pulled for an earlier reader this run
+  if (cached) return { posts: await cached, freshlyFetched: false }; // the actual union-fetch saving: already pulled (or being pulled) for another reader this run
+  const pending = fetchRecentPosts(account, settings);
+  postsCache.set(account.id, pending);
+  return { posts: await pending, freshlyFetched: true };
+}
 
+async function fetchRecentPosts(account: { id: string; username: string }, settings: XSettings): Promise<SourceItem[]> {
   const c = client(settings);
   const since = new Date(Date.now() - settings.lookbackHours * 60 * 60 * 1000).toISOString();
   // ONE page, sized to the cap — bounds the per-account post bill.
@@ -159,7 +171,9 @@ async function getRecentPostsCached(
     //                doesn't mention fields — confirm on the first live X test.
     //   attachments + media — the post's own photo or video still (step 2e). X's
     //                price list (checked 2026-09-30) has no charge for media reads.
-    postFields: ["created_at", "note_post", "entities", "attachments"],
+    //   public_metrics — likes, reposts, replies, quotes: ranks the week's top
+    //                posts (weekly paper, 2026-10-02); a field of the post itself.
+    postFields: ["created_at", "note_post", "entities", "attachments", "public_metrics"],
     expansions: ["attachments.media_keys"],
     mediaFields: ["type", "url", "preview_image_url", "width", "height"],
   });
@@ -179,11 +193,10 @@ async function getRecentPostsCached(
       publishedAt: post.createdAt ?? new Date().toISOString(),
       text: withLinkContext(body, post.notePost?.entities?.urls ?? post.entities?.urls ?? []),
       ...((image) => (image ? { image } : {}))(postImage(account.username, post.attachments?.mediaKeys ?? [], media, (post.notePost?.entities?.urls ?? post.entities?.urls ?? []) as UrlEntity[])),
+      ...(post.publicMetrics ? { engagement: { likes: post.publicMetrics.likeCount ?? 0, reposts: post.publicMetrics.repostCount ?? 0, replies: post.publicMetrics.replyCount ?? 0, quotes: post.publicMetrics.quoteCount ?? 0 } } : {}),
     });
   }
-
-  postsCache.set(account.id, items);
-  return { posts: items, freshlyFetched: true };
+  return items;
 }
 
 /** The reader's X account as X reported it this run — handle and display
@@ -192,7 +205,7 @@ async function getRecentPostsCached(
 export function xAccountFor(reader: Reader): { handle: string; name?: string } | undefined {
   try {
     const handle = resolveXHandle(reader, xSettings());
-    return handle && followingCache.has(handle) ? { handle, name: displayNames.get(handle) } : undefined;
+    return handle && readHandles.has(handle) ? { handle, name: displayNames.get(handle) } : undefined;
   } catch {
     return undefined;
   }

@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "run": "tsx src/run.ts",
+    "collect": "tsx src/collect.ts",
     "typecheck": "tsc --noEmit",
     "test:checks": "tsx test-fixtures/checks-selftest.ts",
     "db:migrate": "tsx src/db/migrate.ts",
@@ -22,7 +23,8 @@
     "test:links": "tsx test-fixtures/links-test.ts",
     "test:images": "tsx test-fixtures/images-test.ts",
     "test:select": "tsx test-fixtures/select-test.ts",
-    "test:pictures": "tsx test-fixtures/pictures-test.ts"
+    "test:pictures": "tsx test-fixtures/pictures-test.ts",
+    "test:weekly": "tsx test-fixtures/weekly-test.ts"
   },
   "devDependencies": {
     "@types/mailparser": "^3.4.6",

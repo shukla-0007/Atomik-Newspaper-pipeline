@@ -10,6 +10,16 @@
 //
 // SIMULATE_FAILURE=ingest|editorial forces that stage to throw for the FIRST
 // reader in the run, to prove the fallback path triggers. Test-only.
+//
+// Readers are built in parallel (user decision, 2026-10-02: 100 readers a
+// night inside the brief's 90-minute window). A reader's time is almost all
+// waiting on X, the feeds, Claude and picture downloads (run 24: 6 min 25 s
+// wall-clock, ~41 s of CPU), so RUN_CONCURRENCY readers (default 16) run at
+// once, each with its own browser tab. The account is on Anthropic's Scale
+// tier (10K requests, 10M input / 2M output tokens a minute per model, checked
+// 2026-10-02); a paper's heaviest model is Haiku at ~490k input tokens (picture
+// search), so even 16 readers searching at once stay near half the limit. Their log lines carry "[R007]", and
+// every stage is timed (lib/runContext.ts).
 
 import { existsSync } from "node:fs";
 import { parseArgs } from "node:util";
@@ -23,10 +33,11 @@ import { feedsFetched } from "./ingest/rss.js";
 import type { Reader } from "./types/index.js";
 import { picturesPerPage } from "./lib/images.js";
 import { deployLinksSite, linksSettings, pruneLinksSite } from "./lib/linksSite.js";
+import { formatMs, prefixConsoleWithReader, timingsLine, withReader, type StageTime } from "./lib/runContext.js";
 
 if (existsSync(".env")) process.loadEnvFile();
 
-const HELP = `Usage: npm run run -- [--readers R000,R007] [--date YYYY-MM-DD] [--ai] [--sample-x]
+const HELP = `Usage: npm run run -- [--readers R000,R007] [--date YYYY-MM-DD] [--ai] [--sample-x] [--concurrency N]
 
   --readers   Comma-separated reader codes. Defaults to every active reader.
   --date      Print this edition date instead of the default — the morning
@@ -38,6 +49,7 @@ const HELP = `Usage: npm run run -- [--readers R000,R007] [--date YYYY-MM-DD] [-
   --sample-x  TEST RUNS ONLY: use the fictional sample X posts in
               test-fixtures/x/ instead of live X. Issues from such a run are
               never recorded in the store.
+  --concurrency  Readers built at once (default RUN_CONCURRENCY, else 16).
   --help      Show this message.
 `;
 
@@ -47,6 +59,7 @@ const { values } = parseArgs({
     date: { type: "string" },
     ai: { type: "boolean" },
     "sample-x": { type: "boolean" },
+    concurrency: { type: "string" },
     help: { type: "boolean", short: "h" },
   },
 });
@@ -107,17 +120,26 @@ console.log(editorial ? "Editorial: AI (real Claude API calls, real cost)" : "Ed
 if (values["sample-x"]) console.log("X: SAMPLE POSTS (test run — fictional content, nothing recorded in the store)");
 
 type RunStatus = "built" | "fallback" | "failed";
-const summary: { readerCode: string; status: RunStatus; detail?: string }[] = [];
+const summary: { readerCode: string; status: RunStatus; detail?: string; ms: number; timings: StageTime[] }[] = [];
 let totalCostUsd = 0;
 let linksPagesWritten = 0;
-const engine = await LayoutEngine.open();
 
-try {
-  for (const [i, reader] of readers.entries()) {
-    console.log(`\n--- ${reader.readerCode} (${reader.name}) ---`);
-    const simulateFailure = i === 0 ? (process.env.SIMULATE_FAILURE as "ingest" | "editorial" | undefined) : undefined;
+const concurrencyRaw = values.concurrency ?? process.env.RUN_CONCURRENCY?.trim() ?? "16";
+const concurrency = Number(concurrencyRaw);
+if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > 64) {
+  console.error(`--concurrency / RUN_CONCURRENCY="${concurrencyRaw}" is invalid — a whole number from 1 to 64`);
+  process.exit(1);
+}
+const workers = Math.min(concurrency, readers.length);
+console.log(`Readers built ${workers > 1 ? `${workers} at a time` : "one at a time"}`);
+
+// One reader, start to finish: its log lines are prefixed "[R007]" and its stages timed.
+async function buildOne(reader: Reader, index: number, engine: LayoutEngine): Promise<void> {
+  const started = performance.now();
+  const simulateFailure = index === 0 ? (process.env.SIMULATE_FAILURE as "ingest" | "editorial" | undefined) : undefined;
+  const { result: status, timings } = await withReader(reader.readerCode, async () => {
+    console.log(`started (${reader.name})`);
     if (simulateFailure) console.log(`[TEST MODE] Simulating a ${simulateFailure} failure for this reader only...`);
-
     try {
       const result = await runPipelineForReader(reader, { simulateFailure, date: values.date, editorial, sampleX: values["sample-x"], store, engine });
 
@@ -141,20 +163,42 @@ try {
         console.log(`  WARNING: paper built but not recorded in the ${store.kind} store: ${result.persistError}`);
         process.exitCode = 1;
       }
-      summary.push({ readerCode: reader.readerCode, status: result.usedFallback ? "fallback" : "built", detail: result.fallbackReason });
+      return { status: (result.usedFallback ? "fallback" : "built") as RunStatus, detail: result.fallbackReason };
     } catch (err) {
       // Should be unreachable — the pipeline has its own fallback — but one
       // reader's unexpected crash must not take down the rest of the night.
-      console.error(`  UNEXPECTED FAILURE for ${reader.readerCode}: ${String(err)}`);
-      summary.push({ readerCode: reader.readerCode, status: "failed", detail: String(err) });
+      console.error(`  UNEXPECTED FAILURE: ${String(err)}`);
       await store
         .saveIssue({ readerCode: reader.readerCode, date: values.date ?? editionDate(), status: "failed", fallbackReason: String(err) })
         .catch((e) => console.error(`  (also couldn't record the failure: ${String(e)})`));
+      return { status: "failed" as RunStatus, detail: String(err) };
     }
-  }
+  });
+  const ms = performance.now() - started;
+  summary.push({ readerCode: reader.readerCode, ...status, ms, timings });
+  console.log(`[${reader.readerCode}] done in ${formatMs(ms)} (${summary.length} of ${readers.length})`);
+}
+
+prefixConsoleWithReader();
+const runStarted = performance.now();
+const engine = await LayoutEngine.open();
+const engines = [engine, ...(await Promise.all(Array.from({ length: workers - 1 }, () => engine.fork())))];
+try {
+  let next = 0;
+  await Promise.all(
+    engines.map(async (e) => {
+      while (next < readers.length) {
+        const i = next++;
+        await buildOne(readers[i], i, e);
+      }
+    })
+  );
 } finally {
+  for (const e of engines.slice(1)) await e.close().catch(() => {});
   await engine.close();
 }
+const runMs = performance.now() - runStarted;
+summary.sort((a, b) => a.readerCode.localeCompare(b.readerCode));
 
 const built = summary.filter((s) => s.status === "built").length;
 const fallback = summary.filter((s) => s.status === "fallback").length;
@@ -163,6 +207,19 @@ console.log(`\n=== Run summary ===`);
 for (const s of summary) console.log(`  ${s.readerCode}: ${s.status}${s.detail ? ` — ${s.detail}` : ""}`);
 console.log(`\nBuilt: ${built}  Fallback: ${fallback}  Failed: ${failed}  (of ${summary.length} reader(s))`);
 console.log(`Feeds fetched: ${feedsFetched()} (each once, shared across readers)`);
+
+// Timings (user decision, 2026-10-02): the run, each reader, and where the time goes.
+const perReader = summary.map((s) => s.ms);
+const avgMs = perReader.reduce((n, ms) => n + ms, 0) / Math.max(1, perReader.length);
+const stageTotals = new Map<string, number>();
+for (const s of summary) for (const t of s.timings) stageTotals.set(t.stage, (stageTotals.get(t.stage) ?? 0) + t.ms);
+console.log(`\n=== Timing ===`);
+console.log(`Run: ${formatMs(runMs)} wall-clock for ${summary.length} reader(s), ${workers} at a time`);
+console.log(`Per reader: average ${formatMs(avgMs)}, slowest ${formatMs(Math.max(0, ...perReader))}`);
+if (stageTotals.size) console.log(`Average per reader by stage: ${timingsLine([...stageTotals].map(([stage, ms]) => ({ stage, ms: ms / summary.length })))}`);
+// What 100 readers would take at this pace: batches of `workers`, each about one average reader long.
+const projected100 = Math.ceil(100 / concurrency) * avgMs;
+console.log(`At this pace, 100 readers ${concurrency} at a time ≈ ${formatMs(projected100)} (the brief's window is 90m)`);
 console.log(editorial ? `Total cost: $${totalCostUsd.toFixed(4)} — measured from actual API usage` : "Cost: $0 (no API calls made)");
 
 // Tonight's links pages go live in one Cloudflare Pages deployment, before the
@@ -185,3 +242,7 @@ try {
 await store.close();
 
 if (failed > 0) process.exitCode = 1;
+
+// Everything is awaited above; a feed download's leftover open connection
+// mustn't keep the run (or its scheduled job) alive.
+process.exit(process.exitCode ?? 0);

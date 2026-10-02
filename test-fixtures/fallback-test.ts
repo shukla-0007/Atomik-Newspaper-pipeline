@@ -36,15 +36,15 @@ expect(aiFailed.page2.lead.sourceIds?.[0]?.startsWith("x") === true, "page 2 lea
 expect(aiFailed.page2.lead.source?.label === `X · ${posts.find((p) => p.id === aiFailed.page2.lead.sourceIds?.[0])?.author}`, `the post is credited to its @handle (got "${aiFailed.page2.lead.source?.label}")`);
 expect(handles(aiFailed).length >= 4, `@handles are printed across the paper (found ${handles(aiFailed).length})`);
 expect(!JSON.stringify(aiFailed).includes("personal sources were unavailable"), "it doesn't claim the reader's sources were unavailable");
-expect(aiFailed.front.lead.kicker === "Tonight's edition · from your sources", `front kicker says it's from the reader's sources (got "${aiFailed.front.lead.kicker}")`);
+expect(aiFailed.front.lead.kicker === "This week's edition · from your sources", `front kicker says it's from the reader's sources (got "${aiFailed.front.lead.kicker}")`);
 
 const srcFailed = buildMockPaper(reader, [...items, ...posts], { date: "2026-10-01", fallback: true, sourcesFailed: true });
 expect(handles(srcFailed).length === 0, "when the reader's own sources failed, no X is used");
-expect(srcFailed.page2.intro === "Your personal sources were unavailable tonight — from shared feeds instead", "…and page 2 says so");
-expect(srcFailed.front.lead.kicker === "Tonight's edition · shared sources", "…and the front kicker says shared sources");
+expect(srcFailed.page2.intro === "Your personal sources were unavailable this week — from shared feeds instead", "…and page 2 says so");
+expect(srcFailed.front.lead.kicker === "This week's edition · shared sources", "…and the front kicker says shared sources");
 
 const thinX = buildMockPaper(reader, [...items, ...posts.slice(0, 2)], { date: "2026-10-01", fallback: true });
-expect(thinX.page2.intro.startsWith("Not enough from your X feed tonight"), `a thin X night in an AI-stage fallback is described as such (got "${thinX.page2.intro}")`);
+expect(thinX.page2.intro.startsWith("Not enough from your X feed this week"), `a thin X night in an AI-stage fallback is described as such (got "${thinX.page2.intro}")`);
 
 // Raw post text printed links as unreadable strings (same night).
 const linky: SourceItem = { ...post("xl", "linky"), text: `${text(40)} https://x.com/linky/status/123/photo/1` };

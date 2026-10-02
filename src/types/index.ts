@@ -19,6 +19,12 @@ export interface SourceItem {
   // Set when a print-quality picture was found for it tonight (lib/images.ts);
   // the writer sees it as "PHOTO".
   photo?: boolean;
+  // Signals for the week's top stories (user decision, 2026-10-02: a weekly
+  // paper with the top things from the week): an X post's likes and reposts
+  // as X reports them, and how many outlets this week ran the same story
+  // (lib/weekRank.ts). Shown to the models; never printed.
+  engagement?: { likes: number; reposts: number; replies: number; quotes: number };
+  coverage?: number;
 }
 
 export interface Reader {

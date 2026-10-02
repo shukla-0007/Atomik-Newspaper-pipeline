@@ -1,6 +1,7 @@
 import QRCode from "qrcode";
 import type { FrontPage } from "./types.js";
 import { escapeHtml } from "./text.js";
+import { editionDays } from "./brand.js";
 import { briefItem, cardRows, card, fillList, leadBlock, wireItem, type CardLayout } from "./cards.js";
 
 export { briefItem, figure, paragraphs } from "./cards.js";
@@ -58,7 +59,7 @@ export async function frontPageHtml(p: FrontPage, layout: LayoutOptions = {}): P
         ${fillList("In brief", split === undefined ? briefs : briefs.slice(0, split), "front.inBrief")}
       </div>
       <aside class="col col-rail" data-col data-module="rail">
-        ${p.feed.length ? `<div class="label">Today in your feed</div>` : ""}
+        ${p.feed.length ? `<div class="label">${editionDays() >= 7 ? "This week in your feed" : "Today in your feed"}</div>` : ""}
         ${p.feed.map((s, i) => card(s, `front.feed.${i}`, { optional: i > 0 })).join("")}
         ${railFill}
       </aside>

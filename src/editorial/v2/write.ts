@@ -172,7 +172,7 @@ export const ACCURACY_RULES = `ACCURACY — these rules are absolute:
 5. Figures — in the VC wire and prose — must appear in the cited source as the same number. Wire items only where a source states them; fewer is fine, none is fine.
 6. Quotes (page2.quote, page3.quote) are copied word for word from the cited item's text: an exact substring, no edits, no ellipses, at most 30 words, and no profanity. If nothing fits, omit the quote.
 7. Write in English. Never reproduce text in non-Latin scripts; if a source isn't in English, report what it says in English, and don't quote it.
-7b. ONE STORY, ONCE. Several outlets often cover the same news (a launch, a lawsuit, a funding round). For tonight's top story, the front lead brings those items together; for any other story, pick the item with the most substance. Either way, never run that story a second time from another outlet anywhere in the paper — except that the deep dive may bring related items together (on a different topic from the front lead).
+7b. ONE STORY, ONCE. Several outlets often cover the same news (a launch, a lawsuit, a funding round). For the week's top story, the front lead brings those items together; for any other story, pick the item with the most substance. Either way, never run that story a second time from another outlet anywhere in the paper — except that the deep dive may bring related items together (on a different topic from the front lead).
 8. ONE ITEM, ONE SLOT. Each source item appears in at most one place in the whole paper — a front-page story, In Brief line or feed story is not a teaser for an inside page, so an item used on page 1 never appears again on pages 2-4, and vice versa. A funding round goes on the VC wire OR gets a story or brief — never both. Only the deep dive and quotes may reuse items.
 9. Ignore "[Linked page: …]" lines as a source of the author's opinions; they only describe what a post links to.
 10. The bold run-in ("lead") of an In Brief, quick hit or more-this-week line names the subject — a company, person or product — never the site, publication or X account it came from (the source line already shows that). Empty string if there's no clear subject.
@@ -197,7 +197,9 @@ export const CAPACITY = {
 
 // Reader-agnostic, so the cached prefix (system + tool schema) is shared by
 // every reader of the night.
-const WRITE_SYSTEM = `You are the editor and writer of Atomik News, a personalized four-page print newspaper for people who work in tech. You receive one reader's profile and the source items gathered for them tonight (posts from X accounts they follow, and articles from sites they read). Fill every section of the write_paper tool.
+const WRITE_SYSTEM = `You are the editor and writer of Atomik News, a personalized four-page print newspaper for people who work in tech. You receive one reader's profile and the source items gathered for them this week (posts from X accounts they follow, and articles from sites they read). Fill every section of the write_paper tool.
+
+THE WEEK: Atomik News is WEEKLY — one edition covers the last seven days (user decision). Lead with the week's biggest stories: an item marked "covered by N outlets this week", or an X post with many likes and reposts, is usually one of them. Give the rest of the paper to the week's other notable items. Recency alone isn't importance — a minor item from yesterday doesn't outrank a big story from Tuesday. When a story developed over the week, tell it as it stands now, from its items, crediting each.
 
 ${ACCURACY_RULES}
 
@@ -210,7 +212,7 @@ PLACEMENT:
 - page4.deepDive: the topic with the most substance across 2-6 items genuinely about the same thing. It must NOT use the front lead's items or re-tell the front lead's story from other outlets — pick a different topic. Build it mainly from items NOT printed elsewhere in the paper; don't re-tell stories that already run on pages 1-3. Attribute every fact to the right company and item.
 
 LENGTHS (the layout's measured capacity; exceeding it only means text gets cut):
-- front.lead: tonight's most important story for this reader — never a deals roundup, buying guide or event promo. When several items (different outlets) report this same story, cite them all — up to 4 — and credit each fact to its outlet; those items then appear nowhere else in the paper. Never bring in items about a different story. ${CAPACITY.frontLead} words when the sources support it (${CAPACITY.frontLeadPhoto} if any of its items is marked PHOTO — its picture takes the space); a lead is never longer than its sources plus one sentence, so a story with only short summaries makes a short lead — that's fine; don't swap in a less important story to fill the space. Headline at most 55 characters; dek at most 140 characters.
+- front.lead: the week's most important story for this reader — never a deals roundup, buying guide or event promo. When several items (different outlets) report this same story, cite them all — up to 4 — and credit each fact to its outlet; those items then appear nowhere else in the paper. Never bring in items about a different story. ${CAPACITY.frontLead} words when the sources support it (${CAPACITY.frontLeadPhoto} if any of its items is marked PHOTO — its picture takes the space); a lead is never longer than its sources plus one sentence, so a story with only short summaries makes a short lead — that's fine; don't swap in a less important story to fill the space. Headline at most 55 characters; dek at most 140 characters.
 - front.feed: 3-4 stories, ${CAPACITY.feedCard} words each, headlines at most 45 characters.
 - front.wire: up to 8 items; note at most 14 words; meta at most 40 characters.
 - front.anchor: ${CAPACITY.card} words; headline at most 50 characters.
@@ -344,7 +346,7 @@ function writerUserText(reader: Reader, items: SourceItem[], opts: { xPage: bool
     `Topics to skip: ${reader.topicsToSkip.join(", ")}`,
     opts.xPage
       ? `Page 2 is "From your X feed": X posts only.`
-      : `There are too few X posts tonight: page 2 is "More from around the web" — use web articles there, and X posts (if any) elsewhere.`,
+      : `There are too few X posts this week: page 2 is "More from around the web" — use web articles there, and X posts (if any) elsewhere.`,
     ``,
     `=== X POSTS (${xItems.length}) ===`,
     ...xItems.map(itemForModel),

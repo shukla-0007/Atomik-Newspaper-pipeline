@@ -2,6 +2,7 @@ import type { Reader, SourceItem } from "../../types/index.js";
 import type { ApiCallUsage } from "../../lib/usage.js";
 import { keywordsFrom, matchesAny, truncateWords } from "../../lib/text.js";
 import { client, EditorialStageError, MODEL_HAIKU, toolInput, usageFrom, wordCount } from "./shared.js";
+import { engagementScore, shortlist, signalsFor } from "../../lib/weekRank.js";
 
 // Stage 1 — select. Cheap (Haiku) narrowing of the night's pool to the items
 // most relevant to this reader, ranked. Skip topics and contentless items are
@@ -26,10 +27,19 @@ export const MAX_ITEMS_FOR_WRITER = 90;
 // the page-2 threshold in index.ts.)
 export const X_POST_MIN_WORDS = 12;
 const X_KEEP_MAX = 40;
+// A week's pool is ~1,000+ items (weekly paper, 2026-10-02); Haiku ranks the
+// strongest this many (lib/weekRank.ts: coverage, engagement, interests).
+export const TO_RANK_MAX = 300;
 
 /** Splits the pool: X posts kept without asking, and what Haiku ranks for the remaining places. */
 export function splitForSelect(candidates: SourceItem[]): { kept: SourceItem[]; toRank: SourceItem[]; places: number } {
-  const kept = candidates.filter((i) => i.source === "x" && wordCount(i.text) >= X_POST_MIN_WORDS).slice(0, X_KEEP_MAX);
+  // A week of X can be hundreds of posts: the most liked and reposted are kept.
+  const kept = candidates
+    .filter((i) => i.source === "x" && wordCount(i.text) >= X_POST_MIN_WORDS)
+    .map((i, n) => ({ i, n }))
+    .sort((a, b) => engagementScore(b.i) - engagementScore(a.i) || a.n - b.n)
+    .slice(0, X_KEEP_MAX)
+    .map((x) => x.i);
   const keptIds = new Set(kept.map((i) => i.id));
   return { kept, toRank: candidates.filter((i) => !keptIds.has(i.id)), places: MAX_ITEMS_FOR_WRITER - kept.length };
 }
@@ -48,7 +58,7 @@ export function mergeSelection(kept: SourceItem[], toRank: SourceItem[], places:
   return { selected: [...kept, ...ranked, ...topUp], ranked: ranked.length, toppedUp: topUp.length };
 }
 
-const SELECT_SYSTEM = `You are the selection editor for a personalized print newspaper for people in tech. From a pool of candidate items (posts from X accounts the reader follows, and articles from sites they read), pick the items most relevant and substantial for THIS reader, ranked most relevant first. Keep a healthy mix: include the reader's X posts that carry real news or insight, and web articles. Never pick items about the reader's skip topics. Call the select_items tool with your answer.`;
+const SELECT_SYSTEM = `You are the selection editor for a personalized WEEKLY print newspaper for people in tech: one edition covers the last seven days. From a pool of candidate items (posts from X accounts the reader follows, and articles from sites they read), pick the week's most important and substantial items for THIS reader, ranked most important first. The week's top stories come first: a story several outlets covered ("covered by N outlets this week") or an X post that was widely liked and reposted usually matters more than a minor item. Keep a healthy mix: include the reader's X posts that carry real news or insight, and web articles. Never pick items about the reader's skip topics. Call the select_items tool with your answer.`;
 
 export function candidatesFor(reader: Reader, items: SourceItem[]): SourceItem[] {
   const skip = keywordsFrom(reader.topicsToSkip);
@@ -57,7 +67,9 @@ export function candidatesFor(reader: Reader, items: SourceItem[]): SourceItem[]
 
 export async function selectItems(reader: Reader, candidates: SourceItem[]): Promise<{ selected: SourceItem[]; usage?: ApiCallUsage }> {
   if (candidates.length <= MAX_ITEMS_FOR_WRITER) return { selected: candidates };
-  const { kept, toRank, places } = splitForSelect(candidates);
+  const split = splitForSelect(candidates);
+  const { kept, places } = split;
+  const toRank = shortlist(split.toRank, reader, TO_RANK_MAX);
 
   const userText = [
     `Reader: ${reader.name}`,
@@ -66,7 +78,10 @@ export async function selectItems(reader: Reader, candidates: SourceItem[]): Pro
     ``,
     `Rank the ${places} most relevant items — return exactly ${places} IDs, most relevant first. The paper needs this many to fill four pages without repeating a story${kept.length ? ` (the reader's ${kept.length} longer X posts are already in; these are the rest)` : ""}:`,
     ``,
-    ...toRank.map((i) => `[${i.id}] (${i.source}${i.source === "x" ? ` ${i.author}` : i.publication ? ` · ${i.publication}` : ""}) ${i.title ?? ""}\n${truncateWords(i.text, 60)}`),
+    ...toRank.map((i) => {
+      const signals = signalsFor(i);
+      return `[${i.id}] (${i.source}${i.source === "x" ? ` ${i.author}` : i.publication ? ` · ${i.publication}` : ""}${signals ? ` · ${signals}` : ""}) ${i.title ?? ""}\n${truncateWords(i.text, 60)}`;
+    }),
   ].join("\n");
 
   const response = await client().messages.create({

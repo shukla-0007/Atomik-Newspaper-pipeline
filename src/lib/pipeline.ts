@@ -3,9 +3,7 @@ import path from "node:path";
 import { PDFDocument } from "pdf-lib";
 import type { CheckResult, FactCheckStats, Reader, SourceItem } from "../types/index.js";
 import type { Paper } from "../render/v2/types.js";
-import { sharedFeeds } from "../ingest/config.js";
-import { ingestAll } from "../ingest/index.js";
-import { fetchAllFeeds } from "../ingest/rss.js";
+import { ingestAll, sharedItems } from "../ingest/index.js";
 import { buildMockPaper } from "../editorial/paperMock.js";
 import type { LayoutEngine } from "../render/v2/render.js";
 import { fitPaper, type FittedPaper } from "../render/v2/fit.js";
@@ -21,6 +19,8 @@ import { linksPageHtml, numberPaper } from "../render/v2/links.js";
 import { linksSettings, linksSlug, writeLinksPage } from "./linksSite.js";
 import { placeImages, resolveImages, withoutImageData, type PrintImage } from "./images.js";
 import { arrangeForPrint } from "./arrange.js";
+import { markCoverage, shortlist } from "./weekRank.js";
+import { currentTimings, timed, timingsLine, type StageTime } from "./runContext.js";
 
 // One reader, end to end, for the Atomik News layout:
 //   ingest -> build the paper (AI or no-AI) -> fit every page -> render the
@@ -50,7 +50,13 @@ export interface PipelineResult {
   usagePath?: string;
   persistError?: string;
   linksUrl?: string; // the edition's links page (written to data/links-site; run.ts deploys it)
+  timings: StageTime[]; // wall-clock time per stage (lib/runContext.ts)
+  timingsPath: string;
 }
+
+// Pictures are checked for the week's strongest items only (lib/weekRank.ts):
+// a week is ~1,000+ items, and a picture is only needed for what can print.
+const PICTURE_POOL = 450;
 
 // What the editorial stage hands back. The AI stage (step 2d part iii) plugs in here.
 export interface EditorialResult {
@@ -96,7 +102,7 @@ async function issueNumberOrUndefined(store: Store, readerCode: string, date: st
 }
 
 async function ingestSharedOnly(reader: Reader): Promise<SourceItem[]> {
-  const { items } = await fetchAllFeeds(sharedFeeds(), reader.readerCode);
+  const { items } = await sharedItems(reader, []);
   return items;
 }
 
@@ -147,12 +153,16 @@ export async function runPipelineForReader(reader: Reader, options: PipelineOpti
     fallbackReason = `ingestion failed: ${String(err)}`;
     items = await ingestSharedOnly(reader);
   }
+  // The week's signals: how many outlets ran each story (lib/weekRank.ts).
+  markCoverage(items);
   // Pictures (step 2e): found and checked before the editorial stage, so the
   // writer knows which items have one. Never allowed to stop the paper.
   let images = new Map<string, PrintImage>();
   try {
     const started = Date.now();
-    const r = await resolveImages(items, options.engine);
+    // Plus every X post that came with a picture: the writer keeps the week's most-liked posts, whatever their score here.
+    const pool = [...new Set([...shortlist(items, reader, PICTURE_POOL), ...items.filter((i) => i.source === "x" && i.image)])];
+    const r = await timed("pictures: check", () => resolveImages(pool, options.engine));
     images = r.images;
     const why = Object.entries(r.rejected).map(([k, n]) => `${n} ${k}`).join(", ");
     console.log(`  pictures: ${images.size} print-quality of ${r.tried} items checked in ${Math.round((Date.now() - started) / 1000)}s${why ? ` (not used: ${why})` : ""}`);
@@ -227,14 +237,14 @@ export async function runPipelineForReader(reader: Reader, options: PipelineOpti
   };
 
   const pdfPath = path.join(outDir, `${date}-${reader.readerCode}.pdf`);
-  let r = await fitRenderCheck(options.engine, withLinks(paper, picturesPlaced && !usedFallback), pdfPath, itemsById, factCheck);
+  let r = await timed("fit + PDF", () => fitRenderCheck(options.engine, withLinks(paper, picturesPlaced && !usedFallback), pdfPath, itemsById, factCheck));
   if (r.critical && !usedFallback) {
     console.warn(`pipeline(${reader.readerCode}): paper failed a critical check (${r.critical}) — rebuilding as the fallback edition`);
     usedFallback = true;
     fallbackReason = r.critical;
     factCheck = undefined; // the fallback is source text only, nothing was fact-checked
     factCheckAudit = undefined;
-    r = await fitRenderCheck(options.engine, withLinks(fallbackPaper()), pdfPath, itemsById);
+    r = await timed("fit + PDF", () => fitRenderCheck(options.engine, withLinks(fallbackPaper()), pdfPath, itemsById));
   }
 
   const fitted: Paper = { front: r.fitted.front.page, page2: r.fitted.page2.page, page3: r.fitted.page3.page, page4: r.fitted.page4.page };
@@ -273,7 +283,7 @@ export async function runPipelineForReader(reader: Reader, options: PipelineOpti
 
   let persistError: string | undefined;
   try {
-    await store.saveIssue({
+    await timed("save", () => store.saveIssue({
       readerCode: reader.readerCode,
       date,
       issueNumber,
@@ -286,13 +296,18 @@ export async function runPipelineForReader(reader: Reader, options: PipelineOpti
       usage,
       paper: saved,
       items,
-    });
+    }));
   } catch (err) {
     persistError = String(err);
     console.warn(`pipeline(${reader.readerCode}): paper built but not recorded in the ${store.kind} store (${persistError})`);
   }
 
   const wordsTrimmed = (["front", "page2", "page3", "page4"] as const).reduce((n, k) => n + r.fitted[k].wordsRemoved, 0);
+  // Stage timings (user decision, 2026-10-02), saved with the edition's other files.
+  const timings = currentTimings();
+  const timingsPath = path.join(outDir, `${date}-${reader.readerCode}-timings.json`);
+  await writeFile(timingsPath, JSON.stringify(timings.map((t) => ({ stage: t.stage, seconds: Math.round(t.ms) / 1000 })), null, 2), "utf-8");
+  if (timings.length) console.log(`  timings: ${timingsLine(timings)}`);
   return {
     reader,
     paper: fitted,
@@ -311,5 +326,7 @@ export async function runPipelineForReader(reader: Reader, options: PipelineOpti
     usagePath,
     persistError,
     linksUrl,
+    timings,
+    timingsPath,
   };
 }

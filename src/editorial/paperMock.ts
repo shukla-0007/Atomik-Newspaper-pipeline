@@ -3,6 +3,7 @@ import type { BriefItem, Paper, SectionPage, StoryBlock } from "../render/v2/typ
 import { BRAND, feedbackUrl, masthead, sourceLineFor, windowLabel } from "../render/v2/brand.js";
 import { lookbackHours } from "../ingest/config.js";
 import { keywordsFrom, matchesAny } from "../lib/text.js";
+import { weekScore } from "../lib/weekRank.js";
 
 // Deterministic Atomik News paper — no AI. Two uses:
 //   1. free test runs (the default, no --ai), to exercise the whole pipeline at $0;
@@ -92,10 +93,11 @@ function brief(item: SourceItem): BriefItem {
   return { lead: "", text: headlineFor(item), source: item.source === "x" ? item.author : item.publication ?? item.author, sourceIds: [item.id] };
 }
 
+// The week's strongest first (lib/weekRank.ts: how many outlets ran the story,
+// likes and reposts, the reader's interests), newest first among equals.
 function rank(items: SourceItem[], reader: Reader): SourceItem[] {
   const interests = keywordsFrom(reader.interests);
-  const score = (i: SourceItem) => (matchesAny(`${i.title ?? ""} ${i.text}`, interests) ? 1 : 0);
-  return [...items].sort((a, b) => score(b) - score(a) || Date.parse(b.publishedAt) - Date.parse(a.publishedAt));
+  return [...items].sort((a, b) => weekScore(b, interests) - weekScore(a, interests) || Date.parse(b.publishedAt) - Date.parse(a.publishedAt));
 }
 
 // Enough text to fill a lead's excerpt (the front lead holds ~150 words).
@@ -191,9 +193,9 @@ export function buildMockPaper(reader: Reader, items: SourceItem[], opts: MockPa
     intro: xPage
       ? `Posts from the accounts you follow${opts.fallback ? ", in their own words" : ""} · ${windowLabel(lookbackHours("x"))}`
       : opts.fallback && opts.sourcesFailed
-        ? "Your personal sources were unavailable tonight — from shared feeds instead"
-        : "Not enough from your X feed tonight — more from the sites you read instead",
-    lead: p2Lead ? story(p2Lead, 12) : { headline: "Nothing new from your feed tonight", paragraphs: [] },
+        ? "Your personal sources were unavailable this week — from shared feeds instead"
+        : "Not enough from your X feed this week — more from the sites you read instead",
+    lead: p2Lead ? story(p2Lead, 12) : { headline: "Nothing new from your feed this week", paragraphs: [] },
     stories: p2Stories.map((i) => story(i, 3)),
     quote: quoteItem ? { quote: withoutUrls(quoteItem.text), attribution: quoteItem.author, url: quoteItem.url, sourceIds: [quoteItem.id] } : undefined,
     quickHits: p2Hits.map(brief),
@@ -210,7 +212,7 @@ export function buildMockPaper(reader: Reader, items: SourceItem[], opts: MockPa
   const page3: SectionPage = {
     label: "Around the web",
     intro: `From the sites you read · ${windowLabel(Math.max(lookbackHours("rss"), lookbackHours("youtube")))}`,
-    lead: p3Lead ? story(p3Lead, 12) : { headline: "Nothing new from the web tonight", paragraphs: [] },
+    lead: p3Lead ? story(p3Lead, 12) : { headline: "Nothing new from the web this week", paragraphs: [] },
     stories: p3Stories.map((i) => story(i, 3)),
     quickHits: p3Hits.map(brief),
   };
@@ -222,11 +224,11 @@ export function buildMockPaper(reader: Reader, items: SourceItem[], opts: MockPa
   const allCited = [leadItem, ...feedItems, anchorItem, ...inBriefItems, p2Lead, ...p2Stories, quoteItem, ...p2Hits, p3Lead, ...p3Stories, ...p3Hits, deepItem, ...backStories, ...more].filter(Boolean) as SourceItem[];
 
   // Over-provisioned like everything else: the fit step trims what doesn't fit.
-  const lead = leadItem ? story(leadItem, 12) : { headline: "No stories available tonight", paragraphs: [] };
-  // The fallback says what happened: tonight's stories weren't written up,
+  const lead = leadItem ? story(leadItem, 12) : { headline: "No stories available this week", paragraphs: [] };
+  // The fallback says what happened: this week's stories weren't written up,
   // they're each source's own text (and, if the reader's sources failed, from
   // shared feeds only).
-  const fallbackKicker = opts.sourcesFailed ? "Tonight's edition · shared sources" : "Tonight's edition · from your sources";
+  const fallbackKicker = opts.sourcesFailed ? "This week's edition · shared sources" : "This week's edition · from your sources";
   return {
     front: {
       variant: "classic",
@@ -242,7 +244,7 @@ export function buildMockPaper(reader: Reader, items: SourceItem[], opts: MockPa
     page2,
     page3,
     page4: {
-      deepDive: deepItem ? { ...story(deepItem, 40), kicker: "Deep dive" } : { headline: "No deep dive tonight", paragraphs: [] },
+      deepDive: deepItem ? { ...story(deepItem, 40), kicker: "Deep dive" } : { headline: "No deep dive this week", paragraphs: [] },
       worthWatching: [],
       stories: backStories.map((i) => story(i, 3)),
       moreThisWeek: more.map(brief),

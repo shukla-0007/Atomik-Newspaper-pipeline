@@ -166,7 +166,8 @@ export class PostgresStore implements Store {
   }
 
   async purgeExpired(): Promise<string> {
-    const rawHours = positiveIntFromEnv("RAW_RETENTION_HOURS", 48);
+    // 8 days, not the brief's 48h (user decision, 2026-10-02): the weekly paper needs the whole week.
+    const rawHours = positiveIntFromEnv("RAW_RETENTION_HOURS", 192);
     const editionDays = positiveIntFromEnv("EDITION_RETENTION_DAYS", 30);
     const raw = await pool().query(
       "delete from source_items where fetched_at < now() - make_interval(hours => $1)",

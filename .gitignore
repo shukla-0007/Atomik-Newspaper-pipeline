@@ -13,3 +13,6 @@ data/design-preview/
 
 # Cached API answers (Pixabay's terms: 24 hours)
 data/cache/
+
+# The week's collected feed items when there's no database (npm run collect)
+data/collected/

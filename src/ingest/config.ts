@@ -99,9 +99,10 @@ function intFromEnv(name: string, fallback: number, min: number, max: number): n
 // 40-day-old videos put them on pages labelled "last 24 hours". The page
 // labels are built from these same values (render/v2/brand.ts), so they can't drift.
 export function lookbackHours(source: "x" | "rss" | "youtube"): number {
-  if (source === "x") return intFromEnv("X_LOOKBACK_HOURS", 24, 1, 168);
-  if (source === "youtube") return intFromEnv("YOUTUBE_LOOKBACK_HOURS", 24, 1, 720);
-  return intFromEnv("RSS_LOOKBACK_HOURS", 24, 1, 720);
+  // Weekly edition (user decision, 2026-10-02): every source reaches back 7 days by default.
+  if (source === "x") return intFromEnv("X_LOOKBACK_HOURS", 168, 1, 168);
+  if (source === "youtube") return intFromEnv("YOUTUBE_LOOKBACK_HOURS", 168, 1, 720);
+  return intFromEnv("RSS_LOOKBACK_HOURS", 168, 1, 720);
 }
 
 function boolFromEnv(name: string): boolean {
@@ -137,6 +138,7 @@ export function xSettings(): XSettings {
     handles: parseXHandles(process.env.X_HANDLES),
     lookbackHours: lookbackHours("x"),
     maxFollowedAccounts: intFromEnv("X_MAX_FOLLOWED_ACCOUNTS", 25, 1, 1000), // API allows 1-1000 per page
-    maxPostsPerAccount: intFromEnv("X_MAX_POSTS_PER_ACCOUNT", 10, 5, 100), // API allows 5-100 per page
+    // A week of posts (user decision, 2026-10-02: up to 20 per account, ranked by likes and reposts).
+    maxPostsPerAccount: intFromEnv("X_MAX_POSTS_PER_ACCOUNT", 20, 5, 100), // API allows 5-100 per page
   };
 }

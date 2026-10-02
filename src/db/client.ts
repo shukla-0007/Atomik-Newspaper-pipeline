@@ -33,7 +33,7 @@ export function pool(): pg.Pool {
     _pool = new pg.Pool({
       connectionString,
       ...(ca ? { ssl: { ca, rejectUnauthorized: true } } : {}),
-      max: 5, // pilot scale; Supabase free tier's pooler allows far more
+      max: 10, // readers saved in parallel (run.ts); Supabase free tier's pooler allows far more
     });
   }
   return _pool;

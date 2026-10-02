@@ -1,5 +1,6 @@
 import type { Masthead, SourceLine } from "./types.js";
 import type { SourceItem } from "../../types/index.js";
+import { lookbackHours } from "../../ingest/config.js";
 
 // Fixed branding for Atomik News (from the Figma mock-ups), plus the two
 // values that change per deployment, read from .env: the edition label and
@@ -38,6 +39,24 @@ export function dateLabel(date: string): string {
   );
 }
 
+/** Days one edition covers: the web lookback window in whole days (7 for the weekly paper, 2026-10-02). */
+export function editionDays(): number {
+  return Math.max(1, Math.round(lookbackHours("rss") / 24));
+}
+
+/** A weekly edition, read on `date` (the Monday), covers the seven days before it:
+ *  "Week of September 28 – October 4, 2026". A daily one keeps its date. */
+export function editionDateLabel(date: string): string {
+  const days = editionDays();
+  if (days < 7) return dateLabel(date);
+  const day = (offset: number) => new Date(Date.parse(`${date}T12:00:00Z`) + offset * 86_400_000);
+  const start = day(-days);
+  const end = day(-1);
+  const fmt = (d: Date, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-US", { ...o, timeZone: "UTC" }).format(d);
+  const sameMonth = fmt(start, { month: "long" }) === fmt(end, { month: "long" });
+  return `Week of ${fmt(start, { month: "long", day: "numeric" })} – ${sameMonth ? fmt(end, { day: "numeric" }) : fmt(end, { month: "long", day: "numeric" })}, ${fmt(end, { year: "numeric" })}`;
+}
+
 export function masthead(opts: { readerName: string; date: string; issueNumber?: number; sourceCount: number }): Masthead {
   return {
     title: BRAND.title,
@@ -47,7 +66,7 @@ export function masthead(opts: { readerName: string; date: string; issueNumber?:
     sourceCount: opts.sourceCount,
     volume: BRAND.volume,
     issueNumber: opts.issueNumber,
-    dateLabel: dateLabel(opts.date),
+    dateLabel: editionDateLabel(opts.date),
     slogan: BRAND.slogan,
   };
 }

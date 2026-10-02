@@ -1,7 +1,9 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { Reader, SourceItem } from "../types/index.js";
-import { sharedFeeds, youtubeFeedsForReader } from "./config.js";
+import { lookbackHours, sharedFeeds, youtubeFeedsForReader } from "./config.js";
+import { loadCollected } from "./collected.js";
+import { timed } from "../lib/runContext.js";
 import { ingestEmails } from "./email.js";
 import { fetchAllFeeds } from "./rss.js";
 import { fetchXForReader } from "./x.js";
@@ -22,14 +24,35 @@ export interface IngestOptions {
   sampleX?: boolean; // TEST RUNS ONLY: fictional sample posts instead of live X (see ./sampleX.ts)
 }
 
+// The week's collected feed items (src/ingest/collected.ts), read once per run
+// and shared by every reader. A collection that can't be read leaves just
+// tonight's fetch — the paper still builds.
+let collectedOnce: Promise<SourceItem[]> | undefined;
+function collectedWeek(): Promise<SourceItem[]> {
+  collectedOnce ??= loadCollected(new Date(Date.now() - lookbackHours("rss") * 3_600_000)).catch((err) => {
+    console.warn(`ingest: the week's collected items couldn't be read (${String(err)}) — using tonight's feeds only`);
+    return [];
+  });
+  return collectedOnce;
+}
+
+/** Shared web items for a reader: the week's collection plus a fresh fetch (newer copies win). */
+export async function sharedItems(reader: Reader, extraFeeds = youtubeFeedsForReader(reader.youtubeChannelIds)): Promise<{ items: SourceItem[]; errors: { feed: string; error: string }[] }> {
+  const [collected, fresh] = await Promise.all([collectedWeek(), fetchAllFeeds([...sharedFeeds(), ...extraFeeds], reader.readerCode)]);
+  const byId = new Map(collected.map((i) => [i.id, { ...i, readerId: reader.readerCode }]));
+  const before = byId.size;
+  for (const i of fresh.items) byId.set(i.id, i);
+  if (collected.length) console.log(`ingest(rss): ${byId.size} web item(s) this week — ${before} collected, ${byId.size - before} more from tonight's fetch`);
+  return { items: [...byId.values()], errors: fresh.errors };
+}
+
 export async function ingestAll(reader: Reader, opts: IngestOptions = {}): Promise<SourceItem[]> {
-  const feeds = [...sharedFeeds(), ...youtubeFeedsForReader(reader.youtubeChannelIds)];
-  const { items: feedItems, errors } = await fetchAllFeeds(feeds, reader.readerCode);
+  const { items: feedItems, errors } = await timed("ingest: web", () => sharedItems(reader));
   // Email intake is a later stage (pilot inputs: X + RSS, decided 2026-09-26).
   // Until then only the local .eml test fixtures exist, and they must not end
   // up in pilot papers — so email is off unless EMAIL_INGEST_ENABLED=true.
   const emailItems = process.env.EMAIL_INGEST_ENABLED?.trim() === "true" ? await ingestEmails(reader.readerCode) : [];
-  const xItems = opts.sampleX ? await sampleXForReader(reader) : await fetchXForReader(reader);
+  const xItems = await timed("ingest: X", () => (opts.sampleX ? sampleXForReader(reader) : fetchXForReader(reader)));
 
   if (errors.length > 0) {
     console.warn(`ingest: ${errors.length} feed(s) failed:`);

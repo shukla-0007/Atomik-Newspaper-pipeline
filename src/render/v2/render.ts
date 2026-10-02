@@ -132,7 +132,8 @@ export class LayoutEngine {
 
   private constructor(
     private readonly browser: Browser,
-    private readonly tab: Page
+    private readonly tab: Page,
+    private readonly ownsBrowser = true
   ) {}
 
   /** Reads a downloaded picture in the browser (any format Chromium reads),
@@ -204,8 +205,20 @@ export class LayoutEngine {
     return new LayoutEngine(browser, tab);
   }
 
+  /** Another engine in the same browser, with its own tab: one per reader built
+   *  in parallel (run.ts). Closing it closes only its tabs. */
+  async fork(): Promise<LayoutEngine> {
+    const tab = await this.browser.newPage({ viewport: { width: 794, height: 1123 }, deviceScaleFactor: 2 });
+    await tab.setContent(shellHtml(), { waitUntil: "load" });
+    return new LayoutEngine(this.browser, tab, false);
+  }
+
   async close(): Promise<void> {
-    await this.browser.close();
+    if (this.ownsBrowser) await this.browser.close();
+    else {
+      await this.imageTab?.close();
+      await this.tab.close();
+    }
   }
 
   // Pages are passed in as HTML (one or more <section class="page">), so the

@@ -1,0 +1,35 @@
+# Collects the shared news feeds every 4 hours into the database, so the
+# weekly paper sees the whole week (most feeds only hold hours to a couple of
+# days of items). Free: RSS only — no Claude, no X. (User decision, 2026-10-02.)
+#
+# Needs repository secrets: DATABASE_URL (Supabase "Session pooler" string)
+# and DATABASE_CA_CERT. Optional repository variable: EXTRA_RSS_FEEDS.
+name: Collect feeds
+
+on:
+  schedule:
+    - cron: "15 */4 * * *" # every 4 hours, at :15 past (UTC)
+  workflow_dispatch:
+
+concurrency:
+  group: collect
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run collect
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          DATABASE_CA_CERT: ${{ secrets.DATABASE_CA_CERT }}
+          EXTRA_RSS_FEEDS: ${{ vars.EXTRA_RSS_FEEDS }}
+          RSS_LOOKBACK_HOURS: "168"
+          RAW_RETENTION_HOURS: "192"

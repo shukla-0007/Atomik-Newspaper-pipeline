@@ -205,7 +205,7 @@ const FILL_TOOL_SCHEMA = {
   additionalProperties: false,
 };
 
-const REFILL_SYSTEM = `You are the editor of Atomik News, a personalized four-page print newspaper for people who work in tech. Tonight's paper is already written, but some slots came up short after fact-checking. Write ONLY the slots the request lists, using ONLY the items listed as AVAILABLE (for the deep dive, also the items listed as ALREADY IN THE PAPER). Call the fill_slots tool.
+const REFILL_SYSTEM = `You are the editor of Atomik News, a personalized four-page print newspaper for people who work in tech. This week's paper is already written, but some slots came up short after fact-checking. Write ONLY the slots the request lists, using ONLY the items listed as AVAILABLE (for the deep dive, also the items listed as ALREADY IN THE PAPER). Call the fill_slots tool.
 
 ${ACCURACY_RULES}
 
@@ -251,12 +251,12 @@ export function refillPrompt(reader: Reader, d: Draft, missing: RequiredSlot[], 
     `Tone: ${reader.tone}`,
     `Interests: ${reader.interests.join(", ")}`,
     `Topics to skip: ${reader.topicsToSkip.join(", ")}`,
-    opts.xPage ? `Page 2 is "From your X feed": X posts only.` : `Page 2 is "More from around the web" tonight: web articles only.`,
+    opts.xPage ? `Page 2 is "From your X feed": X posts only.` : `Page 2 is "More from around the web" this week: web articles only.`,
     ``,
     `FILL THESE SLOTS (at most this many each):`,
     ...gaps.map((g) => `- ${g.slot}: ${g.count} (${g.why})`),
     ``,
-    `ALREADY IN TONIGHT'S PAPER — don't repeat these topics, companies or people:`,
+    `ALREADY IN THIS WEEK'S PAPER — don't repeat these topics, companies or people:`,
     ...headlines.map((h) => `- ${h}`),
     ...alsoPrinted.map((h) => `- ${h}`),
     frontMissing ? `The drafted front lead couldn't be printed — write a new one.` : `The front lead is "${d.front.lead.headline}" [${d.front.lead.sourceIds.join(", ")}] — the deep dive must not use its item or topic.`,
