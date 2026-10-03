@@ -21,6 +21,24 @@ pg.types.setTypeParser(pg.types.builtins.DATE, (value) => value);
 
 let _pool: pg.Pool | undefined;
 
+/**
+ * A PEM certificate whose line breaks were lost is rebuilt, so Node can read
+ * it: written as literal "\n", or folded into spaces — which is what a
+ * multi-line double-quoted value in a GitHub workflow file becomes, and what
+ * some settings forms do (2026-10-03: the collect job failed with
+ * "self-signed certificate in certificate chain" because of exactly that).
+ */
+export function normalizePem(raw: string): string {
+  return raw
+    .trim()
+    .replace(/\\n/g, "\n")
+    .replace(/-----BEGIN ([A-Z0-9 ]+)-----([\s\S]*?)-----END \1-----/g, (pem, label: string, body: string) => {
+      if (body.trim().includes("\n")) return pem; // still has its line breaks: left as it is
+      const lines = body.replace(/\s+/g, "").match(/.{1,64}/g) ?? [];
+      return `-----BEGIN ${label}-----\n${lines.join("\n")}\n-----END ${label}-----`;
+    });
+}
+
 export function databaseConfigured(): boolean {
   return Boolean(process.env.DATABASE_URL?.trim());
 }
@@ -29,7 +47,8 @@ export function pool(): pg.Pool {
   if (!_pool) {
     const connectionString = process.env.DATABASE_URL?.trim();
     if (!connectionString) throw new Error("DATABASE_URL not set");
-    const ca = process.env.DATABASE_CA_CERT?.trim().replace(/\\n/g, "\n"); // tolerate a single-line secret with literal \n
+    const raw = process.env.DATABASE_CA_CERT?.trim();
+    const ca = raw ? normalizePem(raw) : undefined;
     _pool = new pg.Pool({
       connectionString,
       ...(ca ? { ssl: { ca, rejectUnauthorized: true } } : {}),
