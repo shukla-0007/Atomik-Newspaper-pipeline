@@ -1,4 +1,4 @@
-import type { Reader, SourceItem } from "../types/index.js";
+import type { Reader, ReaderStatus, SourceItem } from "../types/index.js";
 import type { Paper } from "../render/v2/types.js";
 import { printedUnits } from "../checks/paper.js";
 import { closePool, pool, withTransaction } from "../db/client.js";
@@ -18,7 +18,7 @@ interface ReaderRow {
   tone: string;
   x_handle: string | null;
   youtube_channel_ids: string[];
-  status: "active" | "paused";
+  status: ReaderStatus;
   forward_confirmed: boolean;
 }
 
@@ -79,6 +79,34 @@ export class PostgresStore implements Store {
     return rows.map(toReader);
   }
 
+  async doneReaders(date: string, stored: boolean): Promise<Set<string>> {
+    const { rows } = await pool().query<{ reader_code: string }>(
+      `select reader_code from issues
+        where edition_date = $1 and status in ('built', 'fallback') and ($2::boolean = false or pdf_object is not null)`,
+      [date, stored]
+    );
+    return new Set(rows.map((r) => r.reader_code));
+  }
+
+  async expireSubscriptions(): Promise<string[]> {
+    return withTransaction(async (client) => {
+      const { rows } = await client.query<{ reader_code: string }>(
+        `update subscriptions set status = 'awaiting_payment', updated_at = now()
+          where status = 'active' and current_period_end is not null and current_period_end < now()
+          returning reader_code`
+      );
+      const codes = rows.map((r) => r.reader_code);
+      if (codes.length) {
+        await client.query(`update readers set status = 'pending', updated_at = now() where reader_code = any($1) and status = 'active'`, [codes]);
+        await client.query(
+          `insert into subscription_events (reader_code, event, actor) select unnest($1::text[]), 'expired', 'pipeline'`,
+          [codes]
+        );
+      }
+      return codes;
+    });
+  }
+
   async nextIssueNumber(readerCode: string, date: string): Promise<number> {
     const { rows } = await pool().query<{ n: number }>(
       `select count(*)::int as n from issues
@@ -95,12 +123,12 @@ export class PostgresStore implements Store {
     await withTransaction(async (client) => {
       const { rows } = await client.query<{ id: string }>(
         `insert into issues (reader_code, edition_date, issue_number, status, fallback_reason, page_count, pdf_path,
-                             checks, checks_passed, checks_failed, fact_check, cost_usd, usage, edition)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+                             checks, checks_passed, checks_failed, fact_check, cost_usd, usage, edition, pdf_object, links_url)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
          on conflict (reader_code, edition_date) do update set
            issue_number = excluded.issue_number, status = excluded.status,
            fallback_reason = excluded.fallback_reason, page_count = excluded.page_count,
-           pdf_path = excluded.pdf_path, checks = excluded.checks,
+           pdf_path = excluded.pdf_path, pdf_object = excluded.pdf_object, links_url = excluded.links_url, checks = excluded.checks,
            checks_passed = excluded.checks_passed, checks_failed = excluded.checks_failed,
            fact_check = excluded.fact_check, cost_usd = excluded.cost_usd,
            usage = excluded.usage, edition = excluded.edition, updated_at = now()
@@ -120,6 +148,8 @@ export class PostgresStore implements Store {
           r.usage ? r.usage.totalCostUsd.toFixed(4) : null,
           r.usage ? JSON.stringify(r.usage) : null,
           r.paper ? JSON.stringify(r.paper) : null,
+          r.pdfObject ?? null,
+          r.linksUrl ?? null,
         ]
       );
       const issueId = rows[0].id;

@@ -1,0 +1,14 @@
+# Only what the pipeline needs at run time goes into the image (see Dockerfile).
+.git
+.env
+.env.*
+node_modules
+data
+dist
+graft
+supabase
+web
+test-fixtures
+docs
+*.log
+.DS_Store

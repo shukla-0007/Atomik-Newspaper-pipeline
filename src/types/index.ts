@@ -42,9 +42,13 @@ export interface Reader {
   // and for every reader until X_API_BEARER_TOKEN is actually set in .env
   // (see src/ingest/x.ts). Existing readers (R000-R002) don't need updating.
   xHandle?: string;
-  status: "active" | "paused";
+  // Only "active" readers get a paper. Website sign-ups start "pending" until
+  // their subscription is activated (db/migrations/003); "cancelled" ends it.
+  status: ReaderStatus;
   forwardConfirmed: boolean;
 }
+
+export type ReaderStatus = "pending" | "active" | "paused" | "cancelled";
 
 export interface FactCheckStats {
   totalStories: number;

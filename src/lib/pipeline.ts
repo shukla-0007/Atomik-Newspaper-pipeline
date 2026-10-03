@@ -22,6 +22,7 @@ import { placeImages, resolveImages, withoutImageData, type PrintImage } from ".
 import { arrangeForPrint } from "./arrange.js";
 import { markCoverage, shortlist } from "./weekRank.js";
 import { currentTimings, timed, timingsLine, type StageTime } from "./runContext.js";
+import { objectKeys, putObject, storageSettings } from "./storage.js";
 
 // One reader, end to end, for the Atomik News layout:
 //   ingest -> build the paper (AI or no-AI) -> fit every page -> render the
@@ -50,7 +51,9 @@ export interface PipelineResult {
   usage?: UsageSummary;
   usagePath?: string;
   persistError?: string;
-  linksUrl?: string; // the edition's links page (written to data/links-site; run.ts deploys it)
+  linksUrl?: string; // the edition's links page (Cloudflare: written to data/links-site, run.ts deploys it; website: already in storage)
+  pdfObject?: string; // hosted runs: where the PDF is in storage (lib/storage.ts)
+  uploadError?: string; // hosted runs: the paper or its links page didn't reach storage (the issue isn't counted as done)
   timings: StageTime[]; // wall-clock time per stage (lib/runContext.ts)
   timingsPath: string;
 }
@@ -284,13 +287,32 @@ export async function runPipelineForReader(reader: Reader, options: PipelineOpti
     "utf-8"
   );
 
+  // Hosted runs (lib/storage.ts): the PDF and the links page reach storage
+  // before the issue is recorded, so a recorded paper always has both — a
+  // resumed run skips only readers whose paper is safely stored.
+  const storage = options.sampleX ? undefined : storageSettings();
+  let uploadError: string | undefined;
   let linksUrl: string | undefined;
-  if (slug && fitted.front.masthead.linksUrl) {
+  if (slug && links && fitted.front.masthead.linksUrl) {
     const html = linksPageHtml(fitted, itemsById);
-    await writeLinksPage(slug, html);
     await writeFile(path.join(outDir, `${date}-${reader.readerCode}-links.html`), html, "utf-8");
-    linksUrl = fitted.front.masthead.linksUrl;
+    try {
+      await writeLinksPage(slug, html, links.host);
+      linksUrl = fitted.front.masthead.linksUrl;
+    } catch (err) {
+      uploadError = `links page: ${String(err)}`;
+    }
   }
+  let pdfObject: string | undefined;
+  if (storage) {
+    try {
+      await timed("upload", async () => putObject(storage, objectKeys.pdf(date, reader.readerCode), await readFile(pdfPath), "application/pdf"));
+      pdfObject = objectKeys.pdf(date, reader.readerCode);
+    } catch (err) {
+      uploadError = [uploadError, `PDF: ${String(err)}`].filter(Boolean).join("; ");
+    }
+  }
+  if (uploadError) console.warn(`pipeline(${reader.readerCode}): paper built but not stored (${uploadError}) — a resumed run builds it again`);
 
   let factCheckAuditPath: string | undefined;
   if (factCheckAudit) {
@@ -315,6 +337,8 @@ export async function runPipelineForReader(reader: Reader, options: PipelineOpti
       fallbackReason,
       pageCount: r.pageCount,
       pdfPath,
+      pdfObject: uploadError ? undefined : pdfObject,
+      linksUrl,
       checks: r.checks,
       factCheck,
       usage,
@@ -332,6 +356,18 @@ export async function runPipelineForReader(reader: Reader, options: PipelineOpti
   const timingsPath = path.join(outDir, `${date}-${reader.readerCode}-timings.json`);
   await writeFile(timingsPath, JSON.stringify(timings.map((t) => ({ stage: t.stage, seconds: Math.round(t.ms) / 1000 })), null, 2), "utf-8");
   if (timings.length) console.log(`  timings: ${timingsLine(timings)}`);
+  // The run files, next to the PDF in storage — best effort: the paper itself is already safe.
+  if (storage) {
+    const runFiles = ["paper.json", "checks.json", "fit.json", "factcheck-audit.json", "usage.json", "profile.json", "timings.json", "links.html", "editorial-failure.json"];
+    for (const name of runFiles) {
+      const file = path.join(outDir, `${date}-${reader.readerCode}-${name}`);
+      const body = await readFile(file).catch(() => undefined);
+      if (!body) continue;
+      await putObject(storage, objectKeys.runFile(date, reader.readerCode, `${date}-${reader.readerCode}-${name}`), body, name.endsWith(".html") ? "text/html; charset=utf-8" : "application/json").catch((err) =>
+        console.warn(`  run file ${name} not stored (${String(err)})`)
+      );
+    }
+  }
   return {
     reader,
     paper: fitted,
@@ -350,6 +386,8 @@ export async function runPipelineForReader(reader: Reader, options: PipelineOpti
     usagePath,
     persistError,
     linksUrl,
+    pdfObject: uploadError ? undefined : pdfObject,
+    uploadError,
     timings,
     timingsPath,
   };

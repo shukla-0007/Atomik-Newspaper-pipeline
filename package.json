@@ -25,7 +25,9 @@
     "test:images": "tsx test-fixtures/images-test.ts",
     "test:select": "tsx test-fixtures/select-test.ts",
     "test:pictures": "tsx test-fixtures/pictures-test.ts",
-    "test:weekly": "tsx test-fixtures/weekly-test.ts"
+    "test:weekly": "tsx test-fixtures/weekly-test.ts",
+    "storage:setup": "tsx src/db/storage-setup.ts",
+    "test:hosting": "tsx test-fixtures/hosting-test.ts"
   },
   "devDependencies": {
     "@types/mailparser": "^3.4.6",
@@ -42,6 +44,7 @@
     "@fontsource/noto-sans-symbols-2": "^5.3.0",
     "@fontsource/playfair-display": "^5.3.0",
     "@fontsource/source-serif-4": "^5.3.0",
+    "@supabase/supabase-js": "^2.117.2",
     "@xdevplatform/xdk": "^0.6.6",
     "hyphen": "^1.14.1",
     "mailparser": "^3.9.28",

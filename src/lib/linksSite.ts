@@ -3,27 +3,49 @@ import { randomBytes } from "node:crypto";
 import { mkdir, readdir, stat, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
+import { objectKeys, putObject, storageSettings } from "./storage.js";
 
-// The edition's links page (render/v2/links.ts), published on Cloudflare Pages
-// (user decision, 2026-09-29 — Supabase Storage serves HTML as plain text).
-// Off unless all four settings are in .env, so no QR code is ever printed for
-// a page that won't exist. Each night's pages are written to LINKS_SITE_DIR and
-// the whole directory is deployed once after the last reader (a Pages
-// deployment replaces the site, so older pages stay in the directory until
-// they age out with the editions).
+// The edition's links page (render/v2/links.ts). Two ways to publish it, and
+// off unless one is fully set up, so no QR code is ever printed for a page
+// that won't exist:
+//   - Cloudflare Pages (user decision, 2026-09-29 — Supabase Storage serves
+//     HTML as plain text): each run's pages are written to LINKS_SITE_DIR and
+//     the whole directory is deployed once after the last reader (a Pages
+//     deployment replaces the site, so older pages stay in the directory until
+//     they age out with the editions). Local runs.
+//   - The website (LINKS_HOST=website; hosted runs, 2026-10-03): each page is
+//     uploaded to storage as its reader is built (lib/storage.ts), and the
+//     subscribers' website serves it at <LINKS_BASE_URL>/<slug>. Nothing to
+//     deploy, so a run split across machines, or resumed after a crash, still
+//     has every page.
 
 export const LINKS_SITE_DIR = path.resolve("data/links-site");
 
-export interface LinksSettings {
-  baseUrl: string; // LINKS_BASE_URL, e.g. https://atomik-links.pages.dev
+export interface CloudflarePages {
   apiToken: string; // CLOUDFLARE_API_TOKEN — secret; needs "Cloudflare Pages: Edit"
   accountId: string; // CLOUDFLARE_ACCOUNT_ID
   project: string; // CLOUDFLARE_PAGES_PROJECT
 }
 
+export interface LinksSettings {
+  baseUrl: string; // LINKS_BASE_URL, e.g. https://atomik-links.pages.dev or https://<website>/l
+  host: "cloudflare" | "website";
+  cloudflare?: CloudflarePages; // set when host is "cloudflare"
+}
+
 let warned = false;
 export function linksSettings(): LinksSettings | undefined {
   const env = (name: string) => process.env[name]?.trim() || undefined;
+  if (env("LINKS_HOST") === "website") {
+    const baseUrl = env("LINKS_BASE_URL");
+    const problem = !baseUrl ? "LINKS_BASE_URL not set" : !/^(https:\/\/[^/]+|http:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$))/.test(baseUrl) ? "LINKS_BASE_URL must start with https:// (http://localhost only for local testing)" : !storageSettings() ? "SUPABASE_URL and SUPABASE_SECRET_KEY not set (the pages are served from storage)" : undefined;
+    if (problem) {
+      if (!warned) console.warn(`links page: ${problem} — off tonight (no numbers or QR codes printed)`);
+      warned = true;
+      return undefined;
+    }
+    return { baseUrl: baseUrl!.replace(/\/+$/, ""), host: "website" };
+  }
   const values = { LINKS_BASE_URL: env("LINKS_BASE_URL"), CLOUDFLARE_API_TOKEN: env("CLOUDFLARE_API_TOKEN"), CLOUDFLARE_ACCOUNT_ID: env("CLOUDFLARE_ACCOUNT_ID"), CLOUDFLARE_PAGES_PROJECT: env("CLOUDFLARE_PAGES_PROJECT") };
   const missing = Object.entries(values).filter(([, v]) => !v).map(([k]) => k);
   if (missing.length === 4) return undefined; // not set up: quietly off
@@ -33,7 +55,11 @@ export function linksSettings(): LinksSettings | undefined {
     warned = true;
     return undefined;
   }
-  return { baseUrl: values.LINKS_BASE_URL!.replace(/\/+$/, ""), apiToken: values.CLOUDFLARE_API_TOKEN!, accountId: values.CLOUDFLARE_ACCOUNT_ID!, project: values.CLOUDFLARE_PAGES_PROJECT! };
+  return {
+    baseUrl: values.LINKS_BASE_URL!.replace(/\/+$/, ""),
+    host: "cloudflare",
+    cloudflare: { apiToken: values.CLOUDFLARE_API_TOKEN!, accountId: values.CLOUDFLARE_ACCOUNT_ID!, project: values.CLOUDFLARE_PAGES_PROJECT! },
+  };
 }
 
 /** An unguessable page name per edition: the date plus 72 random bits. */
@@ -41,7 +67,12 @@ export function linksSlug(date: string): string {
   return `${date}-${randomBytes(9).toString("base64url").replace(/[-_]/g, "x").toLowerCase()}`;
 }
 
-export async function writeLinksPage(slug: string, html: string): Promise<string> {
+export async function writeLinksPage(slug: string, html: string, host: LinksSettings["host"] = "cloudflare"): Promise<string> {
+  if (host === "website") {
+    const storage = storageSettings()!; // linksSettings() checked it
+    await putObject(storage, objectKeys.linksPage(slug), html, "text/html; charset=utf-8");
+    return objectKeys.linksPage(slug);
+  }
   await mkdir(LINKS_SITE_DIR, { recursive: true });
   const file = path.join(LINKS_SITE_DIR, `${slug}.html`);
   await writeFile(file, html);
@@ -81,7 +112,7 @@ export function deployFailure(err: unknown): string {
  *  on the command line. A failed deploy is tried once more (user decision,
  *  2026-10-01: the eighteenth run's failed, and a second try by hand worked).
  *  Returns an error message, or undefined on success. */
-export async function deployLinksSite(s: LinksSettings, run: Runner = promisify(execFile) as Runner, attempts = 2): Promise<string | undefined> {
+export async function deployLinksSite(s: CloudflarePages, run: Runner = promisify(execFile) as Runner, attempts = 2): Promise<string | undefined> {
   const failures: string[] = [];
   for (let attempt = 1; attempt <= attempts; attempt++) {
     try {

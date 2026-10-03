@@ -1,0 +1,55 @@
+# Checks every push and pull request (no secrets, no paid calls):
+#   pipeline — type check and the free test suites
+#   web      — the subscribers' website: type check, tests, production build
+#   image    — the pipeline's container (Dockerfile) builds and starts, so a
+#              broken image is caught here, not on a Sunday night on Cloud Run
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+jobs:
+  pipeline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      # The layout tests render pages in Chromium.
+      - run: npx playwright install --with-deps chromium
+      - name: Free tests (test:feeds is left out — it fetches live feeds)
+        run: for t in checks guards refill dates fallback links images select pictures weekly hosting; do npm run -s "test:$t"; done
+
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -t atomik-pipeline .
+      - name: The image starts and the pipeline loads
+        run: docker run --rm atomik-pipeline src/run.ts --help

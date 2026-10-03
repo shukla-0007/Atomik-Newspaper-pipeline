@@ -45,5 +45,17 @@ export class FileStore implements Store {
     return "retention: not applied (file store — local files are managed by hand)";
   }
 
+  // A reader is done when their PDF for the date is on disk.
+  async doneReaders(date: string): Promise<Set<string>> {
+    const entries = await readdir(path.resolve(this.outDir)).catch(() => [] as string[]);
+    const pattern = new RegExp(`^${date}-([A-Za-z0-9_-]+)\\.pdf$`);
+    return new Set(entries.map((e) => pattern.exec(e)?.[1]).filter((c): c is string => Boolean(c)));
+  }
+
+  // No subscriptions without a database.
+  async expireSubscriptions(): Promise<string[]> {
+    return [];
+  }
+
   async close(): Promise<void> {}
 }

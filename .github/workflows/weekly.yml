@@ -51,8 +51,8 @@ jobs:
       RAW_RETENTION_HOURS: "192"
       PAPER_TIME_ZONE: Asia/Kolkata
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -61,7 +61,7 @@ jobs:
       # One last collection, so the paper has the last few hours too.
       - run: npm run collect
       - run: npm run run -- --ai
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: weekly-papers-${{ github.run_id }}

@@ -22,6 +22,8 @@ export interface IssueRecord {
   fallbackReason?: string;
   pageCount?: number;
   pdfPath?: string;
+  pdfObject?: string; // hosted runs: the PDF's place in storage (lib/storage.ts)
+  linksUrl?: string; // the edition's links page
   checks?: CheckResult[];
   factCheck?: FactCheckStats;
   usage?: UsageSummary;
@@ -39,6 +41,12 @@ export interface Store {
   saveIssue(record: IssueRecord): Promise<void>;
   // Applies retention rules; returns a one-line summary for the run log.
   purgeExpired(): Promise<string>;
+  // Readers whose paper for `date` is done — built or fallback, and (hosted
+  // runs) safely in storage — so a resumed run skips them.
+  doneReaders(date: string, stored: boolean): Promise<Set<string>>;
+  // Subscriptions whose paid period has ended stop getting papers: the reader
+  // goes back to 'pending' until it's renewed. Returns the reader codes.
+  expireSubscriptions(): Promise<string[]>;
   close(): Promise<void>;
 }
 
