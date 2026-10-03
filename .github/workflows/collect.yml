@@ -28,7 +28,7 @@ jobs:
       - run: npm ci
       - run: npm run collect
         env:
-          DATABASE_URL: postgresql://postgres.vnahamiwvdkiatczuikh:gabsy@ghjsn@aws-0-ap-northeast-1.pooler.supabase.com:5432/postgres
+          DATABASE_URL: postgresql://postgres.vnahamiwvdkiatczuikh:Alpha%23beta%401976@aws-0-ap-northeast-1.pooler.supabase.com:5432/postgres
           DATABASE_CA_CERT: "-----BEGIN CERTIFICATE-----
 MIIDxDCCAqygAwIBAgIUbLxMod62P2ktCiAkxnKJwtE9VPYwDQYJKoZIhvcNAQEL
 BQAwazELMAkGA1UEBhMCVVMxEDAOBgNVBAgMB0RlbHdhcmUxEzARBgNVBAcMCk5l
