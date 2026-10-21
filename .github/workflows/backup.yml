@@ -1,0 +1,75 @@
+# Weekly encrypted backup of the Supabase database. Supabase's free plan keeps
+# no backups (user decision, 2026-10-22: free plans until scaling, plus this).
+#
+# Supabase's documented method (supabase db dump): roles, schema and data,
+# including the sign-in accounts, read through the session pooler (GitHub's
+# runners have no IPv6). The three files are encrypted with a passphrase only
+# you hold and kept as a private artifact for 90 days. Files in Storage (the
+# PDFs) are not included. Restore: docs/HOSTING.md, "Backups".
+#
+# Needs repository secrets: DATABASE_URL (Supabase "Session pooler" string,
+# the same as collect.yml) and BACKUP_PASSPHRASE.
+name: Database backup
+
+on:
+  schedule:
+    - cron: "40 21 * * 0" # Sunday 21:40 UTC = Monday 03:10 IST, after the weekly papers
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash # -eo pipefail: a failed dump or tar fails the job
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check the passphrase is set
+        env:
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          if [ "${#BACKUP_PASSPHRASE}" -lt 20 ]; then
+            echo "::error::Set the BACKUP_PASSPHRASE repository secret (20 or more characters)."
+            exit 1
+          fi
+      # v3 (v1, in Supabase's docs, runs on the retired Node 20). The CLI
+      # version is the one the dump commands were tested with (2026-10-22).
+      - uses: supabase/setup-cli@v3
+        with:
+          version: 2.84.2
+      - name: Dump roles, schema and data
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          mkdir backup
+          supabase db dump --db-url "$DATABASE_URL" -f backup/roles.sql --role-only
+          supabase db dump --db-url "$DATABASE_URL" -f backup/schema.sql
+          supabase db dump --db-url "$DATABASE_URL" -f backup/data.sql --use-copy --data-only \
+            -x storage.buckets_vectors -x storage.vector_indexes
+          wc -c backup/*.sql
+      - name: Encrypt
+        env:
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          name="atomik-db-$(date -u +%F)"
+          tar -C backup -czf - roles.sql schema.sql data.sql |
+            gpg --batch --yes --pinentry-mode loopback --symmetric --cipher-algo AES256 \
+              --passphrase-file <(printf '%s' "$BACKUP_PASSPHRASE") -o "$name.tar.gz.gpg"
+          rm -rf backup
+          ls -l "$name.tar.gz.gpg"
+          echo "NAME=$name" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.NAME }}
+          path: ${{ env.NAME }}.tar.gz.gpg
+          retention-days: 90
+          compression-level: 0 # already compressed and encrypted
+          if-no-files-found: error

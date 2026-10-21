@@ -3,14 +3,15 @@
 # secrets live in Google Secret Manager (setup.sh creates them, you add values).
 
 PROJECT_ID="${PROJECT_ID:-atomik-news}"          # your Google Cloud project id
-REGION="${REGION:-asia-south1}"                  # Mumbai; best: the region of your Supabase project
+REGION="${REGION:-asia-northeast1}"              # Tokyo: next to the Supabase project (ap-northeast-1); same Tier 1 price as Mumbai
 REPO="atomik"                                    # Artifact Registry repository for the image
 IMAGE="${REGION}-docker.pkg.dev/${PROJECT_ID}/${REPO}/pipeline"
 
 RUNNER_SA="atomik-pipeline@${PROJECT_ID}.iam.gserviceaccount.com"     # runs the jobs; reads the secrets
 SCHEDULER_SA="atomik-scheduler@${PROJECT_ID}.iam.gserviceaccount.com" # starts the jobs on schedule
 
-# The website's address: the printed QR codes point at <SITE_URL>/l/<page>.
+# The website's address (for now the Vercel one, https://<project>.vercel.app):
+# the printed QR codes point at <SITE_URL>/l/<page>.
 SITE_URL="${SITE_URL:-https://atomik.example}"
 SUPABASE_URL="${SUPABASE_URL:-https://YOUR-PROJECT.supabase.co}"
 

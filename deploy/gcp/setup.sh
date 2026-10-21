@@ -15,6 +15,17 @@ gcloud services enable run.googleapis.com artifactregistry.googleapis.com cloudb
 echo "== Image repository"
 gcloud artifacts repositories describe "$REPO" --location "$REGION" >/dev/null 2>&1 ||
   gcloud artifacts repositories create "$REPO" --repository-format docker --location "$REGION" --description "Atomik News pipeline image"
+# Every deploy adds an image and storage over 0.5 GB is billed, so keep only the
+# 3 newest (Google applies the policy within about a day).
+policy="$(mktemp)"
+cat > "$policy" <<'JSON'
+[
+  {"name": "keep-3-newest", "action": {"type": "Keep"}, "mostRecentVersions": {"keepCount": 3}},
+  {"name": "delete-older", "action": {"type": "Delete"}, "condition": {"tagState": "any"}}
+]
+JSON
+gcloud artifacts repositories set-cleanup-policies "$REPO" --location "$REGION" --policy "$policy" --no-dry-run >/dev/null
+rm -f "$policy"
 
 echo "== Service accounts"
 gcloud iam service-accounts describe "$RUNNER_SA" >/dev/null 2>&1 ||

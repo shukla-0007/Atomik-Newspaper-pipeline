@@ -1,16 +1,26 @@
 # Hosting Atomik News
 
-How the whole system runs in production, and how to set it up. Decided
-2026-10-03; the payment gateway and delivery come later.
+How the whole system runs, and how to set it up. Decided 2026-10-03; the
+payment gateway and delivery come later.
+
+**Free plans until scaling (user decision, 2026-10-22).** The same stack runs on
+free plans for the first 15-20 readers; only Claude and X are paid. Upgrade
+when the "When to upgrade" list below says so. Nothing in the code changes.
 
 ## What runs where
 
 | Part | Where | What it does |
 |---|---|---|
-| Subscribers' website (`web/`) | **Vercel** (Pro plan — the free plan forbids commercial use) | Sign-in by emailed code, paper set-up, account page, admin page, links pages (`/l/<page>`) |
-| Database, sign-in, files | **Supabase** (Pro plan) | Postgres (readers, subscriptions, papers), Auth (email codes), Storage (PDFs, links pages, run logs) |
-| The pipeline (`src/`, `Dockerfile`) | **Google Cloud Run Jobs**, started by **Cloud Scheduler** | `atomik-collect` every 4 hours; `atomik-weekly` Sunday 21:30 IST |
-| Tests and image check | **GitHub Actions** (`.github/workflows/ci.yml`) | Every push: tests, website build, pipeline image build |
+| Subscribers' website (`web/`) | **Vercel**: Hobby (free) now, Pro later | Sign-in by emailed code, paper set-up, account page, admin page, links pages (`/l/<page>`) |
+| Database, sign-in, files | **Supabase**: free now, Pro later | Postgres (readers, subscriptions, papers), Auth (email codes), Storage (PDFs, links pages, run logs) |
+| The pipeline (`src/`, `Dockerfile`) | **Google Cloud Run Jobs**, started by **Cloud Scheduler** (pay per use; free at this size) | `atomik-collect` every 4 hours; `atomik-weekly` Sunday 21:30 IST |
+| Sign-in emails | **Gmail SMTP** now (an app password on your Gmail) | Sends the 6-digit sign-in codes |
+| Tests, image check, backup | **GitHub Actions** (`ci.yml`, `backup.yml`) | Every push: tests, website build, pipeline image build. Every Monday 03:10 IST: an encrypted database backup |
+
+Everything runs in **Tokyo**, next to the Supabase database (`ap-northeast-1`):
+Cloud Run in `asia-northeast1` (`deploy/gcp/config.sh`), the website's server code
+in `hnd1` (`web/vercel.json`). Each page makes several database calls, so this
+matters more than being close to readers.
 
 The website and the pipeline never call each other. They share the database:
 the website writes readers and subscriptions; the pipeline builds a paper for
@@ -37,13 +47,19 @@ the paid period ends, the next weekly run moves it back to awaiting payment.
 
 ## Before you start (accounts only you can create)
 
-1. **Supabase**: upgrade the existing project to **Pro** (daily backups; no pausing).
-2. **Google Cloud**: a project with billing on, and the `gcloud` CLI on your computer.
-3. **Vercel**: an account on the **Pro** plan, connected to the GitHub repository.
-4. **A domain** for the website (for example `atomiknews.com`).
-5. **An email-sending service** for the sign-in codes (Resend, Postmark or
-   Amazon SES). Supabase's built-in email is for testing only and sends very few.
-6. Optional: a free **healthchecks.io** check.
+1. **Supabase**: the existing project, on the free plan for now. It pauses
+   after a week without use; the 4-hourly collection keeps it awake.
+2. **Google Cloud**: a project with billing on (a card is required even though
+   this stays within the free allowance), a **budget alert** (for example $5 a
+   month), and the `gcloud` CLI on your computer.
+3. **Vercel**: a Hobby (free) account signed in with the GitHub account that
+   owns the repository. Hobby can't connect repositories owned by a GitHub
+   organisation; `shukla-0007` is a personal account, so this works.
+4. **Gmail**: 2-Step Verification on, then an **app password**
+   (Google Account → Security → App passwords). Keep it in your password
+   manager; changing your Google password revokes it.
+5. Optional: a free **healthchecks.io** check. A domain is optional too; the
+   site works at `https://<project>.vercel.app`.
 
 ## Step 1 — Database
 
@@ -68,7 +84,12 @@ link that works for five minutes; the bucket itself is never public.
 
 ## Step 3 — Sign-in emails (Supabase dashboard)
 
-1. **Authentication → Emails → SMTP settings**: enter your email service's details.
+1. **Authentication → Emails → SMTP settings**: turn on custom SMTP.
+   - Host `smtp.gmail.com`, port `465` (or `587`).
+   - Username and sender email: your Gmail address. Sender name: Atomik News.
+   - Password: the app password, typed in the dashboard yourself.
+   - Gmail sends up to 500 emails a day. Supabase's own limit with custom SMTP
+     starts at 30 an hour (Authentication → Rate Limits). Both are far above 20 readers.
 2. **Authentication → Emails → Templates**: for both **Magic link** and
    **Confirm signup**, set the subject to "Your Atomik News sign-in code" and
    the body to `supabase/templates/code.html`. It shows `{{ .Token }}`, the
@@ -83,8 +104,10 @@ Edit `deploy/gcp/config.sh` (project, region, website and Supabase addresses), t
 bash deploy/gcp/setup.sh
 ```
 
-This turns on the APIs and creates the image repository, two service accounts
-and empty secrets. Add each secret's value **in your own terminal**. Never put
+This turns on the APIs and creates the image repository (it keeps only the 3
+newest images, so storage stays at cents a month), two service accounts and
+empty secrets. The free allowance covers 6 secret versions: when you replace a
+secret's value, disable the old version. Add each secret's value **in your own terminal**. Never put
 one in a chat or a file in the repository:
 
 ```bash
@@ -105,7 +128,7 @@ isn't scheduled until you say so**, because it spends real money.
 
 1. Try one free run first, with no Claude calls:
    ```bash
-   gcloud run jobs execute atomik-weekly --region asia-south1 --args="src/run.ts,--resume"
+   gcloud run jobs execute atomik-weekly --region asia-northeast1 --args="src/run.ts,--resume"
    ```
 2. When you're ready for the real thing:
    ```bash
@@ -122,11 +145,28 @@ Re-run `deploy.sh` after every pipeline change.
 ## Step 5 — The website on Vercel
 
 1. Import the repository in Vercel and set **Root Directory** to `web`.
+   `web/vercel.json` runs the server code in Tokyo (`hnd1`); Hobby allows one region.
 2. Add the variables from `web/.env.example`:
    - `DATABASE_URL` is Supabase's **transaction pooler** string (port 6543), with `DATABASE_CA_CERT`.
    - `ADMIN_EMAILS` lists who may open `/admin`.
    - `X_API_BEARER_TOKEN` checks that new handles are real; each check costs about $0.01, and each person gets 10 a day.
-3. Add your domain. Make sure `SITE_URL` in `deploy/gcp/config.sh` matches it, then re-run `deploy.sh`. The printed QR codes point at `SITE_URL/l/…`.
+3. The address is `https://<project>.vercel.app` (or your domain, if you add
+   one). Set it as `SITE_URL` in `deploy/gcp/config.sh` and re-run `deploy.sh`
+   (the printed QR codes point at `SITE_URL/l/…`), and as the Site URL in
+   Supabase (step 3).
+
+**If Vercel blocks a deployment** with "commit author does not have contributing
+access": Hobby only deploys commits from the account owner. Vercel says commits
+by Claude Code don't need a seat, but some Hobby users still report blocks over
+a `Co-Authored-By` line in commit messages, so commits leave that line out
+(since 2026-10-22). If it happens anyway, contact Vercel support, or deploy with
+the Vercel CLI from GitHub Actions instead. Nothing in the website changes
+either way.
+
+**Capacity on Hobby** (Vercel's limits page, 2026-10-22): 1,000,000 function
+calls, 4 hours of CPU, 360 GB-hours of memory and 100 GB of transfer a month;
+100 deployments a day. PDFs are downloaded straight from Supabase, not through
+Vercel. 20 readers use a tiny fraction of this.
 
 ## Step 6 — Alerts
 
@@ -139,13 +179,59 @@ Re-run `deploy.sh` after every pipeline change.
 - **Spending caps**: set one in Anthropic's console and on X's developer
   console, and a budget alert in Google Cloud Billing.
 
+## Step 7 — Backups
+
+Supabase's free plan keeps no backups, so `.github/workflows/backup.yml` makes
+one every Monday at 03:10 IST, after the weekly papers. It uses Supabase's own
+method (`supabase db dump`: roles, schema, and data including sign-in accounts),
+encrypts the files with a passphrase only you hold, and keeps each backup for 90
+days as a private artifact of the run (about 1 MB each). Files in Storage (the
+PDFs) are not included.
+
+1. Make a long passphrase in your password manager. **Without it the backups
+   can't be opened.** Then, in your own terminal:
+   ```bash
+   gh secret set BACKUP_PASSPHRASE
+   ```
+   and paste it at the prompt. The job also uses the `DATABASE_URL` secret that
+   collect already has.
+2. Run it once by hand: Actions → Database backup → Run workflow.
+
+To restore (into a new Supabase project, or the same one after a disaster):
+
+```bash
+gh run download <run-id> -n atomik-db-<date>         # or download it from the run's page
+brew install gnupg                                   # once
+gpg -d atomik-db-<date>.tar.gz.gpg | tar -xzf -      # asks for the passphrase
+/opt/homebrew/opt/postgresql@18/bin/psql --single-transaction --variable ON_ERROR_STOP=1 \
+  --file roles.sql --file schema.sql --command 'SET session_replication_role = replica' \
+  --file data.sql --dbname '<the session pooler string of the project to restore into>'
+```
+
+Use psql 17 or newer. Then run `npm run storage:setup` against that project and
+point the `DATABASE_URL` secrets (GitHub, Google Cloud, Vercel) at it. Past
+papers' PDFs aren't in the backup; new papers are stored as usual.
+
 ## Costs (infrastructure only)
 
-Supabase Pro about $25 a month, Vercel Pro $20 a month. Cloud Run should stay
-close to free at 100 readers a week: one 4-CPU, 8 GB task for about 75 minutes
-fits Google's free monthly allowance. It's roughly $15 a month at 500 readers.
-This is an estimate; check the first bills. Content costs are separate and far
-larger: Claude and X, about $3 per reader per week.
+**Now (free plans):** $0 for Supabase, Vercel and GitHub. Google Cloud: the
+weekly run for 20 readers plus 180 collections a month use roughly 13-18% of
+Cloud Run's free allowance; 2 schedules (3 are free), 6 secret versions (6 are
+free) and Cloud Build (2,500 free minutes a month) cost nothing. The pipeline
+image is larger than Artifact Registry's free 0.5 GB, so storing it costs a few
+cents a month.
+
+**When to upgrade:**
+- **Supabase Pro ($25 a month):** before taking real payments (daily backups),
+  or when Storage nears 1 GB. A paper is about 2.5 MB, so 20 readers fill 1 GB
+  in about 4-5 months: upgrade, or delete old PDFs, before then.
+- **Vercel Pro ($20 a month):** if Vercel enforces its non-commercial rule for
+  Hobby, or if usage nears the Hobby limits.
+- **Cloud Run:** costs grow with readers on their own; nothing to buy. Roughly
+  $15 a month at 500 readers (estimate; check the first bills).
+
+Content costs are separate and far larger: Claude and X, about $3 per reader
+per week.
 
 ## Local development
 
@@ -165,4 +251,5 @@ npm --prefix web run dev -- -p 3100
 - The payment gateway (Razorpay or Stripe). Admin activation stands in for it.
 - Delivery: addresses, and the print partner hand-off.
 - The real terms and privacy policy. `/terms` and `/privacy` are marked drafts.
-- A clean-up of old PDFs and links pages in storage.
+- A clean-up of old PDFs and links pages in storage (not wanted for now,
+  2026-10-22; see "When to upgrade").
