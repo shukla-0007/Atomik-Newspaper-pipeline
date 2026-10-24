@@ -98,7 +98,7 @@ function assemble(d: Draft, byId: Map<string, SourceItem>, reader: Reader, opts:
       moreThisWeek: d.page4.moreThisWeek.map((b) => toBrief(b, byId)),
       feedback: {
         headline: "Tell us what you think",
-        text: feedbackUrl() ? "Scan to tell us what you liked, what you didn't, and what you'd add." : "Your feedback shapes tomorrow's edition.",
+        text: feedbackUrl() ? "Scan to tell us what you liked, what you didn't, and what you'd add." : "Your feedback shapes next week's edition.",
         url: feedbackUrl(),
       },
       colophon: BRAND.colophon,

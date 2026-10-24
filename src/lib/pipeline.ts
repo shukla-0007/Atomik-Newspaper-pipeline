@@ -17,7 +17,7 @@ import { xAccountFor, xProfileFor, xSpendFor } from "../ingest/x.js";
 import { deriveInterests } from "../editorial/v2/profile.js";
 import { printedForName } from "./printedFor.js";
 import { linksPageHtml, numberPaper } from "../render/v2/links.js";
-import { linksSettings, linksSlug, writeLinksPage } from "./linksSite.js";
+import { feedbackPageUrl, linksSettings, linksSlug, writeLinksPage } from "./linksSite.js";
 import { placeImages, resolveImages, withoutImageData, type PrintImage } from "./images.js";
 import { arrangeForPrint } from "./arrange.js";
 import { markCoverage, shortlist } from "./weekRank.js";
@@ -258,6 +258,9 @@ export async function runPipelineForReader(reader: Reader, options: PipelineOpti
     if (arranged.length) console.log(`  arranged: ${arranged.join(" · ")}`);
     if (links && slug) {
       p.front.masthead.linksUrl = `${links.baseUrl}/${slug}`;
+      // Feedback on this very paper: its links page carries the link (one QR per printed page).
+      const feedback = feedbackPageUrl(links, slug);
+      if (feedback) p.page4.feedback = { ...p.page4.feedback, url: feedback, text: "Scan this page's code, then tap “Tell us what you think”: what you liked, what you didn't, what you'd add." };
       numberPaper(p);
     }
     return p;

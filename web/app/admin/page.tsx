@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { requireAdmin } from "@/lib/session";
 import { latestEdition, listSubscribers, type SubscriberRow } from "@/lib/subscribers";
 import { healthFromDatabase } from "@/lib/operations";
+import { ratingsFor, recentFeedback } from "@/lib/feedback";
+import { ratingLabel, stars } from "@/lib/feedbackForm";
 import { formatInr } from "@/lib/plan";
 import { hasLapsed } from "@/lib/lifecycle";
 import { SubmitButton } from "@/app/components/SubmitButton";
@@ -72,7 +74,9 @@ function Actions({ row }: { row: SubscriberRow }) {
 export default async function AdminPage() {
   await requireAdmin();
   // The health checks are a convenience here: if they fail, the subscriber list still shows.
-  const [rows, edition, health] = await Promise.all([listSubscribers(), latestEdition(), healthFromDatabase().catch(() => undefined)]);
+  const [rows, edition, health, feedback] = await Promise.all([listSubscribers(), latestEdition(), healthFromDatabase().catch(() => undefined), recentFeedback().catch(() => [])]);
+  const ratings = edition ? await ratingsFor(edition.date).catch(() => new Map<string, number>()) : new Map<string, number>();
+  const avg = ratings.size ? [...ratings.values()].reduce((n, r) => n + r, 0) / ratings.size : undefined;
   const attention = health?.rows.filter((h) => h.verdict.health === "bad" || h.verdict.health === "warn") ?? [];
   const now = new Date();
   const count = (s: string) => rows.filter((r) => r.subscription === s).length;
@@ -175,6 +179,7 @@ export default async function AdminPage() {
             <>
               <p className="sans small">
                 {edition.built} built · {edition.fallback} fallback · {edition.failed} failed · ${edition.costUsd.toFixed(2)} measured API cost
+                {avg !== undefined ? ` · rated ${avg.toFixed(1)} of 5 by ${ratings.size} reader${ratings.size === 1 ? "" : "s"}` : " · no ratings yet"}
               </p>
               <div className="table-scroll">
                 <table className="data">
@@ -184,6 +189,7 @@ export default async function AdminPage() {
                       <th>Status</th>
                       <th>Checks</th>
                       <th>Cost</th>
+                      <th>Rating</th>
                       <th>Paper</th>
                     </tr>
                   </thead>
@@ -198,6 +204,7 @@ export default async function AdminPage() {
                         </td>
                         <td>{i.checksPassed === null ? "—" : `${i.checksPassed}/${i.checksPassed + (i.checksFailed ?? 0)}`}</td>
                         <td>{i.costUsd === null ? "—" : `$${i.costUsd.toFixed(2)}`}</td>
+                        <td>{ratings.has(i.readerCode) ? <span title={ratingLabel(ratings.get(i.readerCode)!)}>{stars(ratings.get(i.readerCode)!)}</span> : <span className="muted">—</span>}</td>
                         <td className="row-actions">
                           {i.pdfObject ? <a href={`/admin/papers/${i.readerCode}/${edition.date}`}>PDF</a> : <span className="muted">—</span>}
                           {i.linksUrl && <a href={i.linksUrl}>Links</a>}
@@ -208,6 +215,48 @@ export default async function AdminPage() {
                 </table>
               </div>
             </>
+          )}
+        </section>
+
+        <section className="stack" aria-labelledby="feedback">
+          <h2 id="feedback" style={{ fontSize: "1.4rem" }}>
+            Reader feedback
+          </h2>
+          {feedback.length === 0 ? (
+            <p className="sans small muted">No feedback yet. Readers rate each paper from its links page (the printed QR codes) or from their account page.</p>
+          ) : (
+            <div className="table-scroll">
+              <table className="data">
+                <thead>
+                  <tr>
+                    <th>Reader</th>
+                    <th>Paper</th>
+                    <th>Rating</th>
+                    <th>Comment</th>
+                    <th>When</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {feedback.map((f) => (
+                    <tr key={`${f.readerCode}-${f.editionDate}`}>
+                      <td>
+                        {f.name} <span className="muted small">{f.readerCode}</span>
+                      </td>
+                      <td>{f.editionDate}</td>
+                      <td>
+                        <span title={ratingLabel(f.rating)}>{stars(f.rating)}</span>
+                        <div className="muted small">{ratingLabel(f.rating)}</div>
+                      </td>
+                      <td style={{ whiteSpace: "pre-wrap", minWidth: "16rem" }}>{f.comment ?? <span className="muted">—</span>}</td>
+                      <td className="small">
+                        {day(f.updatedAt)}
+                        <div className="muted">from {f.source === "paper" ? "the paper" : "their account"}</div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </section>
       </div>

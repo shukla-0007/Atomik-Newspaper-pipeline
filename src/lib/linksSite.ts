@@ -67,6 +67,13 @@ export function linksSlug(date: string): string {
   return `${date}-${randomBytes(9).toString("base64url").replace(/[-_]/g, "x").toLowerCase()}`;
 }
 
+/** The paper's own feedback form on the subscribers' website (user decision,
+ *  2026-10-24), next to its links page: <site>/l/<slug> -> <site>/feedback/<slug>.
+ *  Only when the website serves the links pages. */
+export function feedbackPageUrl(s: LinksSettings, slug: string): string | undefined {
+  return s.host === "website" ? new URL(`../feedback/${slug}`, `${s.baseUrl.replace(/\/+$/, "")}/`).toString() : undefined;
+}
+
 export async function writeLinksPage(slug: string, html: string, host: LinksSettings["host"] = "cloudflare"): Promise<string> {
   if (host === "website") {
     const storage = storageSettings()!; // linksSettings() checked it

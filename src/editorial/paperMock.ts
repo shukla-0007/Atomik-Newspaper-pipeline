@@ -263,7 +263,7 @@ export function buildMockPaper(reader: Reader, items: SourceItem[], opts: MockPa
       moreThisWeek: more.map(brief),
       feedback: {
         headline: "Tell us what you think",
-        text: feedbackUrl() ? "Scan to tell us what you liked, what you didn't, and what you'd add." : "Your feedback shapes tomorrow's edition.",
+        text: feedbackUrl() ? "Scan to tell us what you liked, what you didn't, and what you'd add." : "Your feedback shapes next week's edition.",
         url: feedbackUrl(),
       },
       colophon: BRAND.colophon,

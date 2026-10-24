@@ -2,7 +2,9 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/session";
-import { changeSubscription, ensureAccount, readerProfile, updateProfile } from "@/lib/subscribers";
+import { changeSubscription, ensureAccount, issueFor, readerProfile, updateProfile } from "@/lib/subscribers";
+import { saveFeedback } from "@/lib/feedback";
+import { parseFeedback } from "@/lib/feedbackForm";
 import { readProfileForm, type FormState } from "@/lib/profileForm";
 
 async function myReaderCode(): Promise<{ readerCode: string; userId: string }> {
@@ -31,4 +33,19 @@ export async function changeMySubscription(form: FormData): Promise<void> {
   if (!READER_ACTIONS.includes(action as (typeof READER_ACTIONS)[number])) return;
   await changeSubscription(readerCode, action as (typeof READER_ACTIONS)[number], "reader");
   revalidatePath("/account");
+}
+
+// A reader's feedback on one of their own papers (lib/feedback.ts).
+export async function sendMyFeedback(form: FormData): Promise<void> {
+  const { readerCode } = await myReaderCode();
+  const date = String(form.get("date") ?? "");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
+  const issue = await issueFor(readerCode, date);
+  if (!issue || issue.status === "failed") return;
+  const parsed = parseFeedback({ rating: form.get("rating"), comment: form.get("comment") });
+  if (!parsed.ok) redirect(`/account/feedback/${date}?error=rating`);
+  await saveFeedback(readerCode, date, parsed.value, "account");
+  revalidatePath("/account");
+  revalidatePath("/admin");
+  redirect(`/account/feedback/${date}?sent=1`);
 }

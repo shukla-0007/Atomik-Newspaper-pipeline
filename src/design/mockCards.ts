@@ -188,7 +188,7 @@ const page4 = `<section class="page m-page">
     </aside>
   </main>
   <div class="m-back-band">
-    <div class="feedback-box"><div><div class="feedback-headline">Tell us what you think</div><p>Your feedback shapes tomorrow's edition.</p></div></div>
+    <div class="feedback-box"><div><div class="feedback-headline">Tell us what you think</div><p>Your feedback shapes next week's edition.</p></div></div>
     <div class="colophon"><p class="colophon-line">${escapeHtml(BRAND.colophon)}</p></div>
   </div>
   ${await footer(4)}

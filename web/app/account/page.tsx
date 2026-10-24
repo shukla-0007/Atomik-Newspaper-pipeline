@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/session";
 import { ensureAccount, issuesOf, readerProfile, subscriptionOf, type Subscription } from "@/lib/subscribers";
+import { ratedDates } from "@/lib/feedback";
+import { stars } from "@/lib/feedbackForm";
 import { formatInr, PLAN } from "@/lib/plan";
 import { hasLapsed } from "@/lib/lifecycle";
 import { SubmitButton } from "@/app/components/SubmitButton";
@@ -68,7 +70,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
   const user = await requireUser("/account");
   const account = await ensureAccount(user.id, user.email);
   if (!account.readerCode) redirect("/start");
-  const [profile, sub, issues] = await Promise.all([readerProfile(account.readerCode), subscriptionOf(account.readerCode), issuesOf(account.readerCode)]);
+  const [profile, sub, issues, rated] = await Promise.all([readerProfile(account.readerCode), subscriptionOf(account.readerCode), issuesOf(account.readerCode), ratedDates(account.readerCode)]);
   if (!profile || !sub) redirect("/start");
   const welcome = (await searchParams).welcome === "1";
 
@@ -106,6 +108,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
                       <th>Edition</th>
                       <th>Paper</th>
                       <th>Links</th>
+                      <th>Your verdict</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -116,6 +119,15 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
                           <td>{edition(i.editionDate)}</td>
                           <td>{i.pdfObject ? <a href={`/account/papers/${i.editionDate}`}>PDF</a> : <span className="muted">—</span>}</td>
                           <td>{i.linksUrl ? <a href={i.linksUrl}>Every link</a> : <span className="muted">—</span>}</td>
+                          <td>
+                            {rated.has(i.editionDate) ? (
+                              <a href={`/account/feedback/${i.editionDate}`} aria-label={`Your rating: ${rated.get(i.editionDate)} of 5. Change it`}>
+                                <span aria-hidden="true">{stars(rated.get(i.editionDate)!)}</span>
+                              </a>
+                            ) : (
+                              <a href={`/account/feedback/${i.editionDate}`}>Rate</a>
+                            )}
+                          </td>
                         </tr>
                       ))}
                   </tbody>

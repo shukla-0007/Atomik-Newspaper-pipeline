@@ -4,7 +4,7 @@
 import type { SourceItem } from "../src/types/index.js";
 import type { Paper, StoryBlock } from "../src/render/v2/types.js";
 import { isNumbered, linksPageHtml, numberPaper } from "../src/render/v2/links.js";
-import { deployFailure, deployLinksSite, linksSettings, linksSlug } from "../src/lib/linksSite.js";
+import { deployFailure, deployLinksSite, feedbackPageUrl, linksSettings, linksSlug } from "../src/lib/linksSite.js";
 import { frontPageHtml } from "../src/render/v2/front.js";
 import { backPageHtml, sectionPageHtml } from "../src/render/v2/inside.js";
 
@@ -117,6 +117,15 @@ const twice = await deployLinksSite(settings, runner([fail({ killed: true, signa
 console.warn = quiet;
 expect(calls.length === 2 && twice === "attempt 1: stopped after 180s without finishing; attempt 2: line 1 | ✘ [ERROR] Authentication error [code: 10000]", "two failures: each attempt's real reason — a timeout said in words (it prints nothing), else Wrangler's last lines");
 expect(deployFailure(fail({ stderr: "", stdout: "Uploading...\nDeployment failed" })) === "Uploading... | Deployment failed", "no error output: the last lines Wrangler printed instead");
+
+
+// --- Feedback on each paper (user decision, 2026-10-24) ---
+{
+  const slug = "2026-10-26-abcdefghijkl";
+  expect(feedbackPageUrl({ baseUrl: "https://atomik.vercel.app/l", host: "website" }, slug) === `https://atomik.vercel.app/feedback/${slug}`, "website-hosted links pages: the paper's feedback form sits next to them (/l/<slug> -> /feedback/<slug>)");
+  expect(feedbackPageUrl({ baseUrl: "https://atomik.vercel.app/l/", host: "website" }, slug) === `https://atomik.vercel.app/feedback/${slug}`, "a trailing slash on LINKS_BASE_URL makes no difference");
+  expect(feedbackPageUrl({ baseUrl: "https://atomik-links.pages.dev", host: "cloudflare" }, slug) === undefined, "Cloudflare-hosted links pages have no feedback form (the website has it)");
+}
 
 console.log(failures ? `\n${failures} links test(s) FAILED` : "\nall links tests passed");
 if (failures) process.exitCode = 1;

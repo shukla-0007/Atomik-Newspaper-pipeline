@@ -3,6 +3,7 @@
 import { cleanName, isTimeZone, normalizeHandle, parseList, safeNext, timeZoneList } from "../lib/validate";
 import { hasLapsed, nextStatus } from "../lib/lifecycle";
 import { normalizePem } from "../lib/pem";
+import { COMMENT_MAX, LINKS_SLUG, parseFeedback, ratingLabel, stars } from "../lib/feedbackForm";
 import { aggregateStages, ago, backupHealth, collectHealth, creditHealth, dateIn, formatBytes, modelName, papersHealth, parseTopUp, parseXUsage, stageLabel, sumCostReport, usageHealth, usd, weeklyNeed, type CostReportPage, type JobRunRow } from "../lib/opsMath";
 import { rootCertificates } from "node:tls";
 import { X509Certificate } from "node:crypto";
@@ -116,6 +117,19 @@ expect(hasLapsed("active", earlier.toISOString(), now) && !hasLapsed("active", l
   ]);
   expect(rows.map((r) => r.key).join(",") === "select,write,pictures" && rows[1].calls === 3 && Math.abs(rows[1].costUsd - 0.8) < 1e-9 && rows[2].webSearches === 9, "stages: added up across papers, in the paper's order");
   expect(stageLabel("factcheck") === "Fact-checking" && stageLabel("something-new") === "something-new" && modelName("claude-opus-5") === "Opus 5", "stage and model names in plain words; unknown ones shown as they are");
+}
+
+// --- Reader feedback (lib/feedbackForm.ts) ---
+{
+  const ok = parseFeedback({ rating: "4", comment: "  Loved the deep dive.\r\nLess crypto.  " });
+  expect(ok.ok && ok.value.rating === 4 && ok.value.comment === "Loved the deep dive.\nLess crypto.", "feedback: a rating from 1 to 5 and a tidied comment");
+  const empty = parseFeedback({ rating: 5, comment: "   " });
+  expect(empty.ok && empty.value.comment === null, "feedback: an empty comment is saved as no comment");
+  expect(["0", "6", "4.5", "", "five", null].every((r) => !parseFeedback({ rating: r, comment: "x" }).ok), "feedback: no rating, or one outside 1-5, is refused");
+  const long = parseFeedback({ rating: 3, comment: "x".repeat(5000) });
+  expect(long.ok && long.value.comment!.length === COMMENT_MAX, "feedback: a comment is cut at 2,000 characters (the database's limit)");
+  expect(stars(4) === "★★★★☆" && stars(1) === "★☆☆☆☆" && ratingLabel(5) === "Loved it" && ratingLabel(1) === "Not for me", "ratings shown as stars and words");
+  expect(LINKS_SLUG.test("2026-10-26-abcdefghij12") && !LINKS_SLUG.test("2026-10-26-short") && !LINKS_SLUG.test("../etc/passwd") && !LINKS_SLUG.test("2026-10-26-ABCDEFGHIJ12"), "a paper's feedback address takes only a real links-page name");
 }
 
 console.log(failures ? `\n${failures} test(s) FAILED` : "\nall website tests passed");

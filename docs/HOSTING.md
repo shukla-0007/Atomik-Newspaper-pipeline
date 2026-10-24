@@ -241,6 +241,12 @@ part needs a look) shows:
   today, dated today. The page then estimates what's left and how many weeks of
   papers that is.
 
+**Reader feedback** is on the main admin page. Readers rate each paper (from
+"Loved it" to "Not for me", with an optional comment) on the form its links
+page leads to: `/feedback/<links page name>`, no sign-in needed. They can also
+rate it from their account page. The admin page lists the latest feedback, adds
+a rating column to the latest edition, and shows that edition's average.
+
 ## Costs (infrastructure only)
 
 **Now (free plans):** $0 for Supabase, Vercel and GitHub. Google Cloud: the
