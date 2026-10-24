@@ -62,6 +62,13 @@ export function costForCall(u: ApiCallUsage): number {
   return inputCost + outputCost + cacheWriteCost + cacheReadCost + (u.webSearches ?? 0) * WEB_SEARCH_USD;
 }
 
+export interface StageSpend {
+  calls: number;
+  costUsd: number;
+  webSearches: number;
+  models: string[];
+}
+
 export interface UsageSummary {
   calls: ApiCallUsage[];
   totalCostUsd: number;
@@ -70,10 +77,19 @@ export interface UsageSummary {
   totalCacheCreationTokens: number;
   totalCacheReadTokens: number;
   byModel: Record<string, { calls: number; costUsd: number }>;
+  // Per pipeline stage ("select", "write", "factcheck", "pictures", …), for the
+  // admin page's spending panel (user decision, 2026-10-24).
+  byStage: Record<string, StageSpend>;
+}
+
+/** The pipeline stage a call belongs to: "factcheck:page3.feeds.2" -> "factcheck". */
+export function stageOf(stage: string): string {
+  return stage.split(":")[0].trim() || "other";
 }
 
 export function summarizeUsage(calls: ApiCallUsage[]): UsageSummary {
   const byModel: Record<string, { calls: number; costUsd: number }> = {};
+  const byStage: Record<string, StageSpend> = {};
   let totalCostUsd = 0;
   let totalInputTokens = 0;
   let totalOutputTokens = 0;
@@ -90,7 +106,12 @@ export function summarizeUsage(calls: ApiCallUsage[]): UsageSummary {
     byModel[call.model] ??= { calls: 0, costUsd: 0 };
     byModel[call.model].calls += 1;
     byModel[call.model].costUsd += cost;
+    const stage = (byStage[stageOf(call.stage)] ??= { calls: 0, costUsd: 0, webSearches: 0, models: [] });
+    stage.calls += 1;
+    stage.costUsd += cost;
+    stage.webSearches += call.webSearches ?? 0;
+    if (!stage.models.includes(call.model)) stage.models.push(call.model);
   }
 
-  return { calls, totalCostUsd, totalInputTokens, totalOutputTokens, totalCacheCreationTokens, totalCacheReadTokens, byModel };
+  return { calls, totalCostUsd, totalInputTokens, totalOutputTokens, totalCacheCreationTokens, totalCacheReadTokens, byModel, byStage };
 }

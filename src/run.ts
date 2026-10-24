@@ -45,6 +45,8 @@ import { objectKeys, putObject, storageSettings } from "./lib/storage.js";
 import { parseShard, shardOf } from "./lib/shard.js";
 import { capturedLog, formatMs, prefixConsoleWithReader, timingsLine, withReader, type StageTime } from "./lib/runContext.js";
 import { writeFile } from "node:fs/promises";
+import { startJob, unrecordedJob } from "./lib/jobRuns.js";
+import { xSpendFor } from "./ingest/x.js";
 
 if (existsSync(".env")) process.loadEnvFile();
 // From the first line: reader lines get their "[R007]" prefix, and the whole log is kept for the run log file.
@@ -125,12 +127,17 @@ const ping = async (suffix: "" | "/start" | "/fail") => {
   await fetch(`${healthUrl}${suffix}`, { method: "POST", signal: AbortSignal.timeout(10_000) }).catch((err) => console.warn(`health ping ${suffix || "/ok"} failed (${String(err)})`));
 };
 await ping("/start");
+// The admin page's health panel (lib/jobRuns.ts). Sample-X runs are tests: not recorded.
+const job = values["sample-x"]
+  ? unrecordedJob
+  : await startJob("papers", { date, mode: editorial ? "ai" : "free", label, readers: values.readers ?? "active" });
 
 let shard: { index: number; count: number };
 try {
   shard = parseShard(values.shard, process.env.CLOUD_RUN_TASK_INDEX, process.env.CLOUD_RUN_TASK_COUNT);
 } catch (err) {
   console.error(String(err instanceof Error ? err.message : err));
+  await job.finish("failed", { error: String(err instanceof Error ? err.message : err) });
   await ping("/fail");
   process.exit(1);
 }
@@ -145,6 +152,7 @@ try {
     const missing = requestedCodes.filter((code) => !all.some((r) => r.readerCode === code));
     if (missing.length > 0) {
       console.error(`No reader record found for: ${missing.join(", ")} (looked in ${storeLabel})`);
+      await job.finish("failed", { error: `no reader record for ${missing.join(", ")}` });
       process.exit(1);
     }
     readers = requestedCodes.map((code) => all.find((r) => r.readerCode === code)!);
@@ -158,6 +166,7 @@ try {
   // Without the reader list there's nothing to build. Fail loudly so the
   // operator alert fires, rather than silently producing zero papers.
   console.error(`Could not load readers from ${storeLabel}: ${String(err)}`);
+  await job.finish("failed", { error: `could not load readers: ${String(err)}` });
   await store.close();
   await ping("/fail");
   process.exit(1);
@@ -165,6 +174,7 @@ try {
 
 if (readers.length === 0) {
   console.error("No readers to run (no active readers, and none named via --readers). Nothing to do.");
+  await job.finish("failed", { error: "no active readers" });
   await ping("/fail");
   process.exit(1);
 }
@@ -183,6 +193,7 @@ if (resume) {
 if (readers.length === 0) {
   // A shard with nobody to build, or a retry after everything finished: nothing left to do is a success.
   console.log("Nothing left to build for this edition.");
+  await job.finish("ok", { readers: 0, built: 0, fallback: 0, failed: 0, note: "nothing left to build" });
   await store.close();
   await ping("");
   process.exit(0);
@@ -204,6 +215,7 @@ const concurrencyRaw = values.concurrency ?? process.env.RUN_CONCURRENCY?.trim()
 const concurrency = Number(concurrencyRaw);
 if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > 64) {
   console.error(`--concurrency / RUN_CONCURRENCY="${concurrencyRaw}" is invalid — a whole number from 1 to 64`);
+  await job.finish("failed", { error: `invalid concurrency "${concurrencyRaw}"` });
   process.exit(1);
 }
 const workers = Math.min(concurrency, readers.length);
@@ -319,9 +331,18 @@ try {
 } catch (err) {
   console.warn(`retention purge failed (${String(err)}) — will retry on the next run`);
 }
-await store.close();
-
 if (failed > 0) process.exitCode = 1;
+const xCostUsd = summary.reduce((n, s) => n + (xSpendFor(s.readerCode)?.costUsd ?? 0), 0);
+await job.finish(process.exitCode ? "failed" : "ok", {
+  readers: summary.length,
+  built,
+  fallback,
+  failed,
+  costUsd: Number(totalCostUsd.toFixed(4)),
+  xCostUsd: Number(xCostUsd.toFixed(4)),
+  seconds: Math.round(runMs / 1000),
+});
+await store.close();
 
 // The run's whole log, next to its papers (npm run report reads it) — and in storage on hosted runs.
 const runLog = capturedLog().join("\n") + "\n";

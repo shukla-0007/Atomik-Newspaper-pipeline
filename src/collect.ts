@@ -3,6 +3,7 @@ import { fetchAllFeeds } from "./ingest/rss.js";
 import { sharedFeeds } from "./ingest/config.js";
 import { purgeCollected, saveCollected } from "./ingest/collected.js";
 import { closePool, databaseConfigured } from "./db/client.js";
+import { startJob } from "./lib/jobRuns.js";
 
 // Collects the shared news feeds into the week's store (src/ingest/collected.ts).
 // Run every 4 hours (user decision, 2026-10-02; .github/workflows/collect.yml)
@@ -21,6 +22,7 @@ if (process.env.GITHUB_ACTIONS === "true" && !databaseConfigured()) {
   process.exit(1);
 }
 const started = Date.now();
+const job = await startJob("collect"); // the admin page's health panel (lib/jobRuns.ts)
 try {
   const feeds = sharedFeeds();
   const { items, errors } = await fetchAllFeeds(feeds, "");
@@ -30,9 +32,18 @@ try {
   for (const e of errors) console.warn(`collect: ${e.feed} failed: ${e.error}`);
   // Every feed failing means something is wrong with the job, not one feed.
   if (errors.length === feeds.length) process.exitCode = 1;
+  await job.finish(process.exitCode ? "failed" : "ok", {
+    items: total,
+    added,
+    feeds: feeds.length,
+    failedFeeds: errors.map((e) => e.feed),
+    purged,
+    seconds: Math.round((Date.now() - started) / 1000),
+  });
 } catch (err) {
   console.error(`collect failed: ${String(err)}`);
   process.exitCode = 1;
+  await job.finish("failed", { error: String(err) });
 } finally {
   await closePool();
 }

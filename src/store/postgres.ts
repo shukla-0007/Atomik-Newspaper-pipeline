@@ -123,15 +123,17 @@ export class PostgresStore implements Store {
     await withTransaction(async (client) => {
       const { rows } = await client.query<{ id: string }>(
         `insert into issues (reader_code, edition_date, issue_number, status, fallback_reason, page_count, pdf_path,
-                             checks, checks_passed, checks_failed, fact_check, cost_usd, usage, edition, pdf_object, links_url)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+                             checks, checks_passed, checks_failed, fact_check, cost_usd, usage, edition, pdf_object, links_url,
+                             x_cost_usd, x_reads)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
          on conflict (reader_code, edition_date) do update set
            issue_number = excluded.issue_number, status = excluded.status,
            fallback_reason = excluded.fallback_reason, page_count = excluded.page_count,
            pdf_path = excluded.pdf_path, pdf_object = excluded.pdf_object, links_url = excluded.links_url, checks = excluded.checks,
            checks_passed = excluded.checks_passed, checks_failed = excluded.checks_failed,
            fact_check = excluded.fact_check, cost_usd = excluded.cost_usd,
-           usage = excluded.usage, edition = excluded.edition, updated_at = now()
+           usage = excluded.usage, edition = excluded.edition,
+           x_cost_usd = excluded.x_cost_usd, x_reads = excluded.x_reads, updated_at = now()
          returning id`,
         [
           r.readerCode,
@@ -150,6 +152,8 @@ export class PostgresStore implements Store {
           r.paper ? JSON.stringify(r.paper) : null,
           r.pdfObject ?? null,
           r.linksUrl ?? null,
+          r.xSpend ? r.xSpend.costUsd.toFixed(4) : null,
+          r.xSpend ? JSON.stringify({ accounts: r.xSpend.accounts, posts: r.xSpend.posts }) : null,
         ]
       );
       const issueId = rows[0].id;
@@ -207,7 +211,11 @@ export class PostgresStore implements Store {
       "update issues set edition = null where edition is not null and created_at < now() - make_interval(days => $1)",
       [editionDays]
     );
-    return `retention: removed ${raw.rowCount} raw item(s) older than ${rawHours}h, cleared ${editions.rowCount} edition(s) older than ${editionDays} days`;
+    // Job heartbeats (admin page) are kept 180 days. The table comes with migration 004.
+    const jobs = await pool()
+      .query("delete from job_runs where started_at < now() - interval '180 days'")
+      .catch(() => ({ rowCount: 0 }));
+    return `retention: removed ${raw.rowCount} raw item(s) older than ${rawHours}h, cleared ${editions.rowCount} edition(s) older than ${editionDays} days${jobs.rowCount ? `, ${jobs.rowCount} job record(s) older than 180 days` : ""}`;
   }
 
   async close(): Promise<void> {

@@ -1,6 +1,7 @@
 import type { CheckResult, FactCheckStats, Reader, SourceItem } from "../types/index.js";
 import type { Paper } from "../render/v2/types.js";
 import type { UsageSummary } from "../lib/usage.js";
+import type { XSpend } from "../ingest/x.js";
 import { databaseConfigured } from "../db/client.js";
 import { FileStore } from "./file.js";
 import { PostgresStore } from "./postgres.js";
@@ -27,6 +28,7 @@ export interface IssueRecord {
   checks?: CheckResult[];
   factCheck?: FactCheckStats;
   usage?: UsageSummary;
+  xSpend?: XSpend; // X's cost for this paper (an upper-bound estimate)
   paper?: Paper; // the fitted content that was printed
   items?: SourceItem[]; // raw items this issue was built from (short retention)
 }

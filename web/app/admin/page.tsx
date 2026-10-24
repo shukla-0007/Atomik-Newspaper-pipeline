@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { requireAdmin } from "@/lib/session";
 import { latestEdition, listSubscribers, type SubscriberRow } from "@/lib/subscribers";
+import { healthFromDatabase } from "@/lib/operations";
 import { formatInr } from "@/lib/plan";
 import { hasLapsed } from "@/lib/lifecycle";
 import { SubmitButton } from "@/app/components/SubmitButton";
@@ -70,7 +71,9 @@ function Actions({ row }: { row: SubscriberRow }) {
 
 export default async function AdminPage() {
   await requireAdmin();
-  const [rows, edition] = await Promise.all([listSubscribers(), latestEdition()]);
+  // The health checks are a convenience here: if they fail, the subscriber list still shows.
+  const [rows, edition, health] = await Promise.all([listSubscribers(), latestEdition(), healthFromDatabase().catch(() => undefined)]);
+  const attention = health?.rows.filter((h) => h.verdict.health === "bad" || h.verdict.health === "warn") ?? [];
   const now = new Date();
   const count = (s: string) => rows.filter((r) => r.subscription === s).length;
   const waiting = rows.filter((r) => r.subscription === "awaiting_payment");
@@ -84,7 +87,21 @@ export default async function AdminPage() {
           <p className="sans small">
             {count("awaiting_payment")} waiting for confirmation · {count("active")} active · {count("paused")} paused · {count("cancelled")} cancelled. Activating stands in for payment until a gateway is chosen: confirm the payment, then activate for the months paid.
           </p>
+          <p className="sans small">
+            <a href="/admin/system">System and spending →</a>
+          </p>
         </div>
+
+        {attention.length > 0 && (
+          <div className="notice warn" role="status">
+            <strong>
+              {attention.length === 1 ? "One part needs" : `${attention.length} parts need`} a look: {attention.map((h) => h.part).join(", ")}
+            </strong>
+            <span>
+              <a href="/admin/system">See System and spending</a>
+            </span>
+          </div>
+        )}
 
         {waiting.length > 0 && (
           <div className="notice warn" role="status">

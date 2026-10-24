@@ -27,7 +27,9 @@
     "test:pictures": "tsx test-fixtures/pictures-test.ts",
     "test:weekly": "tsx test-fixtures/weekly-test.ts",
     "storage:setup": "tsx src/db/storage-setup.ts",
-    "test:hosting": "tsx test-fixtures/hosting-test.ts"
+    "db:backfill-stages": "tsx src/db/backfill-stages.ts",
+    "test:hosting": "tsx test-fixtures/hosting-test.ts",
+    "test:operations": "tsx test-fixtures/operations-test.ts"
   },
   "devDependencies": {
     "@types/mailparser": "^3.4.6",

@@ -64,14 +64,24 @@ the paid period ends, the next weekly run moves it back to awaiting payment.
 ## Step 1 — Database
 
 Run the migrations against the production database (adds accounts,
-subscriptions, the event log, and storage columns on `issues`):
+subscriptions, the event log, storage columns on `issues`, and the admin
+page's job records, X costs and top-up log):
 
 ```bash
 DATABASE_URL='<Supabase session pooler string>' DATABASE_CA_CERT="$(cat supabase-ca.crt)" npm run db:migrate
 ```
 
+Then, once, add the per-stage cost split to papers recorded before 2026-10-24:
+
+```bash
+DATABASE_URL='<Supabase session pooler string>' DATABASE_CA_CERT="$(cat supabase-ca.crt)" npm run db:backfill-stages
+```
+
 Existing readers (R000-R002) stay as they are, with no subscription. The admin
 page lists them as "set up by hand".
+
+Apply new migrations before running new pipeline code: each paper is saved with
+the columns the latest migration adds.
 
 ## Step 2 — Storage
 
@@ -149,7 +159,8 @@ Re-run `deploy.sh` after every pipeline change.
 2. Add the variables from `web/.env.example`:
    - `DATABASE_URL` is Supabase's **transaction pooler** string (port 6543), with `DATABASE_CA_CERT`.
    - `ADMIN_EMAILS` lists who may open `/admin`.
-   - `X_API_BEARER_TOKEN` checks that new handles are real; each check costs about $0.01, and each person gets 10 a day.
+   - `X_API_BEARER_TOKEN` checks that new handles are real; each check costs about $0.01, and each person gets 10 a day. The admin page also uses it to read X's post counter.
+   - Optional, for `/admin/system`: `ANTHROPIC_ADMIN_KEY`, an Admin API key (Claude Console → Settings → Admin keys; only an organisation admin can create one; an ordinary API key is refused), shows Anthropic's own spend figures. `ANTHROPIC_WORKSPACE_ID` (`wrkspc_…`) shows the newspaper workspace's share. Set `SUPABASE_PLAN=pro` after upgrading Supabase.
 3. The address is `https://<project>.vercel.app` (or your domain, if you add
    one). Set it as `SITE_URL` in `deploy/gcp/config.sh` and re-run `deploy.sh`
    (the printed QR codes point at `SITE_URL/l/…`), and as the Site URL in
@@ -195,7 +206,8 @@ PDFs) are not included.
    ```
    and paste it at the prompt. The job also uses the `DATABASE_URL` secret that
    collect already has.
-2. Run it once by hand: Actions → Database backup → Run workflow.
+2. Run it once by hand: Actions → Database backup → Run workflow. Each backup
+   also records itself for the admin page.
 
 To restore (into a new Supabase project, or the same one after a disaster):
 
@@ -211,6 +223,23 @@ gpg -d atomik-db-<date>.tar.gz.gpg | tar -xzf -      # asks for the passphrase
 Use psql 17 or newer. Then run `npm run storage:setup` against that project and
 point the `DATABASE_URL` secrets (GitHub, Google Cloud, Vercel) at it. Past
 papers' PDFs aren't in the backup; new papers are stored as usual.
+
+## The admin page: system and spending
+
+`/admin/system` (admins only; the main admin page links to it and warns when a
+part needs a look) shows:
+
+- **Health** of each part: feed collection, weekly papers, the backup, database
+  and storage space, sign-in, and the credit left. Each job records when it
+  started and finished (`job_runs`); one that never finishes shows as a problem.
+- **Spending** by run, by reader, by pipeline stage (choosing stories, writing,
+  fact-checking, the picture desk, reading X, …) and in total. Claude costs are
+  measured from every call; X costs are estimates that can only be too high.
+- **Anthropic's own figures** and **X's post counter**, when connected (step 5).
+- **The top-up log.** Neither Anthropic nor X lets programs read the remaining
+  balance, so enter each top-up: the first time, the balance each console shows
+  today, dated today. The page then estimates what's left and how many weeks of
+  papers that is.
 
 ## Costs (infrastructure only)
 

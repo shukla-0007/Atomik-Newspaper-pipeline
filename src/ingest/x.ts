@@ -60,6 +60,18 @@ export interface XProfile {
 const profiles = new Map<string, XProfile>(); // xHandle -> profile, filled when the follow list is read
 const OWN_POSTS = 20; // one page of the reader's own timeline: ~$0.10 at $0.005 a post
 const displayNames = new Map<string, string>(); // xHandle -> the account's display name (comes with the handle lookup — no extra call)
+
+/** What one reader's X reads cost this run (an upper-bound estimate), saved with their paper. */
+export interface XSpend {
+  costUsd: number;
+  accounts: number; // accounts read: the reader's own handle plus each followed account returned
+  posts: number; // posts read and billed for this reader (others' already-fetched posts are free)
+}
+const spend = new Map<string, XSpend>(); // readerCode -> this run's X spend
+/** This run's X spend for a reader; undefined when X wasn't read for them. */
+export function xSpendFor(readerCode: string): XSpend | undefined {
+  return spend.get(readerCode);
+}
 let notedDisabled = false;
 
 let _client: Client | undefined;
@@ -293,7 +305,9 @@ export async function fetchXForReader(reader: Reader): Promise<SourceItem[]> {
       }
     }
 
-    const estCost = PRICE_PER_USER_READ * (1 + followed.length) + PRICE_PER_POST_READ * (postsBilled + (profiles.get(handle)?.ownPosts.length ?? 0));
+    const ownPosts = profiles.get(handle)?.ownPosts.length ?? 0;
+    const estCost = PRICE_PER_USER_READ * (1 + followed.length) + PRICE_PER_POST_READ * (postsBilled + ownPosts);
+    spend.set(reader.readerCode, { costUsd: estCost, accounts: 1 + followed.length, posts: postsBilled + ownPosts });
     console.log(
       `ingest(x): reader ${reader.readerCode} (@${handle}) — ${followed.length} followed accounts, ${items.length} posts` +
         `${failures > 0 ? `, ${failures} account(s) skipped` : ""}, est. cost <= $${estCost.toFixed(2)}`

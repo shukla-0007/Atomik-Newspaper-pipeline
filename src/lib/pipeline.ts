@@ -13,7 +13,7 @@ import { editionDate } from "./editionDate.js";
 import { summarizeUsage, type ApiCallUsage, type UsageSummary } from "./usage.js";
 import { FileStore } from "../store/file.js";
 import type { Store } from "../store/index.js";
-import { xAccountFor, xProfileFor } from "../ingest/x.js";
+import { xAccountFor, xProfileFor, xSpendFor } from "../ingest/x.js";
 import { deriveInterests } from "../editorial/v2/profile.js";
 import { printedForName } from "./printedFor.js";
 import { linksPageHtml, numberPaper } from "../render/v2/links.js";
@@ -342,6 +342,7 @@ export async function runPipelineForReader(reader: Reader, options: PipelineOpti
       checks: r.checks,
       factCheck,
       usage,
+      xSpend: xSpendFor(reader.readerCode),
       paper: saved,
       items,
     }));

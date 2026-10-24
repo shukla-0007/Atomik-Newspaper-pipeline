@@ -36,6 +36,7 @@ jobs:
         env:
           BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
         run: |
+          echo "STARTED=$(date -u +%FT%TZ)" >> "$GITHUB_ENV"
           if [ "${#BACKUP_PASSPHRASE}" -lt 20 ]; then
             echo "::error::Set the BACKUP_PASSPHRASE repository secret (20 or more characters)."
             exit 1
@@ -73,3 +74,19 @@ jobs:
           retention-days: 90
           compression-level: 0 # already compressed and encrypted
           if-no-files-found: error
+      # The admin page's health panel (db/migrations/004_operations.sql): when
+      # the backup ran and how it went. Never fails the backup itself.
+      - name: Record the result for the admin page
+        if: always()
+        continue-on-error: true
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          OUTCOME: ${{ job.status }}
+        run: |
+          status=failed; [ "$OUTCOME" = success ] && status=ok
+          psql "$DATABASE_URL" -X -q -v ON_ERROR_STOP=1 -v status="$status" -v started="${STARTED:-now}" \
+            -v artifact="${NAME:-}" -v run="$GITHUB_RUN_ID" <<'SQL'
+          insert into job_runs (job, status, started_at, finished_at, detail)
+          values ('backup', :'status', :'started'::timestamptz, now(),
+                  jsonb_build_object('artifact', :'artifact', 'githubRun', :'run'));
+          SQL
