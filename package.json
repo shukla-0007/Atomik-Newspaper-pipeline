@@ -29,7 +29,8 @@
     "storage:setup": "tsx src/db/storage-setup.ts",
     "db:backfill-stages": "tsx src/db/backfill-stages.ts",
     "test:hosting": "tsx test-fixtures/hosting-test.ts",
-    "test:operations": "tsx test-fixtures/operations-test.ts"
+    "test:operations": "tsx test-fixtures/operations-test.ts",
+    "test:emails": "tsx test-fixtures/emails-test.ts"
   },
   "devDependencies": {
     "@types/mailparser": "^3.4.6",
@@ -49,7 +50,8 @@
     "@supabase/supabase-js": "^2.117.2",
     "@xdevplatform/xdk": "^0.6.6",
     "hyphen": "^1.14.1",
-    "mailparser": "^3.9.28",
+    "mailparser": "^3.9.47",
+    "nodemailer": "10.1.7",
     "pdf-lib": "^1.17.1",
     "pg": "^8.23.0",
     "playwright": "^1.63.0",

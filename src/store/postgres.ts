@@ -211,10 +211,13 @@ export class PostgresStore implements Store {
       "update issues set edition = null where edition is not null and created_at < now() - make_interval(days => $1)",
       [editionDays]
     );
-    // Job heartbeats (admin page) are kept 180 days. The table comes with migration 004.
+    // Job heartbeats (admin page) and the email log (it holds addresses) are kept 180 days.
     const jobs = await pool()
       .query("delete from job_runs where started_at < now() - interval '180 days'")
       .catch(() => ({ rowCount: 0 }));
+    await pool()
+      .query("delete from email_log where sent_at < now() - interval '180 days'")
+      .catch(() => undefined);
     return `retention: removed ${raw.rowCount} raw item(s) older than ${rawHours}h, cleared ${editions.rowCount} edition(s) older than ${editionDays} days${jobs.rowCount ? `, ${jobs.rowCount} job record(s) older than 180 days` : ""}`;
   }
 

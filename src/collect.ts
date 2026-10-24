@@ -4,6 +4,7 @@ import { sharedFeeds } from "./ingest/config.js";
 import { purgeCollected, saveCollected } from "./ingest/collected.js";
 import { closePool, databaseConfigured } from "./db/client.js";
 import { startJob } from "./lib/jobRuns.js";
+import { runAlertChecks } from "./lib/notify.js";
 
 // Collects the shared news feeds into the week's store (src/ingest/collected.ts).
 // Run every 4 hours (user decision, 2026-10-02; .github/workflows/collect.yml)
@@ -22,6 +23,12 @@ if (process.env.GITHUB_ACTIONS === "true" && !databaseConfigured()) {
   process.exit(1);
 }
 const started = Date.now();
+// COLLECT_HEALTHCHECK_URL (e.g. a healthchecks.io check): the one alarm that
+// still rings if collection stops running altogether. Best effort.
+const healthUrl = process.env.COLLECT_HEALTHCHECK_URL?.trim().replace(/\/+$/, "");
+const ping = async (suffix: "" | "/fail") => {
+  if (healthUrl) await fetch(`${healthUrl}${suffix}`, { method: "POST", signal: AbortSignal.timeout(10_000) }).catch((err) => console.warn(`health ping failed (${String(err)})`));
+};
 const job = await startJob("collect"); // the admin page's health panel (lib/jobRuns.ts)
 try {
   const feeds = sharedFeeds();
@@ -44,6 +51,11 @@ try {
   console.error(`collect failed: ${String(err)}`);
   process.exitCode = 1;
   await job.finish("failed", { error: String(err) });
+}
+try {
+  // Every 4 hours: email the operator about anything new that needs a look (lib/notify.ts).
+  console.log(await runAlertChecks());
+  await ping(process.exitCode ? "/fail" : "");
 } finally {
   await closePool();
 }

@@ -30,8 +30,18 @@ MEMORY=8Gi
 
 # Secrets the jobs read (setup.sh creates them empty; add a value to every one
 # yourself — a job won't deploy while a secret it reads has none).
-SECRETS=(ANTHROPIC_API_KEY X_API_BEARER_TOKEN DATABASE_URL DATABASE_CA_CERT SUPABASE_SECRET_KEY PIXABAY_API_KEY)
+# SMTP_PASS is the Gmail app password (the same one Supabase uses for sign-in codes).
+# Seven secrets: one more than Secret Manager's free six versions (about $0.06 a month).
+SECRETS=(ANTHROPIC_API_KEY X_API_BEARER_TOKEN DATABASE_URL DATABASE_CA_CERT SUPABASE_SECRET_KEY PIXABAY_API_KEY SMTP_PASS)
+
+# Email (src/lib/mail.ts): sent from this Gmail address. Readers get "your paper
+# is ready" from the weekly job; OPERATOR_EMAIL gets the alerts (default: SMTP_USER).
+SMTP_USER="${SMTP_USER:-}"
+OPERATOR_EMAIL="${OPERATOR_EMAIL:-}"
 
 # Optional: a healthchecks.io (or similar) check address. The weekly run pings
 # it when it starts and ends; a missed or failed ping emails you.
 HEALTHCHECK_URL="${HEALTHCHECK_URL:-}"
+# Optional: a second check for the 4-hourly collection, the alarm that still
+# rings if collection stops running altogether (alerts are sent by the jobs themselves).
+COLLECT_HEALTHCHECK_URL="${COLLECT_HEALTHCHECK_URL:-}"

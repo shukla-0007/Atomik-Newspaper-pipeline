@@ -100,6 +100,8 @@ link that works for five minutes; the bucket itself is never public.
    - Password: the app password, typed in the dashboard yourself.
    - Gmail sends up to 500 emails a day. Supabase's own limit with custom SMTP
      starts at 30 an hour (Authentication → Rate Limits). Both are far above 20 readers.
+   - The pipeline uses the same app password (`SMTP_PASS`, step 4) for "your
+     paper is ready" emails and for alerts to you.
 2. **Authentication → Emails → Templates**: for both **Magic link** and
    **Confirm signup**, set the subject to "Your Atomik News sign-in code" and
    the body to `supabase/templates/code.html`. It shows `{{ .Token }}`, the
@@ -108,7 +110,9 @@ link that works for five minutes; the bucket itself is never public.
 
 ## Step 4 — The pipeline on Google Cloud
 
-Edit `deploy/gcp/config.sh` (project, region, website and Supabase addresses), then:
+Edit `deploy/gcp/config.sh` (project, region, website and Supabase addresses,
+`SMTP_USER` = your Gmail address, and `OPERATOR_EMAIL` if alerts should go
+somewhere else), then:
 
 ```bash
 bash deploy/gcp/setup.sh
@@ -125,8 +129,9 @@ printf '%s' 'value' | gcloud secrets versions add ANTHROPIC_API_KEY --data-file=
 ```
 
 The secrets are `ANTHROPIC_API_KEY`, `X_API_BEARER_TOKEN`, `DATABASE_URL`
-(the session pooler string), `DATABASE_CA_CERT`, `SUPABASE_SECRET_KEY` and
-`PIXABAY_API_KEY`. Then deploy:
+(the session pooler string), `DATABASE_CA_CERT`, `SUPABASE_SECRET_KEY`,
+`PIXABAY_API_KEY` and `SMTP_PASS` (the Gmail app password, without spaces).
+Then deploy:
 
 ```bash
 bash deploy/gcp/deploy.sh
@@ -181,12 +186,30 @@ Vercel. 20 readers use a tiny fraction of this.
 
 ## Step 6 — Alerts
 
+**Built in:** the pipeline emails you (`OPERATOR_EMAIL`, else `SMTP_USER`) when
+something needs a look. It checks after every feed collection and every papers
+run. One email lists everything new, and an ongoing problem is repeated at
+most daily:
+- a papers run that failed, never finished (over 3 hours), or gave a reader
+  the fallback edition (real Claude runs only, never free test runs);
+- no feed collection for over 9 hours;
+- a failed backup, or none for over 8 days;
+- the database or storage at 90% of the plan;
+- Claude or X credit for less than a week of papers (needs the top-up log);
+- "your paper is ready" emails that failed.
+
+Every email is logged (`email_log`), so a reader hears about each paper once
+and you hear about each problem once. Two things can't email themselves, so
+they need the outside checks below: collection stopping altogether, and the
+weekly run never starting.
+
 - **Cloud Run**: in Monitoring, create an alert policy on Cloud Run job
   executions that fail (`run.googleapis.com/job/completed_execution_count`,
   result = failed), with email notification.
 - **healthchecks.io**: create a weekly check (grace period about 3 hours) and set
   `HEALTHCHECK_URL` in `deploy/gcp/config.sh`. It alerts if Sunday's run never
-  starts, fails, or never finishes.
+  starts, fails, or never finishes. A second check (every 4 hours, grace about
+  2 hours) in `COLLECT_HEALTHCHECK_URL` covers the feed collection.
 - **Spending caps**: set one in Anthropic's console and on X's developer
   console, and a budget alert in Google Cloud Billing.
 
@@ -241,6 +264,12 @@ part needs a look) shows:
   today, dated today. The page then estimates what's left and how many weeks of
   papers that is.
 
+**"Your paper is ready" emails:** as soon as each paper is stored, the weekly
+job (`READER_EMAILS=true`) emails that reader, once per paper, from your Gmail.
+The email has a download link that works for 7 days, plus links to their
+account, the edition's links page and the feedback form. Readers set up by hand
+(no website account) get no email.
+
 **Reader feedback** is on the main admin page. Readers rate each paper (from
 "Loved it" to "Not for me", with an optional comment) on the form its links
 page leads to: `/feedback/<links page name>`, no sign-in needed. They can also
@@ -251,8 +280,9 @@ a rating column to the latest edition, and shows that edition's average.
 
 **Now (free plans):** $0 for Supabase, Vercel and GitHub. Google Cloud: the
 weekly run for 20 readers plus 180 collections a month use roughly 13-18% of
-Cloud Run's free allowance; 2 schedules (3 are free), 6 secret versions (6 are
-free) and Cloud Build (2,500 free minutes a month) cost nothing. The pipeline
+Cloud Run's free allowance; 2 schedules (3 are free) and Cloud Build (2,500
+free minutes a month) cost nothing. 7 secret versions are one over the free 6:
+about $0.06 a month. The pipeline
 image is larger than Artifact Registry's free 0.5 GB, so storing it costs a few
 cents a month.
 

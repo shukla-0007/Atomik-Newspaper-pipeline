@@ -46,6 +46,7 @@ import { parseShard, shardOf } from "./lib/shard.js";
 import { capturedLog, formatMs, prefixConsoleWithReader, timingsLine, withReader, type StageTime } from "./lib/runContext.js";
 import { writeFile } from "node:fs/promises";
 import { startJob, unrecordedJob } from "./lib/jobRuns.js";
+import { runAlertChecks } from "./lib/notify.js";
 import { xSpendFor } from "./ingest/x.js";
 
 if (existsSync(".env")) process.loadEnvFile();
@@ -342,6 +343,8 @@ await job.finish(process.exitCode ? "failed" : "ok", {
   xCostUsd: Number(xCostUsd.toFixed(4)),
   seconds: Math.round(runMs / 1000),
 });
+// Anything that needs the operator's attention goes out now, not at the next collection (lib/notify.ts).
+if (!values["sample-x"]) console.log(await runAlertChecks());
 await store.close();
 
 // The run's whole log, next to its papers (npm run report reads it) — and in storage on hosted runs.

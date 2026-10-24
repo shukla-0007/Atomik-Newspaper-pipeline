@@ -18,11 +18,12 @@ import { deriveInterests } from "../editorial/v2/profile.js";
 import { printedForName } from "./printedFor.js";
 import { linksPageHtml, numberPaper } from "../render/v2/links.js";
 import { feedbackPageUrl, linksSettings, linksSlug, writeLinksPage } from "./linksSite.js";
+import { notifyPaperReady } from "./notify.js";
 import { placeImages, resolveImages, withoutImageData, type PrintImage } from "./images.js";
 import { arrangeForPrint } from "./arrange.js";
 import { markCoverage, shortlist } from "./weekRank.js";
 import { currentTimings, timed, timingsLine, type StageTime } from "./runContext.js";
-import { objectKeys, putObject, storageSettings } from "./storage.js";
+import { objectKeys, putObject, storageSettings, signedUrl } from "./storage.js";
 
 // One reader, end to end, for the Atomik News layout:
 //   ingest -> build the paper (AI or no-AI) -> fit every page -> render the
@@ -352,6 +353,14 @@ export async function runPipelineForReader(reader: Reader, options: PipelineOpti
   } catch (err) {
     persistError = String(err);
     console.warn(`pipeline(${reader.readerCode}): paper built but not recorded in the ${store.kind} store (${persistError})`);
+  }
+  // "Your paper is ready" (lib/notify.ts), once the paper is safely stored and recorded.
+  if (storage && pdfObject && !uploadError && !persistError) {
+    const mailed = await notifyPaperReady(
+      { readerCode: reader.readerCode, date, name: fitted.front.masthead.readerName, pdfObject, linksUrl, feedbackUrl: fitted.page4.feedback.url },
+      (key) => signedUrl(storage, key, 7 * 86_400, `atomik-news-${date}.pdf`)
+    );
+    console.log(`  email: ${mailed}`);
   }
 
   const wordsTrimmed = (["front", "page2", "page3", "page4"] as const).reduce((n, k) => n + r.fitted[k].wordsRemoved, 0);

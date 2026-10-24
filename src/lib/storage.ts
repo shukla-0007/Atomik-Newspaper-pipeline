@@ -50,6 +50,13 @@ export async function putObject(s: StorageSettings, key: string, body: Buffer | 
   throw new Error(`storage upload of ${key} failed: ${(last as Error)?.message ?? String(last)}`);
 }
 
+/** A link that downloads one object for `seconds` (the bucket stays private). */
+export async function signedUrl(s: StorageSettings, key: string, seconds: number, downloadName?: string): Promise<string> {
+  const { data, error } = await client(s).storage.from(s.bucket).createSignedUrl(key, seconds, downloadName ? { download: downloadName } : undefined);
+  if (error || !data?.signedUrl) throw new Error(`couldn't sign ${key}: ${error?.message ?? "no link returned"}`);
+  return data.signedUrl;
+}
+
 /** Creates the bucket if it doesn't exist yet (private). Returns what it did. */
 export async function ensureBucket(s: StorageSettings): Promise<"exists" | "created"> {
   const existing = await client(s).storage.getBucket(s.bucket);

@@ -3,7 +3,9 @@
 # days of items). Free: RSS only — no Claude, no X. (User decision, 2026-10-02.)
 #
 # Needs repository secrets: DATABASE_URL (Supabase "Session pooler" string)
-# and DATABASE_CA_CERT. Optional repository variable: EXTRA_RSS_FEEDS.
+# and DATABASE_CA_CERT. Optional: the SMTP_PASS secret with the SMTP_USER and
+# OPERATOR_EMAIL variables (alerts by email), and the SITE_URL,
+# COLLECT_HEALTHCHECK_URL and EXTRA_RSS_FEEDS variables.
 name: Collect feeds
 
 on:
@@ -31,5 +33,10 @@ jobs:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           DATABASE_CA_CERT: ${{ secrets.DATABASE_CA_CERT }}
           EXTRA_RSS_FEEDS: ${{ vars.EXTRA_RSS_FEEDS }}
+          SMTP_USER: ${{ vars.SMTP_USER }}
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          OPERATOR_EMAIL: ${{ vars.OPERATOR_EMAIL }}
+          SITE_URL: ${{ vars.SITE_URL }}
+          COLLECT_HEALTHCHECK_URL: ${{ vars.COLLECT_HEALTHCHECK_URL }}
           RSS_LOOKBACK_HOURS: "168"
           RAW_RETENTION_HOURS: "192"
