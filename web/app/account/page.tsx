@@ -144,6 +144,15 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
             </h2>
             <p className="sans small">Changes apply from your next paper.</p>
           </div>
+          {profile.interests.length === 0 && profile.xHandle && profile.derivedInterests.length > 0 && (
+            <div className="notice" role="note" style={{ marginBottom: "1.5rem" }}>
+              <strong>Topics we worked out from your X{profile.derivedAt ? ` (${day(profile.derivedAt)})` : ""}</strong>
+              <span>{profile.derivedInterests.join(" · ")}</span>
+              <span className="small">
+                Your paper is chosen by these because you haven&rsquo;t typed any interests. Type your own below to use those instead.
+              </span>
+            </div>
+          )}
           <SettingsForm
             timeZones={timeZoneList()}
             initial={{

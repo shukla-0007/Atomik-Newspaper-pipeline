@@ -57,5 +57,8 @@ export class FileStore implements Store {
     return [];
   }
 
+  // Shown on the website's account page, which needs the database; the run's profile.json has them.
+  async saveDerivedInterests(): Promise<void> {}
+
   async close(): Promise<void> {}
 }

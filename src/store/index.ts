@@ -49,6 +49,8 @@ export interface Store {
   // Subscriptions whose paid period has ended stop getting papers: the reader
   // goes back to 'pending' until it's renewed. Returns the reader codes.
   expireSubscriptions(): Promise<string[]>;
+  // The topics worked out from a reader's X, so their account page can show them.
+  saveDerivedInterests(readerCode: string, interests: string[]): Promise<void>;
   close(): Promise<void>;
 }
 

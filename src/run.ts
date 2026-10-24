@@ -112,6 +112,7 @@ const store: Store = values["sample-x"]
       purgeExpired: async () => "retention: skipped (sample-X test run)",
       doneReaders: async () => new Set<string>(),
       expireSubscriptions: async () => [],
+      saveDerivedInterests: async () => {},
       close: () => baseStore.close(),
     }
   : baseStore;

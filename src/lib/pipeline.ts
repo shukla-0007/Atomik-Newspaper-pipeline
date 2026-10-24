@@ -174,6 +174,8 @@ export async function runPipelineForReader(reader: Reader, options: PipelineOpti
       profiled = { ...reader, interests: derived.interests };
       console.log(`  interests from X: ${derived.interests.join(" · ")}`);
       console.log(`  profile: ${derived.summary}`);
+      // Shown to the reader on their account page (user decision, 2026-10-24).
+      await store.saveDerivedInterests(reader.readerCode, derived.interests).catch((err) => console.warn(`  interests from X not saved for the account page (${String(err)})`));
       await writeFile(
         path.join(outDir, `${date}-${reader.readerCode}-profile.json`),
         JSON.stringify({ handle: xProfile.handle, name: xProfile.name, bio: xProfile.bio, derived, ownPostsRead: xProfile.ownPosts.length, followed: xProfile.followed }, null, 2),

@@ -23,6 +23,8 @@ export interface ReaderProfile {
   topicsToSkip: string[];
   tone: string;
   timeZone: string;
+  derivedInterests: string[]; // worked out from their X when they typed none
+  derivedAt: string | null;
 }
 
 export interface Subscription {
@@ -51,11 +53,23 @@ export async function ensureAccount(userId: string, email: string): Promise<Acco
 
 export async function readerProfile(readerCode: string): Promise<ReaderProfile | undefined> {
   const { rows } = await db().query(
-    "select reader_code, name, x_handle, interests, topics_to_skip, tone, time_zone from readers where reader_code = $1",
+    "select reader_code, name, x_handle, interests, topics_to_skip, tone, time_zone, derived_interests, derived_at from readers where reader_code = $1",
     [readerCode]
   );
   const r = rows[0];
-  return r && { readerCode: r.reader_code, name: r.name, xHandle: r.x_handle, interests: r.interests, topicsToSkip: r.topics_to_skip, tone: r.tone, timeZone: r.time_zone };
+  return (
+    r && {
+      readerCode: r.reader_code,
+      name: r.name,
+      xHandle: r.x_handle,
+      interests: r.interests,
+      topicsToSkip: r.topics_to_skip,
+      tone: r.tone,
+      timeZone: r.time_zone,
+      derivedInterests: r.derived_interests ?? [],
+      derivedAt: r.derived_at?.toISOString() ?? null,
+    }
+  );
 }
 
 export async function subscriptionOf(readerCode: string): Promise<Subscription | undefined> {

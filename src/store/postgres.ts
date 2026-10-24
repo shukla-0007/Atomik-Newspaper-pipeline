@@ -107,6 +107,10 @@ export class PostgresStore implements Store {
     });
   }
 
+  async saveDerivedInterests(readerCode: string, interests: string[]): Promise<void> {
+    await pool().query("update readers set derived_interests = $2, derived_at = now() where reader_code = $1", [readerCode, interests]);
+  }
+
   async nextIssueNumber(readerCode: string, date: string): Promise<number> {
     const { rows } = await pool().query<{ n: number }>(
       `select count(*)::int as n from issues
