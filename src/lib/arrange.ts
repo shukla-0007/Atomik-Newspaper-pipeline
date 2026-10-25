@@ -1,5 +1,7 @@
 import type { BriefItem, Paper, StoryBlock } from "../render/v2/types.js";
 import { sentenceSplit } from "../render/v2/cards.js";
+import type { SourceItem } from "../types/index.js";
+import { itemStories, printedStory, storyMatcher } from "./weekRank.js";
 
 // Arranging the paper for print (user decisions, 2026-10-01: "at least 5-8
 // pictures on each page … the stories we do take should strictly have
@@ -38,18 +40,20 @@ const PAGE3_KEEPS = 3;
 
 const pictured = (s: StoryBlock) => Boolean(s.image?.src);
 
-/** A story as a one-line headline, credited like a brief: the @handle for an
- *  X post, otherwise the outlet. A headline cut short with "…" (the fallback
- *  edition's, from a long post) gives way to the story's first sentence when
- *  that's whole and short. */
+/** A story as a one-liner, credited like a brief: the @handle for an X post,
+ *  otherwise the outlet. Its text is the story's first sentence when that's a
+ *  whole sentence of 4-25 words — a headline isn't a fact (user, 2026-10-26:
+ *  demoted headlines like "Ambition can't be taught, only lived" filled page 4)
+ *  — otherwise the headline. */
 export function asBrief(s: StoryBlock): BriefItem {
   const parts = (s.source?.label ?? "").split(" · ").map((x) => x.trim()).filter(Boolean);
   const source = parts[0] === "X" ? parts[1] : parts[0];
-  const first = s.paragraphs[0] ? sentenceSplit(s.paragraphs[0])[0] : undefined;
-  const text = s.headline.endsWith("…") && first && !first.endsWith("…") && first.split(/\s+/).length <= ONE_LINER_MAX_WORDS ? first : s.headline;
-  return { lead: "", text, source, sourceIds: s.sourceIds };
+  const first = s.paragraphs[0] ? sentenceSplit(s.paragraphs[0])[0]?.trim() : undefined;
+  const n = first ? first.split(/\s+/).length : 0;
+  const whole = Boolean(first) && /[.!?]["”’)]?$/.test(first!) && n >= 4 && n <= ONE_LINER_MAX_WORDS;
+  return { lead: "", text: whole ? first! : s.headline, source, sourceIds: s.sourceIds };
 }
-const ONE_LINER_MAX_WORDS = 20;
+const ONE_LINER_MAX_WORDS = 25;
 
 /** A page's ranked pictured stories as [main column, rail] (step 5): first row, rail cards, then a second row. */
 export function railSplit(list: StoryBlock[]): [StoryBlock[], StoryBlock[]] {
@@ -121,4 +125,32 @@ export function arrangeForPrint(p: Paper): string[] {
   p.page4.stories = p4.slice(0, CARDS.page4);
   p.page4.moreThisWeek = demote([...p4No, ...p4.slice(CARDS.page4)], p.page4.moreThisWeek, "page 4 stories");
   return notes;
+}
+
+/** One-liners (In brief, quick hits, more this week) that cite one of the deep
+ *  dive's items or retell one of its stories are dropped (2026-10-26: R002's
+ *  re-run printed Anthropic's 5% fund pledge as a front-page one-liner and in
+ *  the deep dive). Only one-liners go — never a lead or a card, so nothing has
+ *  to be promoted — and after arrangeForPrint, so demoted stories are covered.
+ *  Returns what was dropped, for the log. */
+export function dropBriefsRetellingDeepDive(p: Paper, pool: SourceItem[]): string[] {
+  const byId = new Map(pool.map((i) => [i.id, i]));
+  const deepIds = new Set(p.page4.deepDive.sourceIds ?? []);
+  const deep = itemStories([...deepIds].map((id) => byId.get(id)));
+  if (!deep.length) return [];
+  const sameStoryAs = storyMatcher(pool);
+  const dropped: string[] = [];
+  const keep = (list: BriefItem[], where: string) =>
+    list.filter((b) => {
+      const ids = b.sourceIds ?? [];
+      const story = printedStory(`${b.lead} ${b.text}`.trim(), ids.map((id) => byId.get(id)));
+      const repeats = ids.some((id) => deepIds.has(id)) || deep.some((d) => sameStoryAs(d, story));
+      if (repeats) dropped.push(`${where}: ${b.text.slice(0, 60)}`);
+      return !repeats;
+    });
+  p.front.inBrief = keep(p.front.inBrief, "front.inBrief");
+  p.page2.quickHits = keep(p.page2.quickHits, "page2.quickHits");
+  p.page3.quickHits = keep(p.page3.quickHits, "page3.quickHits");
+  p.page4.moreThisWeek = keep(p.page4.moreThisWeek, "page4.moreThisWeek");
+  return dropped;
 }

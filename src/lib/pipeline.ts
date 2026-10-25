@@ -23,7 +23,7 @@ import { feedbackPageUrl, linksSettings, linksSlug, writeLinksPage } from "./lin
 import { notifyPaperReady } from "./notify.js";
 import { siteUrl } from "./mail.js";
 import { placeImages, resolveImages, withoutImageData, type PrintImage } from "./images.js";
-import { arrangeForPrint } from "./arrange.js";
+import { arrangeForPrint, dropBriefsRetellingDeepDive } from "./arrange.js";
 import { markCoverage, shortlist } from "./weekRank.js";
 import { currentTimings, timed, timingsLine, type StageTime } from "./runContext.js";
 import { objectKeys, putObject, storageSettings, signedUrl } from "./storage.js";
@@ -283,6 +283,8 @@ export async function runPipelineForReader(reader: Reader, options: PipelineOpti
     // Every story card carries a picture; the rest become one-line headlines (lib/arrange.ts).
     const arranged = arrangeForPrint(p);
     if (arranged.length) console.log(`  arranged: ${arranged.join(" · ")}`);
+    const retold = dropBriefsRetellingDeepDive(p, [...itemsById.values()]);
+    if (retold.length) console.log(`  one-liners retelling the deep dive, left out: ${retold.join(" · ")}`);
     if (links && slug) {
       p.front.masthead.linksUrl = `${links.baseUrl}/${slug}`;
       // Feedback on this very paper: its own code in the feedback box (and a link at the top of the links page).

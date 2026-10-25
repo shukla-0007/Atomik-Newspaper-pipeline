@@ -38,8 +38,15 @@ export function rejectShortened(original: string, rewritten: string, maxWords: n
   return undefined;
 }
 
+/** The length asked for: a few words under what fits, so a rewrite that runs
+ *  a little long still fits (R002's re-run, 2026-10-26: 4 of 13 rewrites came
+ *  back 1-4 words over and kept their cut). Up to `maxWords` is accepted. */
+export function askedWords(maxWords: number): number {
+  return maxWords >= 12 ? maxWords - 3 : Math.max(4, maxWords - 1);
+}
+
 export async function shortenSentences(requests: ShortenRequest[]): Promise<{ shortened: Map<string, string>; rejected: { key: string; why: string }[]; usage: ApiCallUsage }> {
-  const userText = requests.map((r, i) => `${i + 1}. [at most ${r.maxWords} words] (headline: ${r.headline})\n${r.sentence}`).join("\n\n");
+  const userText = requests.map((r, i) => `${i + 1}. [at most ${askedWords(r.maxWords)} words] (headline: ${r.headline})\n${r.sentence}`).join("\n\n");
   const response = await client().messages.create({
     model: MODEL_HAIKU,
     max_tokens: 2048,

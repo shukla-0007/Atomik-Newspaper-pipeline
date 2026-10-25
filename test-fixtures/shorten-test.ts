@@ -7,9 +7,10 @@ import { readFile } from "node:fs/promises";
 import type { FrontPage, Paper } from "../src/render/v2/types.js";
 import { LayoutEngine } from "../src/render/v2/render.js";
 import { fitFrontPage } from "../src/render/v2/fit.js";
-import { rejectShortened } from "../src/editorial/v2/shorten.js";
+import { askedWords, rejectShortened } from "../src/editorial/v2/shorten.js";
 import { allStories } from "../src/lib/pipeline.js";
-import { arrangeForPrint, asBrief } from "../src/lib/arrange.js";
+import { arrangeForPrint, asBrief, dropBriefsRetellingDeepDive } from "../src/lib/arrange.js";
+import type { SourceItem } from "../src/types/index.js";
 
 let failures = 0;
 const expect = (ok: boolean, what: string) => {
@@ -49,7 +50,7 @@ try {
 // --- A story without a picture, as a one-liner: never a cut-off headline ---
 {
   const short = { headline: "Async standups worked for us until we hit 25…", paragraphs: ["Async standups worked until we hit 25 people. Then we added one call."], source: { label: "X · @ops" }, sourceIds: ["a"] };
-  const long = { headline: "More seed investors are asking founders to drop the…", paragraphs: ["More seed investors are asking founders to drop the TAM slide and lead with the first ten customers they personally sold to instead."], source: { label: "X · @vc" }, sourceIds: ["b"] };
+  const long = { headline: "More seed investors are asking founders to drop the…", paragraphs: ["More seed investors are asking founders to drop the TAM slide entirely and lead instead with the first ten customers they personally sold to, and what each of them paid."], source: { label: "X · @vc" }, sourceIds: ["b"] };
   expect(asBrief(short).text === "Async standups worked until we hit 25 people.", "a cut-off headline gives way to the story's whole first sentence when it's short");
   const p = {
     front: { lead: { headline: "L", paragraphs: [] }, feed: [], wire: [], inBrief: [], stats: [] },
@@ -60,6 +61,38 @@ try {
   arrangeForPrint(p);
   expect(p.page2.quickHits.map((b) => b.text).join("|") === "Async standups worked until we hit 25 people.", `one that would still end "…" is left out (got ${p.page2.quickHits.map((b) => b.text).join("|")})`);
 }
+
+// --- A demoted story is its first whole sentence, not its headline (2026-10-26) ---
+{
+  const story = { headline: "Ambition can't be taught", paragraphs: ["Tr1ckastley writes that ambition can't be taught and that families often don't understand founders. More follows."], source: { label: "X · @tr1ckastley" }, sourceIds: ["t"] };
+  expect(asBrief(story).text === "Tr1ckastley writes that ambition can't be taught and that families often don't understand founders.", "a demoted story's one-liner is its first whole sentence, which says who said what");
+  const wordy = { ...story, paragraphs: [`${Array.from({ length: 30 }, (_, i) => `word${i}`).join(" ")}.`] };
+  expect(asBrief(wordy).text === "Ambition can't be taught", "a first sentence over 25 words: the headline stays");
+}
+
+// --- One-liners retelling the deep dive are left out (2026-10-26) ---
+{
+  const it = (id: string, title: string): SourceItem => ({ id, source: "rss", readerId: "R", url: `https://n.test/${id}`, author: "A", publication: "Outlet", publishedAt: "2026-10-20T00:00:00Z", title, text: title });
+  const pool = [
+    it("d1", "OpenAI races to raise $30B before Anthropic's IPO"),
+    it("d2", "Anthropic commits 5% of its shares to a public benefit fund"),
+    it("o1", "Anthropic pledges 5% of its shares to its public benefit fund"),
+    it("o2", "Zerodha opens US stock investing on Kite"),
+    ...Array.from({ length: 20 }, (_, n) => it(`f${n}`, `Unrelated filler item ${n} about something else`)),
+  ];
+  const brief = (text: string, id: string) => ({ lead: "", text, sourceIds: [id] });
+  const p = {
+    front: { inBrief: [brief("Anthropic pledges 5% of its shares to its public benefit fund.", "o1"), brief("Zerodha opens US stock investing on Kite.", "o2")] },
+    page2: { quickHits: [] },
+    page3: { quickHits: [brief("OpenAI is raising about $30B.", "d1")] },
+    page4: { deepDive: { headline: "OpenAI races a $30B round against Anthropic's IPO", paragraphs: ["x."], sourceIds: ["d1", "d2"] }, moreThisWeek: [] },
+  } as unknown as Paper;
+  const dropped = dropBriefsRetellingDeepDive(p, pool);
+  expect(dropped.length === 2 && p.front.inBrief.map((b) => b.sourceIds![0]).join() === "o2" && p.page3.quickHits.length === 0, `a one-liner retelling a deep-dive story (another outlet's copy) or citing a deep-dive item goes; others stay (dropped: ${dropped.join(" | ")})`);
+}
+
+// --- Shortening asks for a little less than fits ---
+expect(askedWords(23) === 20 && askedWords(10) === 9 && askedWords(4) === 4, "asked 3 words under a long limit, 1 under a short one, never under 4");
 
 // --- Every story, rails included (what the shortening step can find) ---
 {
