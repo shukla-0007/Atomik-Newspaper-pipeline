@@ -1,0 +1,11 @@
+# What `gcloud builds submit` uploads (deploy/gcp/deploy.sh): only the files the
+# Dockerfile copies. Everything else stays on this computer, so local papers,
+# reader profiles, .env files and the website never reach the build bucket.
+/*
+!/Dockerfile
+!/.dockerignore
+!/package.json
+!/package-lock.json
+!/tsconfig.json
+!/src/
+!/db/

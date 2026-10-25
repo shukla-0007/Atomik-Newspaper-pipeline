@@ -12,8 +12,8 @@ SCHEDULER_SA="atomik-scheduler@${PROJECT_ID}.iam.gserviceaccount.com" # starts t
 
 # The website's address (for now the Vercel one, https://<project>.vercel.app):
 # the printed QR codes point at <SITE_URL>/l/<page>.
-SITE_URL="${SITE_URL:-https://atomik.example}"
-SUPABASE_URL="${SUPABASE_URL:-https://YOUR-PROJECT.supabase.co}"
+SITE_URL="${SITE_URL:-https://atomik-newspaper-pipeline.vercel.app}"
+SUPABASE_URL="${SUPABASE_URL:-https://vnahamiwvdkiatczuikh.supabase.co}"
 
 # The weekly build: Sunday 21:30 IST, covering Monday to Sunday (user decision, 2026-10-02).
 WEEKLY_SCHEDULE="30 21 * * 0"
@@ -36,7 +36,7 @@ SECRETS=(ANTHROPIC_API_KEY X_API_BEARER_TOKEN DATABASE_URL DATABASE_CA_CERT SUPA
 
 # Email (src/lib/mail.ts): sent from this Gmail address. Readers get "your paper
 # is ready" from the weekly job; OPERATOR_EMAIL gets the alerts (default: SMTP_USER).
-SMTP_USER="${SMTP_USER:-}"
+SMTP_USER="${SMTP_USER:-ayushshukla1369@gmail.com}"
 OPERATOR_EMAIL="${OPERATOR_EMAIL:-}"
 
 # Optional: a healthchecks.io (or similar) check address. The weekly run pings

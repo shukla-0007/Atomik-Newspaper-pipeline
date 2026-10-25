@@ -141,9 +141,12 @@ Cloud Build builds the image (nothing is built on your computer). The script
 deploys both jobs and schedules the 4-hourly collection. **The weekly build
 isn't scheduled until you say so**, because it spends real money.
 
-1. Try one free run first, with no Claude calls:
+1. Try one free run first, with no Claude calls and no X reads. `--sample-x`
+   matters: the job reads live X (`X_INGEST_ENABLED=true`), which is billed, and
+   a run without it also saves fallback papers to the real database. With it,
+   nothing is saved or uploaded:
    ```bash
-   gcloud run jobs execute atomik-weekly --region asia-northeast1 --args="src/run.ts,--resume"
+   gcloud run jobs execute atomik-weekly --region asia-northeast1 --args="src/run.ts,--sample-x"
    ```
 2. When you're ready for the real thing:
    ```bash
