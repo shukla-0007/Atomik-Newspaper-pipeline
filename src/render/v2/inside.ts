@@ -49,6 +49,9 @@ function splitList(label: string, more: string, items: string[], key: string, la
 export async function sectionPageHtml(front: FrontPage, sp: SectionPage, pageNo: number, layout: InsideLayout = {}): Promise<string> {
   const key = `page${pageNo}`;
   const hits = splitList("Quick hits", "More quick hits", sp.quickHits.map(briefItem), `${key}.quickHits`, layout);
+  // Picture cards at the top of the rail, as on page 1 (user, 2026-10-25); the first stays, the rest go if the rail is full.
+  const rail = sp.rail ?? [];
+  const railCards = rail.length ? `<div class="label">Also this week</div>${rail.map((s, i) => card(s, `${key}.rail.${i}`, { optional: i > 0 })).join("")}` : "";
   return `<section class="page inside section-page cards-page" data-page="${pageNo}">
     ${runningHead(front, sp.label, pageNo)}
     ${sp.intro ? `<div class="section-intro">${escapeHtml(sp.intro)}</div>` : ""}
@@ -60,6 +63,7 @@ export async function sectionPageHtml(front: FrontPage, sp: SectionPage, pageNo:
       </div>
       <aside class="col col-rail" data-col data-module="rail">
         ${pullQuote(sp.quote)}
+        ${railCards}
         ${hits.rail}
       </aside>
     </main>
@@ -75,8 +79,10 @@ export async function backPageHtml(front: FrontPage, bp: BackPage, layout: Insid
     : d.source
       ? `<div class="source">${escapeHtml(d.source.label)}${refTag(d.ref)}</div>`
       : "";
-  // With a links page the feedback link lives there, keeping one QR per page.
-  const feedbackQr = bp.feedback.url && !front.masthead.linksUrl ? `<div class="qr qr-lg">${await qrSvg(bp.feedback.url)}</div>` : "";
+  // The feedback box carries its own code, straight to this paper's feedback
+  // page (user, 2026-10-25: "there is no QR over there, it's just written" —
+  // it used to send readers to the footer code, then a link on the links page).
+  const feedbackQr = bp.feedback.url ? `<div class="qr qr-lg">${await qrSvg(bp.feedback.url)}</div>` : "";
   const more = splitList("More from this week", "More from this week", bp.moreThisWeek.map(briefItem), "page4.moreThisWeek", layout);
   const m = front.masthead;
   return `<section class="page inside back-page cards-page" data-page="4">

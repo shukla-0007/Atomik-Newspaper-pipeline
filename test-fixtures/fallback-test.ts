@@ -26,7 +26,8 @@ expect(thin.front.lead.sourceIds?.[0] === "b", "with no lead-length item, the fr
 // The 23rd paid run (2026-10-01): the AI stage failed (out of credit) on a
 // night X worked, and the fallback printed no X at all, with page 2 saying
 // "Your personal sources were unavailable tonight" — untrue.
-const post = (id: string, handle: string): SourceItem => ({ id, source: "x", readerId: "R000", url: `https://x.com/${handle}/status/${id}`, author: `@${handle}`, publishedAt: `2026-09-28T${String(hour--).padStart(2, "0")}:00:00Z`, text: text(40) });
+// Each account's post in its own words: identical text from several accounts is one story (2026-10-26).
+const post = (id: string, handle: string): SourceItem => ({ id, source: "x", readerId: "R000", url: `https://x.com/${handle}/status/${id}`, author: `@${handle}`, publishedAt: `2026-09-28T${String(hour--).padStart(2, "0")}:00:00Z`, text: text(40).replaceAll("the AI product launch", `the ${handle} product launch`) });
 const posts = Array.from({ length: 8 }, (_, i) => post(`x${i}`, `acct${i}`));
 const handles = (p: typeof paper) => JSON.stringify(p).match(/@acct\d/g) ?? [];
 

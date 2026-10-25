@@ -89,8 +89,27 @@ function story(item: SourceItem, maxSentences: number): StoryBlock {
   return { kicker: kickerFor(item), headline: headlineFor(item), paragraphs: excerpt(item.text, maxSentences), source: sourceLineFor(item), sourceIds: [item.id] };
 }
 
+// A one-liner is a whole sentence (user, 2026-10-25: quick hits ending "…"
+// read as half-written X posts): an article's title, or a post whose first
+// sentence is short enough. A post that opens with a longer sentence isn't
+// used as a one-liner at all.
+const ONE_LINER_MAX_WORDS = 20;
+function oneLiner(item: SourceItem): string | undefined {
+  const title = item.title?.trim();
+  if (title) {
+    // A one-liner can wrap, so a title is printed whole up to 25 words; a longer
+    // one only when it has a natural break (never cut with "…").
+    if (words(title).length <= 25) return title;
+    const clamped = clampHeadline(title);
+    return clamped.endsWith("…") ? undefined : clamped;
+  }
+  const first = sentences(withoutUrls(item.text).split("\n")[0])[0];
+  return first && words(first).length <= ONE_LINER_MAX_WORDS ? first : undefined;
+}
+const hasOneLiner = (i: SourceItem) => oneLiner(i) !== undefined;
+
 function brief(item: SourceItem): BriefItem {
-  return { lead: "", text: headlineFor(item), source: item.source === "x" ? item.author : item.publication ?? item.author, sourceIds: [item.id] };
+  return { lead: "", text: oneLiner(item) ?? headlineFor(item), source: item.source === "x" ? item.author : item.publication ?? item.author, sourceIds: [item.id] };
 }
 
 // The week's strongest first (lib/weekRank.ts: how many outlets ran the story,
@@ -185,7 +204,7 @@ export function buildMockPaper(reader: Reader, items: SourceItem[], opts: MockPa
   const xPage = x.length >= MIN_X_ITEMS_FOR_X_PAGE;
   const feedItems = xPage ? take(x, 3) : take(web, 3);
   const [anchorItem] = take(web, 1, substantial);
-  const inBriefItems = take(web, 10, () => true);
+  const inBriefItems = take(web, 16, hasOneLiner); // fills the front rail too when its third feed card doesn't fit
 
   // Page 2: the reader's X feed, or — on a thin X night — more web stories, honestly labelled.
   const p2Pool = xPage ? x : web;
@@ -200,7 +219,7 @@ export function buildMockPaper(reader: Reader, items: SourceItem[], opts: MockPa
   const quoteItem = xPage ? x.find((i) => !used.has(i.id) && words(withoutUrls(i.text)).length >= 8 && words(withoutUrls(i.text)).length <= 30 && !i.text.includes("[Linked page:")) : undefined;
   if (quoteItem) used.add(quoteItem.id);
   // Quick hits are over-provisioned too (9 left the rail 100mm short, 2026-10-01); the fit drops from the bottom.
-  const p2Hits = take(p2Pool, 16, () => true);
+  const p2Hits = take(p2Pool, 16, hasOneLiner);
   const page2: SectionPage = {
     label: xPage ? "From your X feed" : "More from around the web",
     intro: xPage
@@ -221,7 +240,7 @@ export function buildMockPaper(reader: Reader, items: SourceItem[], opts: MockPa
   // page 4 take items that have one; the rest still reach the paper as headlines.
   const storyPred = opts.pictured ? (i: SourceItem) => hasText(i) && pictured(i.id) : hasText;
   const p3Stories = take(web, 24, storyPred);
-  const p3Hits = take(web, 16, () => true);
+  const p3Hits = take(web, 16, hasOneLiner);
   const page3: SectionPage = {
     label: "Around the web",
     intro: `From the sites you read · ${windowLabel(Math.max(lookbackHours("rss"), lookbackHours("youtube")))}`,
@@ -232,7 +251,7 @@ export function buildMockPaper(reader: Reader, items: SourceItem[], opts: MockPa
 
   // Page 4: the deep dive reserved above, plus stories to fill beneath it.
   const backStories = take(web, 8, storyPred);
-  const more = take(web, 20, () => true);
+  const more = take(web, 20, hasOneLiner);
 
   const allCited = [leadItem, ...feedItems, anchorItem, ...inBriefItems, p2Lead, ...p2Stories, quoteItem, ...p2Hits, p3Lead, ...p3Stories, ...p3Hits, deepItem, ...backStories, ...more].filter(Boolean) as SourceItem[];
 

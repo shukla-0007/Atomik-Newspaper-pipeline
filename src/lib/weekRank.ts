@@ -115,6 +115,15 @@ const GENERIC = new Set(
 );
 const COMMON_SHARE = 0.015;
 const COMMON_MIN = 6;
+// A weekly pool (2026-10-25, R002's paper: 1,733 items) holds a big story many
+// times over: "Tesla" was in 27 items and "SpaceX" in 35, so above the limit
+// above, and the Tesla–SpaceX merger printed twice (a page-1 card and a page-3
+// quick hit; the same for Claude Duet). Words up to this share of the pool
+// still count, but only when three or more telling words are shared: that
+// catches "tesla spacex merger" without joining "$10.9b raised by Indian
+// startups" to "$133.9M across 15 Indian startups" on "indian startups". For a
+// day-sized pool (~150 items) both limits are COMMON_MIN, as before.
+const WEAK_SHARE = 0.03;
 
 /** A printed piece, as the same-story test sees it. */
 export interface PrintedStory {
@@ -130,15 +139,30 @@ export function printedStory(printed: string, sources: (SourceItem | undefined)[
   };
 }
 
+const normText = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N}$]+/gu, " ").trim();
+const sameText = (x: string, y: string) => keyWords(x).size >= 2 && normText(x) === normText(y);
+
+/** The stories a multi-source piece (the deep dive) tells: one per source item,
+ *  as its title, or an X post's opening words. Another piece telling one of them
+ *  retells the deep dive (R002, 2026-10-25: a page-1 card on the Jio IPO, and
+ *  the deep dive on India's IPO window built partly from other Jio IPO posts). */
+export function itemStories(sources: (SourceItem | undefined)[]): PrintedStory[] {
+  return sources
+    .filter((i): i is SourceItem => Boolean(i))
+    .map((i) => printedStory(i.title?.trim() || i.text.split(/\s+/).slice(0, 30).join(" "), [i]));
+}
+
 /** The same-story test for one paper, knowing which words are common in this
  *  week's `pool`. Returns the telling words two pieces share, or undefined. */
-export function storyMatcher(pool: SourceItem[]): (a: PrintedStory, b: PrintedStory) => string[] | undefined {
+export function storyMatcher(pool: SourceItem[], commonShare = COMMON_SHARE, weakShare = WEAK_SHARE): (a: PrintedStory, b: PrintedStory) => string[] | undefined {
   const itemsWith = new Map<string, number>();
   for (const i of pool) for (const w of keyWords(`${i.title ?? ""} ${i.text}`)) itemsWith.set(w, (itemsWith.get(w) ?? 0) + 1);
-  const common = Math.max(COMMON_MIN, pool.length * COMMON_SHARE);
+  const common = Math.max(COMMON_MIN, pool.length * commonShare);
+  const weak = Math.max(common, pool.length * weakShare);
+  const strong = (w: string) => (itemsWith.get(w) ?? 0) <= common;
   const outlets = new Set(pool.filter((i) => i.source !== "x").flatMap((i) => [...keyWords(i.publication ?? "")]));
   const tellingOf = (text: string, ownNames: string[]) =>
-    new Set([...keyWords(text)].filter((w) => !GENERIC.has(w) && !outlets.has(w) && (itemsWith.get(w) ?? 0) <= common && !ownNames.some((h) => h.includes(w))));
+    new Set([...keyWords(text)].filter((w) => !GENERIC.has(w) && !outlets.has(w) && (itemsWith.get(w) ?? 0) <= weak && !ownNames.some((h) => h.includes(w))));
   // The fallback edition asks about every item it considers: each text is read once.
   const cache = new Map<string, Set<string>>();
   const telling = (text: string, ownNames: string[]) => {
@@ -151,9 +175,14 @@ export function storyMatcher(pool: SourceItem[]): (a: PrintedStory, b: PrintedSt
     const sameAccount = a.accounts.filter((h) => b.accounts.includes(h));
     for (const x of a.texts)
       for (const y of b.texts) {
+        // The same words exactly (2026-10-26: two Hacker News links both titled
+        // "Claude Duet" printed one under the other) — however few or common.
+        if (sameText(x, y)) return [...keyWords(x)];
         const wa = telling(x, sameAccount);
         const wb = telling(y, sameAccount);
-        if (sameStory(wa, wb)) return [...wa].filter((w) => wb.has(w));
+        if (!sameStory(wa, wb)) continue;
+        const shared = [...wa].filter((w) => wb.has(w));
+        if (shared.length >= 3 || shared.every(strong)) return shared;
       }
     return undefined;
   };

@@ -168,9 +168,9 @@ expect(saved.front.lead.image?.src === "https://img.test/lead.jpg" && p.front.le
   expect(q.page2.quickHits[0].text === "X2" && q.page3.quickHits.slice(0, 2).map((b) => b.text).join() === "N1,N2" && q.page4.moreThisWeek[0].text === "B2", "a page 2/3/4 story without a picture becomes a headline at the top of that page's list");
   expect(heads(q.front.stories) === "A,W0,W1,W2,W3,W4" && q.front.anchor === undefined, "the front page's cards: the anchor, then page 3's top pictured stories");
   expect(heads(q.front.feed) === "F1,W12,W13", `the feed (one pictured X post) is topped up from the bottom of page 3 when page 2 has none to spare (got ${heads(q.front.feed)})`);
-  expect(heads(q.page2.stories) === "X1,X3,W8,W9,W10,W11" && heads(q.page3.stories) === "W5,W6,W7", `page 2 is topped up from the bottom of page 3's list; page 3 keeps at least three, its best (got ${heads(q.page2.stories)} / ${heads(q.page3.stories)})`);
+  expect(heads(q.page2.stories) === "X1,X3,W8" && heads(q.page2.rail) === "W9,W10,W11" && heads(q.page3.stories) === "W5,W6,W7" && heads(q.page3.rail) === "", `page 2 is topped up from the bottom of page 3's list (its first row, then picture cards in the rail); page 3 keeps at least three, its best (got ${heads(q.page2.stories)} | ${heads(q.page2.rail)} / ${heads(q.page3.stories)})`);
   expect(q.page2.intro === "Posts from the accounts you follow, with pictured stories from the sites you read · last 24 hours", `page 2's intro says it's topped up with web stories (got "${q.page2.intro}")`);
-  const cards = [...q.front.feed, ...(q.front.stories ?? []), ...q.page2.stories, ...q.page3.stories, ...(q.page4.stories ?? [])];
+  const cards = [...q.front.feed, ...(q.front.stories ?? []), ...q.page2.stories, ...(q.page2.rail ?? []), ...q.page3.stories, ...(q.page3.rail ?? []), ...(q.page4.stories ?? [])];
   expect(cards.every((c) => c.image?.src) && notes.length > 0, "after arranging, every story card has a picture (and the log says what moved)");
   expect(asBrief(bare("Y", "The Verge · Jay Peters")).source === "The Verge", "a web story's headline is credited to its outlet, not the writer");
 

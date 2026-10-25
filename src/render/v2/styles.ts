@@ -246,10 +246,11 @@ body {
   font-size: 6pt; color: var(--ink-2);
 }
 /* The edition's links page: one QR per page, to that page's section. */
-.page-footer .links { display: flex; align-items: center; gap: 2mm; font-family: var(--sans); font-size: 5.6pt; letter-spacing: 0.03em; color: var(--muted); }
+.page-footer .links { display: flex; align-items: center; gap: 2mm; font-family: var(--sans); font-size: 6.4pt; line-height: 1.3; letter-spacing: 0.02em; color: var(--ink-2); }
 .page-footer .qr-links { width: 11mm; height: 11mm; }
 /* An item's number on the links page, e.g. [7]. */
-.ref { font-family: var(--sans); font-size: 5.6pt; letter-spacing: 0.02em; color: var(--accent); white-space: nowrap; }
+/* Bolder since 2026-10-25: readers didn't notice the numbers the footer refers to. */
+.ref { font-family: var(--sans); font-size: 6.2pt; font-weight: 700; letter-spacing: 0.02em; color: var(--accent); white-space: nowrap; }
 
 
 /* ---------- running head, quotes, back page ---------- */

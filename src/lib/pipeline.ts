@@ -2,7 +2,9 @@ import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { PDFDocument } from "pdf-lib";
 import type { CheckResult, FactCheckStats, Reader, SourceItem } from "../types/index.js";
-import type { Paper } from "../render/v2/types.js";
+import type { Paper, StoryBlock } from "../render/v2/types.js";
+import { sentenceSplit } from "../render/v2/cards.js";
+import { shortenSentences } from "../editorial/v2/shorten.js";
 import { ingestAll, sharedItems } from "../ingest/index.js";
 import { buildMockPaper } from "../editorial/paperMock.js";
 import type { LayoutEngine } from "../render/v2/render.js";
@@ -19,6 +21,7 @@ import { printedForName } from "./printedFor.js";
 import { linksPageHtml, numberPaper } from "../render/v2/links.js";
 import { feedbackPageUrl, linksSettings, linksSlug, writeLinksPage } from "./linksSite.js";
 import { notifyPaperReady } from "./notify.js";
+import { siteUrl } from "./mail.js";
 import { placeImages, resolveImages, withoutImageData, type PrintImage } from "./images.js";
 import { arrangeForPrint } from "./arrange.js";
 import { markCoverage, shortlist } from "./weekRank.js";
@@ -118,11 +121,32 @@ interface Rendered {
   critical?: string;
 }
 
-async function fitRenderCheck(engine: LayoutEngine, paper: Paper, pdfPath: string, itemsById: Map<string, SourceItem>, factCheck?: FactCheckStats): Promise<Rendered> {
+const FEEDBACK_TEXT = "Scan this code to tell us what you think: what you liked, what you didn't, what you'd add. It takes a minute.";
+
+/** Every story in a paper, wherever it prints. */
+export function allStories(p: Paper): StoryBlock[] {
+  return [
+    p.front.lead,
+    p.front.anchor,
+    ...(p.front.stories ?? []),
+    ...p.front.feed,
+    ...([p.page2, p.page3] as const).flatMap((s) => [s.lead, ...s.stories, ...(s.rail ?? [])]),
+    p.page4.deepDive,
+    ...(p.page4.stories ?? []),
+  ].filter((s): s is StoryBlock => Boolean(s));
+}
+
+/** Given a paper and how it fitted, a version with sentences rewritten to fit — or undefined to keep the fit. */
+type Shorten = (paper: Paper, fitted: FittedPaper) => Promise<Paper | undefined>;
+
+async function fitRenderCheck(engine: LayoutEngine, paper: Paper, pdfPath: string, itemsById: Map<string, SourceItem>, factCheck?: FactCheckStats, shorten?: Shorten): Promise<Rendered> {
   // "Curated from N sources": distinct publications and X accounts actually printed.
   const countSources = (p: Paper) =>
     new Set(printedUnits(p).flatMap((u) => u.sourceIds).map((id) => itemsById.get(id)).filter(Boolean).map((i) => (i!.source === "x" ? i!.author : i!.publication ?? i!.author))).size;
-  const fitted = await fitPaper(engine, paper, countSources);
+  let fitted = await fitPaper(engine, paper, countSources);
+  // A story whose first sentence was cut at a word: rewritten to fit, then fitted again (editorial/v2/shorten.ts).
+  const shorter = shorten ? await shorten(paper, fitted) : undefined;
+  if (shorter) fitted = await fitPaper(engine, shorter, countSources);
   await engine.pdf(fitted.html, pdfPath);
   const bytes = await readFile(pdfPath);
   const pageCount = (await PDFDocument.load(bytes)).getPageCount();
@@ -261,16 +285,60 @@ export async function runPipelineForReader(reader: Reader, options: PipelineOpti
     if (arranged.length) console.log(`  arranged: ${arranged.join(" · ")}`);
     if (links && slug) {
       p.front.masthead.linksUrl = `${links.baseUrl}/${slug}`;
-      // Feedback on this very paper: its links page carries the link (one QR per printed page).
+      // Feedback on this very paper: its own code in the feedback box (and a link at the top of the links page).
       const feedback = feedbackPageUrl(links, slug);
-      if (feedback) p.page4.feedback = { ...p.page4.feedback, url: feedback, text: "Scan this page's code, then tap “Tell us what you think”: what you liked, what you didn't, what you'd add." };
+      if (feedback) p.page4.feedback = { ...p.page4.feedback, url: feedback, text: FEEDBACK_TEXT };
       numberPaper(p);
+    } else if (options.sampleX) {
+      // A test edition prints the same codes and numbers as a real one (user,
+      // 2026-10-26: a test paper without them looked as if they'd been removed,
+      // with an empty feedback box), and is laid out exactly like one. Nothing
+      // is published for a test (its X posts are fictional), so its codes open
+      // the website's "this page doesn't exist".
+      const site = siteUrl();
+      if (site) {
+        const testSlug = linksSlug(date);
+        p.front.masthead.linksUrl = `${site}/l/${testSlug}`;
+        p.page4.feedback = { ...p.page4.feedback, url: `${site}/feedback/${testSlug}`, text: FEEDBACK_TEXT };
+        numberPaper(p);
+        console.log(`  test edition: codes printed as on a real paper (${site}); nothing published`);
+      }
     }
     return p;
   };
 
+  // AI papers only: a sentence the fit could only cut at a word is rewritten
+  // shorter by Haiku, checked in code, and the paper fitted again (user,
+  // 2026-10-25: no half-written text). A failure keeps the cut.
+  const shortenUsage: ApiCallUsage[] = [];
+  const shortenCuts: Shorten = async (p, f) => {
+    const cuts = (["front", "page2", "page3", "page4"] as const).flatMap((k) => f[k].actions).filter((a) => a.action === "cut-sentence" && a.keptWords !== undefined && a.headline);
+    if (!cuts.length) return undefined;
+    const copy = structuredClone(p);
+    const stories = allStories(copy);
+    const asks = cuts.flatMap((a) => {
+      const story = stories.find((s) => s.headline === a.headline);
+      const first = story?.paragraphs[0] ? sentenceSplit(story.paragraphs[0])[0] : undefined;
+      return story && first ? [{ story, request: { key: a.module, headline: a.headline!, sentence: first, maxWords: a.keptWords! } }] : [];
+    });
+    if (!asks.length) return undefined;
+    try {
+      const { shortened, rejected, usage } = await shortenSentences(asks.map((x) => x.request));
+      shortenUsage.push(usage);
+      for (const { story, request } of asks) {
+        const t = shortened.get(request.key);
+        if (t) story.paragraphs = [t];
+      }
+      console.log(`  shortened: ${shortened.size} of ${asks.length} sentence(s) too long for their box${rejected.length ? ` (kept the cut: ${rejected.map((x) => `${x.key} — ${x.why}`).join("; ")})` : ""}`);
+      return shortened.size ? copy : undefined;
+    } catch (err) {
+      console.warn(`  shortening unavailable (${String(err)}) — those sentences keep their cut`);
+      return undefined;
+    }
+  };
+
   const pdfPath = path.join(outDir, `${date}-${reader.readerCode}.pdf`);
-  let r = await timed("fit + PDF", () => fitRenderCheck(options.engine, withLinks(paper, picturesPlaced && !usedFallback), pdfPath, itemsById, factCheck));
+  let r = await timed("fit + PDF", () => fitRenderCheck(options.engine, withLinks(paper, picturesPlaced && !usedFallback), pdfPath, itemsById, factCheck, options.editorial && !usedFallback ? shortenCuts : undefined));
   if (r.critical && !usedFallback) {
     console.warn(`pipeline(${reader.readerCode}): paper failed a critical check (${r.critical}) — rebuilding as the fallback edition`);
     usedFallback = true;
@@ -325,6 +393,7 @@ export async function runPipelineForReader(reader: Reader, options: PipelineOpti
     factCheckAuditPath = path.join(outDir, `${date}-${reader.readerCode}-factcheck-audit.json`);
     await writeFile(factCheckAuditPath, JSON.stringify(factCheckAudit, null, 2), "utf-8");
   }
+  if (shortenUsage.length) apiUsage = [...(apiUsage ?? []), ...shortenUsage];
   let usage: UsageSummary | undefined;
   let usagePath: string | undefined;
   if (apiUsage) {

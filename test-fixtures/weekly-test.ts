@@ -63,6 +63,19 @@ expect(kept.length === 40 && kept[0].id === "star" && !kept.some((k) => k.id ===
   expect(!sameStoryAs(piece("MIT Technology Review on AI liability", mitPieces[0]), piece("MIT Technology Review tests a robot vacuum", mitPieces[1])), "an outlet's name doesn't make two of its pieces one story");
 }
 
+// --- A week-sized pool (2026-10-25, R002: 1,733 items, "Tesla" in 27 and "SpaceX" in 35 — over the
+// old 1.5% limit, so the Tesla–SpaceX merger printed twice). Moderately common words count when three are shared. ---
+{
+  const filler = Array.from({ length: 370 }, (_, n) => web(`wf${n}`, "Filler Daily", `Unrelated item ${n} about something else entirely`));
+  const muskWeek = Array.from({ length: 10 }, (_, n) => web(`m${n}`, `Outlet ${n}`, `Tesla SpaceX week note ${n}`));
+  const indiaWeek = Array.from({ length: 10 }, (_, n) => web(`i${n}`, `Desk ${n}`, `Indian startups weekly ${n}`));
+  const sameStoryAs = storyMatcher([...filler, ...muskWeek, ...indiaWeek]);
+  const piece = (printed: string) => printedStory(printed, []);
+  expect(sameStoryAs(piece("Tesla and SpaceX discussing a merger"), piece("Tesla–SpaceX: Musk calls a merger a good idea"))?.length === 3, "a big week-long story is caught when three telling words are shared (tesla, spacex, merger), even though two of them are in 10 of 390 items");
+  expect(!sameStoryAs(piece("$10.9b raised by Indian startups to Oct 15"), piece("$133.9M across 15 Indian startups")), "two different funding stories don't join on two moderately common words (indian, startups)");
+  expect(Boolean(sameStoryAs(piece("Claude Duet"), piece("Claude  duet"))), "the same words exactly are one story, however few (2026-10-26: two Hacker News links titled \"Claude Duet\")");
+}
+
 // --- Adverts are never printed (2026-10-03) ---
 {
   const { isSponsored } = await import("../src/lib/text.js");

@@ -117,9 +117,13 @@ function assemble(d: Draft, byId: Map<string, SourceItem>, reader: Reader, opts:
 // web", so never an X post; never an advert, a job thread or a deals post
 // either (the first test, 2026-10-03, added "Ask HN: Who is hiring?"). The fit
 // step trims each list from the end when it overflows.
-const PAGE3_QUICK_HITS_MAX = 20;
+// Since 2026-10-25 (user: page 3's one-liners were bare headlines with nothing
+// for this reader — celebrity news, French riots), only items chosen for this
+// reader are used, and the lists stop at 10 and 8: pages 2-3 now have picture
+// cards in their rails, so the lists need far less room.
+const PAGE3_QUICK_HITS_MAX = 10;
 const NOT_NEWS = /^(ask|tell) hn\b|who is hiring|who wants to be hired|^roundtables?:|promo codes?|coupons?|\b\d+% off\b|\bdeals? (of|on|for)\b|buying guide|best .{0,40} deals/i;
-const MORE_THIS_WEEK_MAX = 16;
+const MORE_THIS_WEEK_MAX = 8;
 const STOP = new Set(["that", "this", "with", "from", "have", "will", "their", "about", "after", "into", "your", "what", "when", "they", "says", "said", "more", "than", "over", "just", "been", "were", "which"]);
 const keyWords = (s: string) => new Set((s.toLowerCase().match(/[\p{L}\p{N}$]+/gu) ?? []).filter((w) => w.length >= 4 && !STOP.has(w)));
 export function topUpHeadlines(p: Paper, pool: SourceItem[], byId: Map<string, SourceItem>): { page3: number; page4: number } {
@@ -250,7 +254,7 @@ export async function buildAIPaper(reader: Reader, items: SourceItem[], opts: Ed
     const second = applyGuards(checked.draft, byId, { xPage, pool: items }, usage);
 
     const paper = assemble(second.draft, byId, reader, { ...opts, xPage });
-    const toppedUp = topUpHeadlines(paper, [...selected, ...candidates.filter((i) => !byId.has(i.id))], new Map(items.map((i) => [i.id, i])));
+    const toppedUp = topUpHeadlines(paper, selected, new Map(items.map((i) => [i.id, i])));
     if (toppedUp.page3 || toppedUp.page4) console.log(`  unused headlines added (the fit keeps what fits): page 3 quick hits ${toppedUp.page3}, more this week ${toppedUp.page4}`);
 
     // The picture desk (user decision, 2026-10-01): best relevant picture per

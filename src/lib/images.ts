@@ -228,7 +228,7 @@ export async function resolveImages(items: SourceItem[], engine: LayoutEngine): 
 
 /** Every story block in the paper that can carry a picture. */
 function storyBlocks(p: Paper): StoryBlock[] {
-  return [p.front.lead, ...p.front.feed, ...(p.front.anchor ? [p.front.anchor] : []), ...(p.front.stories ?? []), p.page2.lead, ...p.page2.stories, p.page3.lead, ...p.page3.stories, p.page4.deepDive, ...(p.page4.stories ?? [])];
+  return [p.front.lead, ...p.front.feed, ...(p.front.anchor ? [p.front.anchor] : []), ...(p.front.stories ?? []), p.page2.lead, ...p.page2.stories, ...(p.page2.rail ?? []), p.page3.lead, ...p.page3.stories, ...(p.page3.rail ?? []), p.page4.deepDive, ...(p.page4.stories ?? [])];
 }
 
 // Where pictures go. User decisions, 2026-10-01: first "about 15-18 per
@@ -278,8 +278,8 @@ export function picturesPerPage(p: Paper): number[] {
   const n = (list: (StoryBlock | undefined)[]) => list.filter((s) => s?.image?.src).length;
   return [
     n([p.front.lead, ...p.front.feed, p.front.anchor, ...(p.front.stories ?? [])]),
-    n([p.page2.lead, ...p.page2.stories]),
-    n([p.page3.lead, ...p.page3.stories]),
+    n([p.page2.lead, ...p.page2.stories, ...(p.page2.rail ?? [])]),
+    n([p.page3.lead, ...p.page3.stories, ...(p.page3.rail ?? [])]),
     n([p.page4.deepDive, ...(p.page4.stories ?? [])]),
   ];
 }

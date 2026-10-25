@@ -20,11 +20,13 @@ export async function qrSvg(url: string): Promise<string> {
   return QRCode.toString(url, { type: "svg", margin: 0, errorCorrectionLevel: "M" });
 }
 
-/** Page footer; with a links page, the page's only QR code — the same on
- *  every page, opening the one page that lists every link in the edition. */
+/** Page footer; with a links page, a QR code opening that page's section of
+ *  it (#p1-#p4), where each item is listed under the number printed after its
+ *  source line (user, 2026-10-25: every page's code used to open the top of
+ *  the list, and "find the page and the item's [number]" wasn't understood). */
 export async function pageFooter(left: string, pageNo: number, linksUrl?: string): Promise<string> {
   const links = linksUrl
-    ? `<span class="links"><span class="qr qr-links">${await qrSvg(linksUrl)}</span><span>Every link in this edition — scan, then find the page and the item's [number]</span></span>`
+    ? `<span class="links"><span class="qr qr-links">${await qrSvg(`${linksUrl}#p${pageNo}`)}</span><span>Read more: scan for the full stories on this page.<br />Each one is listed by its number, like <span class="ref">[3]</span>.</span></span>`
     : "";
   return `<footer class="page-footer"><span>${escapeHtml(left)}</span>${links}<span>Page ${pageNo}</span></footer>`;
 }

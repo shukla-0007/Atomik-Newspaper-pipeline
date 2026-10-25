@@ -2,7 +2,7 @@ import type { CheckResult, FactCheckStats, SourceItem } from "../types/index.js"
 import { pictureCoverage, PICTURE_COVERAGE_TARGET } from "../lib/images.js";
 import type { Paper } from "../render/v2/types.js";
 import { SENSITIVE_PATTERNS } from "../lib/text.js";
-import { printedStory, storyMatcher } from "../lib/weekRank.js";
+import { itemStories, printedStory, storyMatcher } from "../lib/weekRank.js";
 
 // Per-paper automated checks for the Atomik News layout (the brief's
 // "Quality and evals": automated checks act as the editor, since nobody can
@@ -54,6 +54,7 @@ export function printedUnits(p: Paper): Unit[] {
   for (const [key, page] of [["page2", p.page2], ["page3", p.page3]] as const) {
     story(`${key}.lead`, page.lead);
     page.stories.forEach((s, i) => story(`${key}.stories[${i}]`, s));
+    page.rail?.forEach((s, i) => story(`${key}.rail[${i}]`, s));
     if (page.quote) units.push({ path: `${key}.quote`, text: page.quote.quote, sourceIds: page.quote.sourceIds ?? [], verbatim: true });
     briefs(`${key}.quickHits`, page.quickHits);
   }
@@ -133,9 +134,12 @@ export function runPaperChecks(p: Paper, render: RenderFacts, itemsById: Map<str
   const pieces = units
     .filter((u) => !u.verbatim && !/^(front\.(stats|wire|shortVersion)|page4\.(deepDive|funFact))/.test(u.path))
     .map((u) => ({ path: u.path, story: printedStory(u.headline ?? u.text, u.sourceIds.map((id) => itemsById.get(id))) }));
+  // The deep dive brings related items together, but a smaller piece retelling one of its items' stories is a repeat.
+  const deepDive = itemStories((p.page4.deepDive.sourceIds ?? []).map((id) => itemsById.get(id)));
   const retold = pieces.flatMap((piece, j) => {
     const first = pieces.slice(0, j).find((q) => sameStoryAs(q.story, piece.story));
-    return first ? [`${piece.path} retells ${first.path}`] : [];
+    if (first) return [`${piece.path} retells ${first.path}`];
+    return deepDive.some((d) => sameStoryAs(d, piece.story)) ? [`${piece.path} retells page4.deepDive`] : [];
   });
   results.push({ name: "one-story-once", passed: retold.length === 0, detail: retold.length ? retold.join("; ") : undefined });
 

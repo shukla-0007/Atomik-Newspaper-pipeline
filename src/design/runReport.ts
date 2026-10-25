@@ -65,6 +65,7 @@ function unitsOf(p: Paper): Unit[] {
   for (const [n, sp] of [[2, p.page2], [3, p.page3]] as const) {
     story(`Page ${n} · lead`, sp.lead);
     sp.stories.forEach((s, i) => story(`Page ${n} · card ${i + 1}`, s));
+    (sp.rail ?? []).forEach((s, i) => story(`Page ${n} · rail card ${i + 1}`, s));
     if (sp.quote) out.push({ where: `Page ${n} · pull quote`, kind: "quote", headline: sp.quote.quote, sourceIds: sp.quote.sourceIds ?? [] });
     briefs(`Page ${n} · quick hits`, sp.quickHits);
   }

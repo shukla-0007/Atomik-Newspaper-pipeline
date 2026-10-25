@@ -125,7 +125,11 @@ export interface SectionPage {
   label: string; // running-head section name, e.g. "From your X feed"
   intro?: string; // one line under the running head, e.g. "Posts from the accounts you follow · last 24 hours"
   lead: StoryBlock;
-  stories: StoryBlock[]; // ranked pool
+  stories: StoryBlock[]; // ranked pool: the main column's card rows
+  // Picture cards at the top of the rail, like page 1's "This week in your
+  // feed" (user, 2026-10-25: these rails were only one-line headlines and
+  // half X posts). Filled by arrangeForPrint (lib/arrange.ts), never by the writer.
+  rail?: StoryBlock[];
   quote?: PullQuote;
   quickHits: BriefItem[]; // ranked pool
 }

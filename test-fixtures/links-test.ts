@@ -5,7 +5,7 @@ import type { SourceItem } from "../src/types/index.js";
 import type { Paper, StoryBlock } from "../src/render/v2/types.js";
 import { isNumbered, linksPageHtml, numberPaper } from "../src/render/v2/links.js";
 import { deployFailure, deployLinksSite, feedbackPageUrl, linksSettings, linksSlug } from "../src/lib/linksSite.js";
-import { frontPageHtml } from "../src/render/v2/front.js";
+import { frontPageHtml, qrSvg } from "../src/render/v2/front.js";
 import { backPageHtml, sectionPageHtml } from "../src/render/v2/inside.js";
 
 let failures = 0;
@@ -78,8 +78,13 @@ const on = withSources();
 on.front.masthead.linksUrl = "https://atomik-newspaper-links-deploy.pages.dev/2026-09-30-abc";
 numberPaper(on);
 const onPages = await renderAll(on);
-expect(onPages.every((h) => svgs(h).length === 1) && new Set(onPages.map((h) => svgs(h)[0])).size === 1, "links page on: exactly one QR code on each page, the same one on all four");
-expect(!onPages[0].includes("#p1") && linksPageHtml(on, byId).includes('href="https://example.com/feedback"'), "the QR has no page anchor (it opens the whole links page); the feedback link moves onto the links page");
+// Since 2026-10-25 (user): each page's code opens that page's section of the links page, and the feedback box has its own code.
+const footerQrs = onPages.map((h) => svgs(h.slice(h.indexOf('class="page-footer"')))[0]);
+const expectedQrs = await Promise.all([1, 2, 3, 4].map((n) => qrSvg(`${on.front.masthead.linksUrl}#p${n}`)));
+expect(onPages.slice(0, 3).every((h) => svgs(h).length === 1) && svgs(onPages[3]).length === 2, "links page on: one QR code on pages 1-3; page 4 also has the feedback box's");
+expect(footerQrs.every((q, i) => q === expectedQrs[i].match(/<svg[\s\S]*?<\/svg>/)?.[0]), "each page's footer code opens its own section of the links page (#p1-#p4)");
+expect(svgs(onPages[3]).includes((await qrSvg("https://example.com/feedback")).match(/<svg[\s\S]*?<\/svg>/)![0]), "the feedback box's code opens the paper's feedback page directly");
+expect(onPages.every((h) => h.includes("Read more: scan for the full stories on this page.")) && linksPageHtml(on, byId).includes('href="https://example.com/feedback"'), "the footer says the code is for reading more, and what the numbers mean; the links page keeps the feedback link too");
 const offPages = await renderAll(withSources());
 expect(svgs(offPages[0]).length === 0 && svgs(offPages[3]).length === 1 && !offPages[0].includes("qr-links"), "links page off (test runs): no footer QR, and only the feedback QR (picture cards carry no per-story QR codes)");
 

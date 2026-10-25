@@ -38,10 +38,11 @@ export interface TrimResult {
 //   1. while a column overflows, its optional blocks go, last first (card
 //      boxes have fixed maximum sizes, so this doesn't depend on step 2);
 //   2. each text block loses whole sentences from the end until it fits — at
-//      least one stays; if that one alone is too long it's cut at a word, "…".
-//      When a removed sentence leaves a gap, its opening clauses come back up
-//      to a comma, semicolon, colon or dash, with "…" (at least 6 words;
-//      never mid-clause, which could change what it says);
+//      least one stays; if that one alone is too long it's cut at a word, "…"
+//      (the AI paper then rewrites that sentence shorter: editorial/v2/shorten.ts).
+//      A story always ends on a whole sentence otherwise (user, 2026-10-25:
+//      text ending in "…" mid-sentence read as half-written; the opening
+//      clauses of a removed sentence used to come back with "…");
 //   3. each list loses items from the bottom until it fits; a continued list
 //      first skips the items its first part shows.
 const TRIM_SCRIPT = `(() => {
@@ -60,37 +61,15 @@ const TRIM_SCRIPT = `(() => {
   for (const el of document.querySelectorAll("[data-trim]")) {
     let spans = el.querySelectorAll(".s");
     const total = spans.length;
-    let removed = null;
     while (over(el) && spans.length > 1) {
       const last = spans[spans.length - 1];
       const p = last.parentElement;
-      removed = { text: last.textContent.trim(), p, pGone: false };
       last.remove();
-      if (!p.querySelector(".s")) { p.remove(); removed.pGone = true; }
+      if (!p.querySelector(".s")) p.remove();
       spans = el.querySelectorAll(".s");
     }
     let words;
-    if (removed && !over(el)) {
-      const cuts = [];
-      const re = /[,;:\u2014\u2013](?=\\s)|\\s[-\u2014\u2013]\\s/g;
-      let m;
-      while ((m = re.exec(removed.text))) cuts.push(m.index);
-      const host = removed.pGone ? el.appendChild(removed.p) : removed.p;
-      for (const at of cuts.reverse()) {
-        const prefix = removed.text.slice(0, at).trim();
-        const n = prefix.split(/\\s+/).length;
-        if (n < 6) break;
-        const span = document.createElement("span");
-        span.className = "s";
-        span.textContent = prefix + "\u2026 ";
-        host.appendChild(span);
-        if (!over(el)) { words = n; break; }
-        span.remove();
-      }
-      if (words === undefined && removed.pGone) host.remove();
-      spans = el.querySelectorAll(".s");
-    }
-    if (words === undefined && over(el) && spans.length === 1) {
+    if (over(el) && spans.length === 1) {
       const w = spans[0].textContent.trim().split(/\\s+/);
       while (over(el) && w.length > 4) {
         w.pop();

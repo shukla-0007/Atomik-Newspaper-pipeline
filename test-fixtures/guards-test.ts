@@ -395,14 +395,14 @@ expect(refusalCalls === 1, "retry: a refusal or other error is not retried");
       page3: { label: "", lead: { headline: "L3", paragraphs: [] }, stories: [], quickHits: Array.from({ length: page3Hits }, (_, n) => ({ lead: "", text: `Hit ${n}`, sourceIds: [`h${n}`] })) },
       page4: { deepDive: { headline: "Deep", paragraphs: [] }, worthWatching: [], stories: [], moreThisWeek: [], feedback: { headline: "", text: "" }, colophon: "" },
     }) as unknown as Paper;
-  const short = blank(17);
+  const short = blank(7); // the list stops at 10 (2026-10-25; it was 20)
   const added = topUpHeadlines(short, pool, byIdTop);
   const ids = (list: { sourceIds?: string[] }[]) => list.map((b) => b.sourceIds![0]).filter((id) => !id.startsWith("h")).join();
-  expect(added.page3 === 3 && ids(short.page3.quickHits) === "ok1,ok2,ok3" && added.page4 === 0, `page 3's quick hits are topped up first, to 20 — not a headline already printed, not the same story from another outlet, not a VC Wire company, not an X post, not a stub, not a job thread, not an advert (added ${ids(short.page3.quickHits)})`);
-  const full = blank(20);
+  expect(added.page3 === 3 && ids(short.page3.quickHits) === "ok1,ok2,ok3" && added.page4 === 0, `page 3's quick hits are topped up first, to 10 — not a headline already printed, not the same story from another outlet, not a VC Wire company, not an X post, not a stub, not a job thread, not an advert (added ${ids(short.page3.quickHits)})`);
+  const full = blank(10);
   const more = topUpHeadlines(full, pool, byIdTop);
   expect(more.page3 === 0 && ids(full.page4.moreThisWeek) === "ok1,ok2,ok3", "a full page 3 leaves the unused headlines to page 4's More this week");
-  expect(short.page3.quickHits[17].text === "Tinder adds group hangouts as an alternative to one-on-one dates" && short.page3.quickHits[17].lead === "", "the headline is printed word for word (nothing written, nothing to fact-check)");
+  expect(short.page3.quickHits[7].text === "Tinder adds group hangouts as an alternative to one-on-one dates" && short.page3.quickHits[7].lead === "", "the headline is printed word for word (nothing written, nothing to fact-check)");
 }
 
 console.log(failures ? `\n${failures} guard test(s) FAILED` : "\nall guard tests passed");

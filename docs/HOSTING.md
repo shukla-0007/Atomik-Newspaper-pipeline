@@ -106,7 +106,15 @@ link that works for five minutes; the bucket itself is never public.
    **Confirm signup**, set the subject to "Your Atomik News sign-in code" and
    the body to `supabase/templates/code.html`. It shows `{{ .Token }}`, the
    6-digit code the website asks for.
-3. **Authentication → URL configuration**: Site URL = your website's address.
+3. **Authentication → Sign In / Providers → Email**: set **Email OTP Length**
+   to **6**. The website accepts exactly six digits, and newer Supabase
+   projects send 8 by default (found on 2026-10-25).
+4. **Authentication → URL configuration**: Site URL = your website's address.
+5. **If sending fails** ("Error sending confirmation email"), the reason is in
+   Logs & Analytics → Auth. `535 Username and Password not accepted` means the
+   SMTP Username or Password doesn't match: the username must be the Gmail
+   account that made the app password, and the password goes in without spaces
+   (watch for the browser filling the form in).
 
 ## Step 4 — The pipeline on Google Cloud
 

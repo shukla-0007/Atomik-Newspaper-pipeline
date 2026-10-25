@@ -16,6 +16,8 @@ import { stripEmoji } from "./text.js";
 //                            last first (second rows of cards, rail cards after the first)
 //   story text            -> whole sentences from the end, until it fits its box;
 //                            if one sentence alone is too long, it's cut at a word, "…"
+//                            (an AI paper then has that sentence rewritten shorter and
+//                            is fitted again: lib/pipeline.ts, editorial/v2/shorten.ts)
 //   lists                 -> one-line headlines from the bottom; a list continued in
 //                            the main column takes the room left there
 //   headlines, pictures, pull quotes -> never touched; pictures keep their size
@@ -30,6 +32,10 @@ export interface FitAction {
   module: string;
   action: "drop-item" | "trim-sentence" | "cut-sentence";
   detail: string;
+  // A story whose only sentence left was cut at a word: its headline, and how
+  // many words of that sentence fitted (the AI paper rewrites it that short).
+  headline?: string;
+  keptWords?: number;
 }
 
 export interface PageFitOutcome<T> {
@@ -95,7 +101,8 @@ function applyTrim(page: Container, prefix: string, r: TrimResult, layout: { spl
     if (!story) continue;
     const removed = keepSentences(story, t.sentences, t.words);
     a.wordsRemoved += removed;
-    a.actions.push({ module: key, action: t.words === undefined ? "trim-sentence" : "cut-sentence", detail: `${story.headline}: ${t.total - t.sentences} sentence(s), ${removed} words` });
+    const detail = `${story.headline}: ${t.total - t.sentences} sentence(s), ${removed} words`;
+    a.actions.push(t.words === undefined ? { module: key, action: "trim-sentence", detail } : { module: key, action: "cut-sentence", detail, headline: story.headline, keptWords: t.words });
   }
   // Dropped cards, highest index first so the others keep their places.
   const dropped = r.dropped.filter(mine).map((k) => k.slice(prefix.length + 1).split(".")).sort((x, y) => Number(y[1]) - Number(x[1]));
@@ -140,16 +147,57 @@ async function fitPage<T extends Container>(engine: LayoutEngine, source: T, pre
   return { page, layout, ...total, unresolved: final.filter(isOverflowing), final };
 }
 
+// A card that didn't fit — a second row in the main column, or a rail card —
+// while the foot of the main column is empty (R002, 2026-10-25: 55 mm on
+// page 2, 43 mm on page 3). With at least this much room, the page is fitted
+// again with the best-ranked dropped story as one flat card under the first
+// row (a one-card row lays its picture beside the text), and kept if it fits.
+const FLAT_CARD_MIN_MM = 30;
+
+async function withFlatCard(
+  engine: LayoutEngine,
+  o: PageFitOutcome<Container>,
+  source: Container & { stories?: StoryBlock[]; rail?: StoryBlock[] },
+  prefix: string,
+  render: (page: Container, layout: InsideLayout) => Promise<string>,
+  initial: InsideLayout = {}
+): Promise<PageFitOutcome<Container>> {
+  const stories = source.stories ?? [];
+  const rail = source.rail ?? [];
+  const spare = o.final.find((m) => m.module === "main")?.spareMm ?? 0;
+  const gone = (x: PageFitOutcome<Container>, field: string) => new Set(x.actions.filter((a) => a.action === "drop-item" && a.module === `${prefix}.${field}`).map((a) => a.detail));
+  const railGone = gone(o, "rail");
+  const rowGone = gone(o, "stories");
+  // Rail cards rank above the second row (lib/arrange.ts railSplit).
+  const pick = rail.find((s) => railGone.has(s.headline)) ?? stories.slice(3).find((s) => rowGone.has(s.headline));
+  if (!pick || spare < FLAT_CARD_MIN_MM) return o;
+  const variant = { ...source, stories: [...stories.slice(0, 3), pick], ...(source.rail ? { rail: rail.filter((s) => s !== pick) } : {}) };
+  const flat = await fitPage(engine, variant, prefix, render, initial);
+  if (gone(flat, "stories").has(pick.headline) || flat.unresolved.length) return o;
+  // The second row's stories aren't in the variant: recorded as dropped, as they were.
+  for (const s of stories.slice(3).filter((s) => s !== pick)) {
+    flat.actions.push({ module: `${prefix}.stories`, action: "drop-item", detail: s.headline });
+    flat.itemsDropped++;
+    flat.wordsRemoved += words([s.headline, ...s.paragraphs].join(" "));
+  }
+  return flat;
+}
+
 export async function fitFrontPage(engine: LayoutEngine, source: FrontPage): Promise<{ chosen: FitOutcome; considered: FitOutcome[] }> {
   // Not printed in the card layout: cleared so nothing unprinted is counted as printed.
   const page: FrontPage = { ...source, stats: [], shortVersion: undefined, adSlot: undefined, anchor: undefined };
-  const o = await fitPage(engine, page as unknown as Container, "front", (p, l) => frontPageHtml(p as unknown as FrontPage, l), { railList: source.wire.length ? "wire" : "inBrief" });
+  const render = (p: Container, l: InsideLayout) => frontPageHtml(p as unknown as FrontPage, l);
+  const initial = { railList: source.wire.length ? ("wire" as const) : ("inBrief" as const) };
+  const first = await fitPage(engine, page as unknown as Container, "front", render, initial);
+  const o = await withFlatCard(engine, first, page as unknown as Container, "front", render, initial);
   const chosen: FitOutcome = { ...o, page: o.page as unknown as FrontPage, variant: source.variant };
   return { chosen, considered: [chosen] };
 }
 
 export async function fitSectionPage(engine: LayoutEngine, front: FrontPage, source: SectionPage, pageNo: number): Promise<PageFitOutcome<SectionPage>> {
-  const o = await fitPage(engine, source as unknown as Container, `page${pageNo}`, (p, l) => sectionPageHtml(front, p as unknown as SectionPage, pageNo, l));
+  const render = (p: Container, l: InsideLayout) => sectionPageHtml(front, p as unknown as SectionPage, pageNo, l);
+  const first = await fitPage(engine, source as unknown as Container, `page${pageNo}`, render);
+  const o = await withFlatCard(engine, first, source as unknown as Container, `page${pageNo}`, render);
   return o as unknown as PageFitOutcome<SectionPage>;
 }
 

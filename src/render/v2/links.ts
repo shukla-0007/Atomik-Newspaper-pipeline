@@ -24,8 +24,8 @@ function pageUnits(p: Paper): { page: number; units: { unit: Numbered; title: st
   const b = p.page4;
   return [
     { page: 1, units: [...stats(f.stats), ...story(f.lead), ...story(f.anchor), ...stories(f.stories), ...briefs(f.inBrief), ...stories(f.feed), ...wire(f.wire)] },
-    { page: 2, units: [...story(p.page2.lead), ...stories(p.page2.stories), ...briefs(p.page2.quickHits)] },
-    { page: 3, units: [...story(p.page3.lead), ...stories(p.page3.stories), ...briefs(p.page3.quickHits)] },
+    { page: 2, units: [...story(p.page2.lead), ...stories(p.page2.stories), ...stories(p.page2.rail), ...briefs(p.page2.quickHits)] },
+    { page: 3, units: [...story(p.page3.lead), ...stories(p.page3.stories), ...stories(p.page3.rail), ...briefs(p.page3.quickHits)] },
     {
       page: 4,
       units: [
@@ -71,10 +71,16 @@ export function linksPageHtml(p: Paper, itemsById: Map<string, SourceItem>): str
   const entry = (e: Entry) => {
     const sources = e.sourceIds.map((id) => itemsById.get(id)).filter((i): i is SourceItem => Boolean(i));
     // Several sources (the deep dive, a multi-source front lead): one per line,
-    // with the article's own title, so two pieces from one outlet can be told apart.
+    // with the article's own title — or an X post's opening words — so two
+    // pieces from one outlet or account can be told apart (R002, 2026-10-25:
+    // the front lead's two posts were both listed as "@Rahul_J_Mathur").
+    const opening = (t: string) => {
+      const w = t.replace(/\s+/g, " ").trim().split(" ");
+      return w.length > 12 ? `${w.slice(0, 12).join(" ")}…` : w.join(" ");
+    };
     const label = (i: SourceItem) => {
       const outlet = outletOf(i) || i.url;
-      const title = sources.length > 1 ? i.title?.trim() : undefined;
+      const title = sources.length > 1 ? i.title?.trim() || (i.source === "x" && i.text.trim() ? `“${opening(i.text)}”` : undefined) : undefined;
       return title ? `${outlet} — ${title.length > 90 ? `${title.slice(0, 88).trimEnd()}…` : title}` : outlet;
     };
     const links = sources.map((i) => `<a href="${escapeHtml(i.url)}" rel="noopener">${escapeHtml(label(i))}</a>`).join(sources.length > 1 ? "<br>" : "");

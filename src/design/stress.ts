@@ -7,6 +7,7 @@ import { fitPaper } from "../render/v2/fit.js";
 import { foreignFonts } from "../render/v2/pdfFonts.js";
 import { prose, stripEmoji } from "../render/v2/text.js";
 import { arrangeForPrint } from "../lib/arrange.js";
+import { sentenceSplit } from "../render/v2/cards.js";
 
 // Stress test for the picture-card layout + fit step (2026-10-01): whole
 // papers with deliberately awkward content, through the same path as a real
@@ -20,7 +21,9 @@ import { arrangeForPrint } from "../lib/arrange.js";
 //   1. the print PDF is exactly four pages
 //   2. headlines are untouched
 //   3. every story's kept text is a leading run of the original — whole
-//      sentences, the last possibly cut at a clause or word and marked "…";
+//      sentences; only a story left with its FIRST sentence alone may have
+//      that sentence cut at a word and marked "…" (2026-10-25: no more
+//      half-sentences after whole ones);
 //      nothing reworded, reordered or invented
 //   4. every list keeps its original order, only the lowest-ranked tail dropped
 //   5. stories keep their order (a dropped card row removes whole stories)
@@ -148,7 +151,7 @@ const scenarios: Scenario[] = [
     return { name: "uncovered-script-guard", paper: p, expectForeignFonts: true };
   })(),
   (() => {
-    // One sentence far too long for a card: cut at a clause or word, never overflowing.
+    // One sentence far too long for a card: cut at a word, never overflowing.
     const p = basePaper();
     p.page3.stories[0].paragraphs = [Array.from({ length: 12 }, (_, i) => `clause number ${i} keeps the one sentence going without a full stop`).join(", ") + "."];
     return { name: "one-giant-sentence", paper: p };
@@ -156,11 +159,11 @@ const scenarios: Scenario[] = [
 ];
 
 const norm = (s: string) => stripEmoji(s).replace(/\s+/g, " ").trim();
-/** Whole leading sentences, the last perhaps cut at a clause or word with "…". */
+/** Whole leading sentences — or the first sentence alone, cut at a word with "…". */
 function isLeadingText(original: string[], fitted: string[]): boolean {
   const o = norm(original.join(" ")), f = norm(fitted.join(" "));
   if (!f) return true;
-  if (f.endsWith("…")) return o.startsWith(f.slice(0, -1).replace(/[,;:—–-]+$/, "").trim());
+  if (f.endsWith("…")) return norm(sentenceSplit(o)[0] ?? "").startsWith(f.slice(0, -1).replace(/[,;:—–-]+$/, "").trim());
   return o.startsWith(f) && (f.length === o.length || /[.!?"”’)]$/.test(f));
 }
 function isPrefixList<T>(original: T[], fitted: T[], key: (x: T) => string): boolean {
@@ -175,14 +178,18 @@ function isInOrderSubset<T>(original: T[], fitted: T[], key: (x: T) => string): 
   }
   return true;
 }
+// A page's cards in rank order (lib/arrange.ts railSplit): the first row, the
+// rail cards, then the rest of the main column — where the fit step may move a
+// rail card that didn't fit, as a flat card (fit.ts withFlatCard).
+const ranked = (sp: Paper["page2"]): StoryBlock[] => [...sp.stories.slice(0, 3), ...(sp.rail ?? []), ...sp.stories.slice(3)];
 const storiesOf = (p: Paper): [string, StoryBlock[]][] => [
   ["front.lead", [p.front.lead]],
   ["front.stories", p.front.stories ?? []],
   ["front.feed", p.front.feed],
   ["page2.lead", [p.page2.lead]],
-  ["page2.stories", p.page2.stories],
+  ["page2.stories+rail", ranked(p.page2)],
   ["page3.lead", [p.page3.lead]],
-  ["page3.stories", p.page3.stories],
+  ["page3.stories+rail", ranked(p.page3)],
   ["page4.deepDive", [p.page4.deepDive]],
   ["page4.stories", p.page4.stories ?? []],
 ];
@@ -234,7 +241,7 @@ try {
         if (!o) errors.push(`${where}: "${s.headline.slice(0, 40)}" — headline changed or story invented`);
         else if (!isLeadingText(o.paragraphs, s.paragraphs)) errors.push(`${where}: "${s.headline.slice(0, 40)}" — kept text is not a leading run of the original`);
       }
-      if (/stories|feed/.test(where) && list.some((s) => !s.image?.src)) errors.push(`${where}: a story card without a picture`);
+      if (/stories|feed|rail/.test(where) && list.some((s) => !s.image?.src)) errors.push(`${where}: a story card without a picture`);
     }
     for (const [i, [where, list]] of storiesOf(after).entries()) {
       if (!isInOrderSubset(storiesOf(before)[i][1], list, (x) => x.headline)) errors.push(`${where}: story order changed`);
@@ -244,7 +251,7 @@ try {
     }
     if (before.page2.quote && after.page2.quote && after.page2.quote.quote !== before.page2.quote.quote) errors.push("pull quote altered");
     for (const [k, n] of Object.entries(sc.expectCards ?? {})) {
-      const got = k === "front" ? (after.front.stories ?? []).length : after[k as "page2" | "page3"].stories.length;
+      const got = k === "front" ? (after.front.stories ?? []).length : after[k as "page2" | "page3"].stories.length + (after[k as "page2" | "page3"].rail ?? []).length;
       if (got < n) errors.push(`${k}: ${got} story cards printed, expected at least ${n}`);
     }
 
