@@ -19,6 +19,14 @@ import { engagementScore, shortlist, signalsFor } from "../../lib/weekRank.js";
 
 export const MAX_ITEMS_FOR_WRITER = 90;
 
+// At least this many of them are web articles (2026-10-26): R002's second paid
+// run had Haiku fill nearly all 50 open places with more X posts (the reader's
+// interests are Indian startups, which the global feeds rarely cover), so the
+// writer had a handful of articles and page 3 printed a lead and nothing else
+// (6 web articles in the paper, against 31 the run before). Pages 1, 3 and 4
+// need ~35-40.
+export const WEB_MIN = 40;
+
 // The reader's own X posts are always kept (user decision, 2026-10-01): on
 // the eighteenth run Haiku kept fewer than 4 of 27 substantial posts, so page
 // 2 became web stories on a healthy X night. Every X post of this many words
@@ -46,7 +54,7 @@ export function splitForSelect(candidates: SourceItem[]): { kept: SourceItem[]; 
 
 /** The writer's list: the kept X posts, then Haiku's ranking (unknown and repeated
  *  ids dropped), topped up from the pool in order if Haiku returned too few. */
-export function mergeSelection(kept: SourceItem[], toRank: SourceItem[], places: number, rankedIds: string[]): { selected: SourceItem[]; ranked: number; toppedUp: number } {
+export function mergeSelection(kept: SourceItem[], toRank: SourceItem[], places: number, rankedIds: string[]): { selected: SourceItem[]; ranked: number; toppedUp: number; webAdded: number } {
   const byId = new Map(toRank.map((i) => [i.id, i]));
   const seen = new Set<string>();
   const ranked = rankedIds
@@ -55,7 +63,20 @@ export function mergeSelection(kept: SourceItem[], toRank: SourceItem[], places:
     .filter((i): i is SourceItem => Boolean(i))
     .slice(0, places);
   const topUp = toRank.filter((i) => !seen.has(i.id)).slice(0, places - ranked.length);
-  return { selected: [...kept, ...ranked, ...topUp], ranked: ranked.length, toppedUp: topUp.length };
+  // Enough web articles for pages 1, 3 and 4: Haiku's lowest-ranked extra X
+  // posts give way to the best-ranked unpicked articles (never a kept post).
+  let picked = [...ranked, ...topUp];
+  const webShort = WEB_MIN - [...kept, ...picked].filter((i) => i.source !== "x").length;
+  let webAdded = 0;
+  if (webShort > 0) {
+    const chosen = new Set(picked.map((i) => i.id));
+    const moreWeb = toRank.filter((i) => i.source !== "x" && !chosen.has(i.id));
+    const extraX = picked.filter((i) => i.source === "x");
+    webAdded = Math.min(webShort, moreWeb.length, extraX.length);
+    const out = new Set(extraX.slice(extraX.length - webAdded).map((i) => i.id));
+    picked = [...picked.filter((i) => !out.has(i.id)), ...moreWeb.slice(0, webAdded)];
+  }
+  return { selected: [...kept, ...picked], ranked: ranked.length, toppedUp: topUp.length, webAdded };
 }
 
 const SELECT_SYSTEM = `You are the selection editor for a personalized WEEKLY print newspaper for people in tech: one edition covers the last seven days. From a pool of candidate items (posts from X accounts the reader follows, and articles from sites they read), pick the week's most important and substantial items for THIS reader, ranked most important first. The week's top stories come first: a story several outlets covered ("covered by N outlets this week") or an X post that was widely liked and reposted usually matters more than a minor item. Keep a healthy mix: include the reader's X posts that carry real news or insight, and web articles. Never pick items about the reader's skip topics. Personal posts aren't news — someone's sleep, exams, degree, birthday, party, holiday or family, a question to followers, a joke — so rank them last. Call the select_items tool with your answer.`;
@@ -108,8 +129,9 @@ export async function selectItems(reader: Reader, candidates: SourceItem[]): Pro
   const input = toolInput<{ selectedItemIds: string[] }>(response, "select", [usage]);
 
   // Topped up from the rest of the pool, so a short answer can't starve the writer.
-  const { selected, ranked, toppedUp } = mergeSelection(kept, toRank, places, input.selectedItemIds);
+  const { selected, ranked, toppedUp, webAdded } = mergeSelection(kept, toRank, places, input.selectedItemIds);
   if (ranked === 0) throw new EditorialStageError("select: no valid item IDs returned", [usage]);
+  if (webAdded) console.log(`select: ${webAdded} more web article(s) in place of Haiku's lowest-ranked extra X posts, so the writer has at least ${WEB_MIN}`);
   if (kept.length) console.log(`select: kept all ${kept.length} longer X posts; Haiku ranked the rest`);
   if (toppedUp) console.warn(`select: Haiku returned ${ranked} of ${places} items — topped up with ${toppedUp} from the pool`);
   return { selected, usage };

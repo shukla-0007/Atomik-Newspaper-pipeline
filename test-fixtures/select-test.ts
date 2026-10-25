@@ -2,7 +2,7 @@
 // reader's longer X posts always reach the writer; Haiku ranks the rest.
 // Free — no API calls (the split and merge are plain code). Run: npm run test:select
 import type { SourceItem } from "../src/types/index.js";
-import { MAX_ITEMS_FOR_WRITER, mergeSelection, splitForSelect, X_POST_MIN_WORDS } from "../src/editorial/v2/select.js";
+import { MAX_ITEMS_FOR_WRITER, mergeSelection, splitForSelect, WEB_MIN, X_POST_MIN_WORDS } from "../src/editorial/v2/select.js";
 
 let failures = 0;
 const expect = (ok: boolean, what: string) => {
@@ -40,6 +40,15 @@ expect(new Set(messy.selected.map((i) => i.id)).size === messy.selected.length &
 const flood = Array.from({ length: 70 }, (_, i) => x(`f${i}`));
 const big = splitForSelect([...webItems, ...flood]);
 expect(big.kept.length === 40 && big.places === 50 && big.toRank.filter((i) => i.source === "x").length === 30, "a flood of X posts: 40 kept, the rest ranked with the web items (web still gets most places)");
+
+// R002's second paid run (2026-10-26): Haiku spent nearly every open place on more X posts.
+{
+  const xAnswer = [...big.toRank.filter((i) => i.source === "x").map((i) => i.id), ...webItems.slice(0, 20).map((i) => i.id)];
+  const m = mergeSelection(big.kept, big.toRank, big.places, xAnswer);
+  const webCount = m.selected.filter((i) => i.source !== "x").length;
+  expect(webCount === WEB_MIN && m.webAdded === 20 && m.selected.length === MAX_ITEMS_FOR_WRITER, `the writer still gets ${WEB_MIN} web articles: Haiku's lowest-ranked extra X posts give way (got ${webCount}, added ${m.webAdded})`);
+  expect(big.kept.every((k) => m.selected.includes(k)), "the reader's kept X posts are never swapped out");
+}
 
 const quiet = splitForSelect(webItems);
 expect(quiet.kept.length === 0 && quiet.places === MAX_ITEMS_FOR_WRITER, "no X tonight: Haiku ranks all 90 places, as before");
