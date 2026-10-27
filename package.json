@@ -31,7 +31,11 @@
     "test:hosting": "tsx test-fixtures/hosting-test.ts",
     "test:operations": "tsx test-fixtures/operations-test.ts",
     "test:emails": "tsx test-fixtures/emails-test.ts",
-    "test:shorten": "tsx test-fixtures/shorten-test.ts"
+    "test:shorten": "tsx test-fixtures/shorten-test.ts",
+    "test:stories": "tsx test-fixtures/stories-test.ts",
+    "test:gate": "tsx test-fixtures/gate-test.ts",
+    "test:replay": "tsx test-fixtures/replay-test.ts",
+    "replay:save": "tsx src/design/replaySave.ts"
   },
   "devDependencies": {
     "@types/mailparser": "^3.4.6",

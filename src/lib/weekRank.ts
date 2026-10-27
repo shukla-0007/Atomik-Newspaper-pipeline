@@ -129,6 +129,7 @@ const WEAK_SHARE = 0.03;
 export interface PrintedStory {
   texts: string[]; // its printed headline or brief line, and its web sources' own titles
   accounts: string[]; // the X accounts it cites ("garrytan")
+  storyIds: string[]; // its sources' story ids (lib/stories.ts), when they have them
 }
 
 export function printedStory(printed: string, sources: (SourceItem | undefined)[]): PrintedStory {
@@ -136,6 +137,7 @@ export function printedStory(printed: string, sources: (SourceItem | undefined)[
   return {
     texts: [printed, ...items.filter((i) => i.source !== "x" && i.title?.trim()).map((i) => i.title!)],
     accounts: items.filter((i) => i.source === "x").map((i) => (i.author ?? "").replace(/^@/, "").toLowerCase()).filter(Boolean),
+    storyIds: [...new Set(items.map((i) => i.storyId).filter((s): s is string => Boolean(s)))],
   };
 }
 
@@ -172,6 +174,10 @@ export function storyMatcher(pool: SourceItem[], commonShare = COMMON_SHARE, wea
     return words;
   };
   return (a, b) => {
+    // The same story id (lib/stories.ts: decided once per paper, before writing) —
+    // exact, so it comes first. Pieces citing the same item share its id too.
+    const sameId = a.storyIds?.find((id) => b.storyIds?.includes(id));
+    if (sameId) return [`story ${sameId}`];
     const sameAccount = a.accounts.filter((h) => b.accounts.includes(h));
     for (const x of a.texts)
       for (const y of b.texts) {

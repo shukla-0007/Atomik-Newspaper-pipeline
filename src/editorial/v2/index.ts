@@ -1,7 +1,7 @@
 import type { Reader, SourceItem } from "../../types/index.js";
 import type { ApiCallUsage } from "../../lib/usage.js";
 import type { BriefItem, Paper, StoryBlock } from "../../render/v2/types.js";
-import { BRAND, feedbackUrl, masthead, sourceLineFor, sourceLineForItems, windowLabel } from "../../render/v2/brand.js";
+import { BRAND, feedbackUrl, masthead, sourceLineFor, sourceLineForItems, webPage2Intro, windowLabel } from "../../render/v2/brand.js";
 import { lookbackHours } from "../../ingest/config.js";
 import type { EditorialOptions, EditorialResult } from "../../lib/pipeline.js";
 import { candidatesFor, selectItems, X_POST_MIN_WORDS } from "./select.js";
@@ -10,11 +10,11 @@ import { applyGuards } from "./guards.js";
 import { factCheckDraft } from "./factcheck.js";
 import { findGaps, mergeRefill, promoteToDeepDive, promoteToFrontLead, refillDraft } from "./refill.js";
 import { EditorialStageError, wordCount } from "./shared.js";
-import { printedUnits } from "../../checks/paper.js";
+import { groupStories, GROUP_EXTRA, storyGroupingEnabled } from "./stories.js";
 import { pictureDesk } from "./pictures.js";
 import { timed } from "../../lib/runContext.js";
-import { printedStory, storyMatcher, weekScore } from "../../lib/weekRank.js";
-import { isSponsored, keywordsFrom } from "../../lib/text.js";
+import { weekScore } from "../../lib/weekRank.js";
+import { keywordsFrom } from "../../lib/text.js";
 
 // The AI editorial stage for the Atomik News layout:
 //   select (Haiku, skipped for small pools) -> write (Opus 5, whole paper;
@@ -75,7 +75,9 @@ function assemble(d: Draft, byId: Map<string, SourceItem>, reader: Reader, opts:
     },
     page2: {
       label: opts.xPage ? "From your X feed" : "More from around the web",
-      intro: opts.xPage ? `Posts from the accounts you follow · ${windowLabel(lookbackHours("x"))}` : "Not enough from your X feed this week — more from the sites you read instead",
+      intro: opts.xPage
+        ? `Posts from the accounts you follow · ${windowLabel(lookbackHours("x"))}`
+        : webPage2Intro({ readerHasX: Boolean(reader.xHandle) || [...byId.values()].some((i) => i.source === "x"), webWindow: windowLabel(Math.max(lookbackHours("rss"), lookbackHours("youtube"))) }),
       lead: toStory(d.page2.lead, byId),
       stories: d.page2.stories.map((s) => toStory(s, byId)),
       quote: p2,
@@ -106,56 +108,9 @@ function assemble(d: Draft, byId: Map<string, SourceItem>, reader: Reader, opts:
   };
 }
 
-// Unused headlines fill short lists: page 4's rail printed 65mm short on the
-// nineteenth run (user decision, 2026-10-01) and page 3 ~190mm short on the
-// twenty-fifth, where the one-story-once guard can also shorten its quick
-// hits (user decision, 2026-10-03: fill it). Page 3's quick hits, then page
-// 4's "More this week", are topped up with unused web items' own headlines,
-// verbatim — nothing is written, so nothing needs checking — skipping any that
-// repeat a story already printed (lib/weekRank.ts: storyMatcher, plus a
-// stricter shared-words test) or a VC Wire company. Page 3 is "Around the
-// web", so never an X post; never an advert, a job thread or a deals post
-// either (the first test, 2026-10-03, added "Ask HN: Who is hiring?"). The fit
-// step trims each list from the end when it overflows.
-// Since 2026-10-25 (user: page 3's one-liners were bare headlines with nothing
-// for this reader — celebrity news, French riots): the items chosen for this
-// reader come first, then the other candidates ranked by relevance to the
-// reader (not in feed order), and the lists stop at 10 and 8, since pages 2-3
-// now have picture cards in their rails. (Selected items alone, tried first,
-// left R002's second paid run with an almost empty page 3.)
-const PAGE3_QUICK_HITS_MAX = 10;
-const NOT_NEWS = /^(ask|tell) hn\b|who is hiring|who wants to be hired|^roundtables?:|promo codes?|coupons?|\b\d+% off\b|\bdeals? (of|on|for)\b|buying guide|best .{0,40} deals/i;
-const MORE_THIS_WEEK_MAX = 8;
-const STOP = new Set(["that", "this", "with", "from", "have", "will", "their", "about", "after", "into", "your", "what", "when", "they", "says", "said", "more", "than", "over", "just", "been", "were", "which"]);
-const keyWords = (s: string) => new Set((s.toLowerCase().match(/[\p{L}\p{N}$]+/gu) ?? []).filter((w) => w.length >= 4 && !STOP.has(w)));
-export function topUpHeadlines(p: Paper, pool: SourceItem[], byId: Map<string, SourceItem>): { page3: number; page4: number } {
-  const units = printedUnits(p);
-  const used = new Set(units.flatMap((u) => u.sourceIds));
-  const printed = [...units.map((u) => u.headline ?? ""), ...[...used].map((id) => byId.get(id)?.title ?? "")].filter(Boolean).map(keyWords);
-  const sameStoryAs = storyMatcher([...byId.values()]);
-  const told = units.filter((u) => !u.verbatim).map((u) => printedStory(u.headline ?? u.text, u.sourceIds.map((id) => byId.get(id))));
-  const companies = p.front.wire.map((w) => w.company.toLowerCase()).filter((c) => c.length >= 3);
-  const latin = /^[\p{Script=Latin}\p{N}\p{P}\p{S}\s]+$/u;
-  const fill = (list: BriefItem[], max: number) => {
-    let added = 0;
-    for (const i of pool) {
-      if (list.length >= max) break;
-      const title = i.title?.trim() ?? "";
-      if (used.has(i.id) || i.source === "x" || title.length < 20 || title.length > 140 || !latin.test(title) || NOT_NEWS.test(title) || isSponsored(i)) continue;
-      const words = keyWords(title);
-      const repeats = printed.some((w) => [...words].filter((x) => w.has(x)).length >= Math.max(2, Math.ceil(Math.min(words.size, w.size) * 0.4)));
-      const story = printedStory(title, [i]);
-      if (repeats || told.some((t) => sameStoryAs(t, story)) || companies.some((c) => title.toLowerCase().includes(c))) continue;
-      list.push({ lead: "", text: title, source: i.publication ?? i.author, sourceIds: [i.id] });
-      used.add(i.id);
-      printed.push(words);
-      told.push(story);
-      added++;
-    }
-    return added;
-  };
-  return { page3: fill(p.page3.quickHits, PAGE3_QUICK_HITS_MAX), page4: fill(p.page4.moreThisWeek, MORE_THIS_WEEK_MAX) };
-}
+// The headline top-up lives in lib/topUp.ts (the release gate uses it too).
+export { NOT_A_STATEMENT, topUpHeadlines, topUpLists, type TopUpList } from "../../lib/topUp.js";
+import { topUpHeadlines } from "../../lib/topUp.js";
 
 export async function buildAIPaper(reader: Reader, items: SourceItem[], opts: EditorialOptions): Promise<EditorialResult> {
   const usage: ApiCallUsage[] = [];
@@ -166,6 +121,24 @@ export async function buildAIPaper(reader: Reader, items: SourceItem[], opts: Ed
     const { selected, usage: selectUsage } = await timed("select", () => selectItems(reader, candidates));
     if (selectUsage) usage.push(selectUsage);
     const byId = new Map(selected.map((i) => [i.id, i]));
+    // The other candidates, most relevant to this reader first: the headline top-up's pool.
+    const chosen = new Set(selected.map((i) => i.id));
+    const interests = keywordsFrom(reader.interests);
+    const rest = candidates
+      .filter((i) => !chosen.has(i.id))
+      .map((i, n) => ({ i, n, s: weekScore(i, interests) }))
+      .sort((a, b) => b.s - a.s || a.n - b.n)
+      .map((x) => x.i);
+
+    // Which of them report the same story, decided once before writing (stories.ts).
+    // With grouping on, one-liners are only ever added from the grouped items.
+    const grouped = storyGroupingEnabled() ? [...selected, ...rest.slice(0, GROUP_EXTRA)] : undefined;
+    if (grouped) {
+      const g = await timed("stories", () => groupStories(grouped, items));
+      if (g.usage) usage.push(g.usage);
+      debug.storyGroups = g.groups;
+      if (g.groups.length) console.log(`  stories: ${g.groups.length} told by several items (${g.groups.map((x) => `${x.fact}: ${x.ids.length}`).join(" · ")})`);
+    }
 
     // A thin X night: page 2 becomes honestly-labelled web stories (user decision, 2026-09-26).
     const xPage = selected.filter((i) => i.source === "x" && wordCount(i.text) >= X_POST_MIN_WORDS).length >= MIN_X_POSTS_FOR_X_PAGE;
@@ -256,15 +229,8 @@ export async function buildAIPaper(reader: Reader, items: SourceItem[], opts: Ed
     const second = applyGuards(checked.draft, byId, { xPage, pool: items }, usage);
 
     const paper = assemble(second.draft, byId, reader, { ...opts, xPage });
-    // The reader's selected items first, then other candidates, most relevant to this reader first.
-    const chosen = new Set(selected.map((i) => i.id));
-    const interests = keywordsFrom(reader.interests);
-    const rest = candidates
-      .filter((i) => !chosen.has(i.id))
-      .map((i, n) => ({ i, n, s: weekScore(i, interests) }))
-      .sort((a, b) => b.s - a.s || a.n - b.n)
-      .map((x) => x.i);
-    const toppedUp = topUpHeadlines(paper, [...selected, ...rest], new Map(items.map((i) => [i.id, i])));
+    // The reader's selected items first, then the other candidates (ranked above).
+    const toppedUp = topUpHeadlines(paper, grouped ?? [...selected, ...rest], new Map(items.map((i) => [i.id, i])));
     if (toppedUp.page3 || toppedUp.page4) console.log(`  unused headlines added (the fit keeps what fits): page 3 quick hits ${toppedUp.page3}, more this week ${toppedUp.page4}`);
 
     // The picture desk (user decision, 2026-10-01): best relevant picture per
@@ -286,6 +252,7 @@ export async function buildAIPaper(reader: Reader, items: SourceItem[], opts: Ed
     }
     return {
       picturesPlaced,
+      groupedIds: grouped?.map((i) => i.id),
       paper,
       factCheck: { totalStories: checked.checkedUnits, revisedStories: checked.changedUnits },
       factCheckAudit: [

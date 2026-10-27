@@ -2,7 +2,7 @@ import type { SourceItem } from "../../types/index.js";
 import type { Draft, DraftBrief, DraftQuote, DraftStory } from "./write.js";
 import { EditorialStageError, hasUnprintableScript, isVerbatim, sentences, textForModel, TITLE_ONLY_WORDS, unsupportedFigures, wordCount } from "./shared.js";
 import type { ApiCallUsage } from "../../lib/usage.js";
-import { printedStory, storyMatcher, type PrintedStory } from "../../lib/weekRank.js";
+import { itemStories, printedStory, storyMatcher, type PrintedStory } from "../../lib/weekRank.js";
 
 // Deterministic checks on the written draft — the "nothing invented" rules
 // that code can enforce exactly, before (and again after) the AI fact-check:
@@ -10,17 +10,23 @@ import { printedStory, storyMatcher, type PrintedStory } from "../../lib/weekRan
 //     lead 1-4 about the same story, and those items are used nowhere else)
 //   - pages stay true to their label: page 2 cites only X posts (or only web
 //     on a thin-X night), page 3 only web articles
-//   - a source is used once across the paper (deep dive, stats, quotes, short
-//     version and fun fact excepted); an item on the VC wire is never also a
+//   - a source is used once across the paper (stats, quotes, the short
+//     version and the fun fact excepted); an item on the VC wire is never also a
 //     story or brief (a lead keeps it and the wire line goes); when two slots cite the same source the
 //     BIGGER slot keeps it (leads > stories > one-line briefs), so a front-page
 //     one-liner never empties an inside page (first paid run, 2026-09-26)
 //   - one story, once: a piece telling a story a bigger slot already tells
 //     (from another outlet or account) is dropped — the bigger slot keeps it,
-//     in the same order as a shared source (lib/weekRank.ts: storyMatcher;
-//     twenty-fifth paid run). Quotes and the deep dive are exempt: they may
-//     bring related items together
-//   - the deep dive doesn't re-tell the front lead (may not cite its source)
+//     in the same order as a shared source (lib/weekRank.ts: storyMatcher,
+//     which compares the story ids decided before writing, lib/stories.ts,
+//     then shared words; twenty-fifth paid run). Pull quotes are exempt.
+//   - the deep dive owns its items and their stories, right after the front
+//     lead (2026-10-26, Status item 68: it used to be exempt, and R000's and
+//     R100's papers printed page leads and cards retelling it). A page lead
+//     retelling it is replaced by the page's first story; any other piece is dropped.
+//   - the deep dive doesn't re-tell the front lead: it may not cite the front
+//     lead's items, and an item of the front lead's story from another outlet is
+//     taken out of it (a deep dive that's only that is dropped, for refill)
 //   - a brief's bold run-in that only repeats the site/account name is removed,
 //     and a brief that only says where the item was posted is dropped
 //   - an item that's only a title (bare HN/YouTube link) can't be a story
@@ -67,6 +73,13 @@ export interface GuardAction {
 type Page = "front" | "page2" | "page3" | "page4";
 /** Slots the lenient pass may leave for refill.ts instead of failing. */
 export type RequiredSlot = "front.lead" | "page2.lead" | "page3.lead" | "page4.deepDive";
+
+/** A brief's bold run-in that its text already starts with ("Apple" before "Apple teased…"). */
+export function runInRepeatsText(lead: string, text: string): boolean {
+  const l = lead.trim().toLowerCase();
+  const t = text.trim().toLowerCase();
+  return l.length > 0 && t.startsWith(l) && !/^[\p{L}\p{N}]/u.test(t.slice(l.length));
+}
 
 // "cafecapital", "@cafecapital", "Hacker News", "Show HN": names of where the
 // item came from, not what it's about — the source line already says that.
@@ -273,6 +286,11 @@ export function applyGuards(
       log(path, "run-in-removed", "run-in only repeats the source's name", b.lead);
       b.lead = "";
     }
+    // "Apple Apple teased an October 28th event" (R000, 2026-10-26): the line already starts with it.
+    if (!probing && b.lead && runInRepeatsText(b.lead, b.text)) {
+      log(path, "run-in-removed", "run-in repeats the line's first words", b.lead);
+      b.lead = "";
+    }
     const text = `${b.lead} ${b.text}`;
     const foreign = foreignSource(text, [b.sourceId]);
     if (foreign) return !log(path, "dropped", `names ${foreign}, which isn't the cited source`, b.text);
@@ -312,6 +330,23 @@ export function applyGuards(
   // take the source down with it): leads, then stories (front first, as the
   // reader meets them), then one-line briefs. A story is kept the same way:
   // by the first of these slots to tell it; a slot that tells it again claims nothing.
+  // The deep dive never retells the front lead's story: an item of that story
+  // from another outlet is taken out of it (the outlet-name and figure guards
+  // and the fact-check then remove what relied on it); a deep dive that's only
+  // that story is dropped, for refill.
+  if (d.page4.deepDive?.sourceIds?.length && d.front.lead?.sourceIds?.length) {
+    const frontIds = new Set(d.front.lead.sourceIds);
+    const frontStory = printedStory(d.front.lead.headline, d.front.lead.sourceIds.map((id) => byId.get(id)));
+    const deepIds = d.page4.deepDive.sourceIds.filter((id) => byId.has(id));
+    const out = deepIds.filter((id) => !frontIds.has(id) && sameStoryAs(frontStory, itemStories([byId.get(id)])[0]));
+    if (out.length && out.length < deepIds.length) {
+      d.page4.deepDive.sourceIds = d.page4.deepDive.sourceIds.filter((id) => !out.includes(id));
+      log("page4.deepDive", "trimmed", `item(s) ${out.join(", ")} tell the front lead's story — taken out; what relied on them is removed by the outlet and figure guards and the fact-check`, d.page4.deepDive.headline);
+    } else if (out.length) {
+      retold.set("page4.deepDive", "tells the front lead's story");
+    }
+  }
+
   probing = true;
   const claimStory = (path: string, page: Page, st: DraftStory | undefined, opt: Parameters<typeof cleanStory>[3] = {}) => {
     const ok = cleanStory(st, path, page, opt);
@@ -323,7 +358,16 @@ export function applyGuards(
     if (!cleanBrief({ ...b }, path, page) || owner.has(b.sourceId) || tellsAgain(path, `${b.lead} ${b.text}`, [b.sourceId])) return;
     owner.set(b.sourceId, path);
   };
+  // The deep dive claims second: all of its items, and each of their stories.
+  const claimDeepDive = () => {
+    if (retold.has("page4.deepDive")) return;
+    const ok = cleanStory(d.page4.deepDive, "page4.deepDive", "page4", { multi: true, exclude: d.front.lead?.sourceIds ?? [] });
+    if (!ok) return;
+    for (const id of ok.sourceIds) if (!owner.has(id)) owner.set(id, "page4.deepDive");
+    for (const story of itemStories(ok.sourceIds.map((id) => byId.get(id)))) told.push({ path: "page4.deepDive", story });
+  };
   claimStory("front.lead", "front", d.front.lead, FRONT_LEAD);
+  claimDeepDive();
   claimStory("page2.lead", "page2", d.page2.lead);
   claimStory("page3.lead", "page3", d.page3.lead);
   // On an X night page 2's stories claim their X posts before page 1's feed
@@ -361,24 +405,55 @@ export function applyGuards(
   });
   f.adQuote = cleanQuote(f.adQuote, "front.adQuote", "front");
 
+  // Page leads the deep dive kept from printing, but that nothing can replace
+  // (the strict pass): the lead keeps its story, and the deep dive gives up the
+  // items telling it — a repeat is never worth losing the paper to the fallback.
+  const yielded: { path: string; story: PrintedStory; ids: string[] }[] = [];
+  const blockedByDeepDive = (path: string, st: DraftStory) =>
+    st.sourceIds.some((id) => owner.get(id) === "page4.deepDive") || /\bpage4\.deepDive\b/.test(retold.get(path) ?? "");
   for (const key of ["page2", "page3"] as const) {
     const p = d[key];
     const raw = p.lead;
-    const lead = cleanStory(p.lead, `${key}.lead`, key, { lead: true });
+    const rawStories = p.stories;
+    const path = `${key}.lead`;
+    const lead = cleanStory(p.lead, path, key, { lead: true });
     p.stories = p.stories.map((s, i) => cleanStory(s, `${key}.stories[${i}]`, key)).filter((s): s is DraftStory => Boolean(s));
     if (lead) p.lead = lead;
     else {
       // A lead that can't be printed (e.g. its source was already used) is
       // replaced by the page's top surviving story, rather than failing the paper.
-      const promoted = p.stories.shift();
-      if (promoted) log(`${key}.lead`, "dropped", "replaced by the page's first story", promoted.headline);
-      p.lead = required(promoted, `${key}.lead`, raw);
+      let promoted = p.stories.shift();
+      if (promoted) log(path, "dropped", "replaced by the page's first story", promoted.headline);
+      else if (!opts.lenient) {
+        // Last resort (strict pass, after refill): the drafted lead, or else a
+        // drafted story, that only the deep dive kept from printing.
+        const candidates = [{ st: raw, at: path, asLead: true }, ...rawStories.map((st, i) => ({ st, at: `${key}.stories[${i}]`, asLead: false }))];
+        for (const c of candidates) {
+          if (!c.st || !blockedByDeepDive(c.at, c.st)) continue;
+          for (const id of c.st.sourceIds) if (owner.get(id) === "page4.deepDive") owner.set(id, c.at);
+          retold.delete(c.at);
+          const kept = cleanStory(c.st, c.at, key, c.asLead ? { lead: true } : {});
+          if (!kept) continue;
+          log(path, c.asLead ? "trimmed" : "dropped", `${c.asLead ? "kept" : `replaced by ${c.at}`}: nothing else can fill it, so the deep dive gives up the items telling its story`, kept.headline);
+          yielded.push({ path, story: printedStory(kept.headline, kept.sourceIds.map((id) => byId.get(id))), ids: kept.sourceIds });
+          promoted = kept;
+          break;
+        }
+      }
+      p.lead = required(promoted, path, raw);
     }
     p.quote = cleanQuote(p.quote, `${key}.quote`, key);
     p.quickHits = p.quickHits.filter((b, i) => cleanBrief(b, `${key}.quickHits[${i}]`, key));
   }
 
   const b = d.page4;
+  if (yielded.length && b.deepDive) {
+    const give = b.deepDive.sourceIds.filter((id) => yielded.some((y) => y.ids.includes(id) || sameStoryAs(y.story, itemStories([byId.get(id)])[0])));
+    if (give.length && give.length < b.deepDive.sourceIds.length) {
+      b.deepDive = { ...b.deepDive, sourceIds: b.deepDive.sourceIds.filter((id) => !give.includes(id)) };
+      log("page4.deepDive", "trimmed", `item(s) ${give.join(", ")} taken out: ${yielded.map((y) => y.path).join(", ")} tells their story`, b.deepDive.headline);
+    }
+  }
   b.deepDive = required(cleanStory(b.deepDive, "page4.deepDive", "page4", { multi: true, exclude: f.lead.sourceIds }), "page4.deepDive", b.deepDive);
   b.stories = b.stories.map((s, i) => cleanStory(s, `page4.stories[${i}]`, "page4")).filter((s): s is DraftStory => Boolean(s));
   b.moreThisWeek = b.moreThisWeek.filter((x, i) => cleanBrief(x, `page4.moreThisWeek[${i}]`, "page4"));

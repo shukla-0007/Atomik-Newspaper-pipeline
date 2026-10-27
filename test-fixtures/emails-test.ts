@@ -76,6 +76,8 @@ expect(keys(s).length === 0, "a run under 3 hours old is just running");
 s = base();
 s.latest.papers = { id: "9", status: "ok", startedAt: h(2), finishedAt: h(1), detail: { mode: "ai", built: 2, fallback: 1 } };
 expect(keys(s)[0] === "papers-issues:9" && alertsFor(s)[0].title.includes("fallback edition"), "a fallback edition is reported once");
+s.latest.papers = { id: "11", status: "ok", startedAt: h(2), finishedAt: h(1), detail: { mode: "ai", built: 3, held: 1, heldReaders: [{ readerCode: "R100", reason: "repeat at page4.deepDive" }] } };
+expect(keys(s).join() === "papers-held:11" && alertsFor(s)[0].lines.some((l) => l.includes("R100: repeat at page4.deepDive")), "a paper held by the release gate is reported, with its reader and why");
 s.latest.papers = { id: "10", status: "failed", startedAt: h(2), finishedAt: h(1), detail: { mode: "free" } };
 expect(keys(s).length === 0, "a free test run never emails the operator");
 s = base();

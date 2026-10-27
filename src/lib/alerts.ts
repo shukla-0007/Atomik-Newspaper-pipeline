@@ -43,6 +43,19 @@ export function alertsFor(s: OpsState): AlertItem[] {
     } else if (papers.status === "ok" && (n("failed") || n("fallback"))) {
       out.push({ key: `papers-issues:${papers.id}`, title: `${n("failed") ? `${n("failed")} paper(s) failed` : `${n("fallback")} reader(s) got the fallback edition`}`, lines: [`Edition ${date}: ${n("built")} built, ${n("fallback")} fallback, ${n("failed")} failed.`, "A fallback edition is printed from the shared feeds when the writing stage fails; the run log says why."] });
     }
+    // The release gate (lib/gate.ts) held these: a rule it couldn't repair is still broken.
+    if (papers.status !== "running" && n("held")) {
+      const heldReaders = Array.isArray(d.heldReaders) ? (d.heldReaders as { readerCode?: string; reason?: string }[]) : [];
+      out.push({
+        key: `papers-held:${papers.id}`,
+        title: `${n("held")} paper(s) held by the release gate`,
+        lines: [
+          `Edition ${date}: these papers were saved but their readers weren't emailed, because a rule the gate couldn't repair is still broken.`,
+          ...heldReaders.map((h) => `${h.readerCode ?? "?"}: ${h.reason ?? "see the run log"}`),
+          "Look at the paper on the admin page, then send it by hand or build it again.",
+        ],
+      });
+    }
   }
   if (s.lastOk.collect && hoursSince(s.lastOk.collect, s.now) > 9) {
     out.push({ key: "collect-stale", repeatHours: 24, title: "Feeds haven't been collected for a while", lines: [`The last successful collection was ${Math.round(hoursSince(s.lastOk.collect, s.now))} hours ago; it should run every 4 hours.`] });

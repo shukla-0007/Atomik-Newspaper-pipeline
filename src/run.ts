@@ -209,7 +209,7 @@ console.log(editorial ? "Editorial: AI (real Claude API calls, real cost)" : "Ed
 if (values["sample-x"]) console.log("X: SAMPLE POSTS (test run — fictional content, nothing recorded in the store)");
 
 type RunStatus = "built" | "fallback" | "failed";
-const summary: { readerCode: string; status: RunStatus; detail?: string; ms: number; timings: StageTime[] }[] = [];
+const summary: { readerCode: string; status: RunStatus; detail?: string; held?: string; ms: number; timings: StageTime[] }[] = [];
 let totalCostUsd = 0;
 let linksPagesWritten = 0;
 
@@ -257,7 +257,8 @@ async function buildOne(reader: Reader, index: number, engine: LayoutEngine): Pr
         console.log(`  WARNING: paper built but not stored: ${result.uploadError}`);
         process.exitCode = 1;
       }
-      return { status: (result.usedFallback ? "fallback" : "built") as RunStatus, detail: result.fallbackReason };
+      if (result.held) console.log(`  HELD by the release gate (not emailed): ${result.held}`);
+      return { status: (result.usedFallback ? "fallback" : "built") as RunStatus, detail: result.fallbackReason, held: result.held };
     } catch (err) {
       // Should be unreachable — the pipeline has its own fallback — but one
       // reader's unexpected crash must not take down the rest of the night.
@@ -296,9 +297,10 @@ summary.sort((a, b) => a.readerCode.localeCompare(b.readerCode));
 const built = summary.filter((s) => s.status === "built").length;
 const fallback = summary.filter((s) => s.status === "fallback").length;
 const failed = summary.filter((s) => s.status === "failed").length;
+const held = summary.filter((s) => s.held);
 console.log(`\n=== Run summary ===`);
-for (const s of summary) console.log(`  ${s.readerCode}: ${s.status}${s.detail ? ` — ${s.detail}` : ""}`);
-console.log(`\nBuilt: ${built}  Fallback: ${fallback}  Failed: ${failed}  (of ${summary.length} reader(s))`);
+for (const s of summary) console.log(`  ${s.readerCode}: ${s.status}${s.held ? " (HELD by the release gate)" : ""}${s.detail ? ` — ${s.detail}` : ""}`);
+console.log(`\nBuilt: ${built}  Fallback: ${fallback}  Failed: ${failed}${held.length ? `  Held: ${held.length}` : ""}  (of ${summary.length} reader(s))`);
 console.log(`Feeds fetched: ${feedsFetched()} (each once, shared across readers)`);
 
 // Timings (user decision, 2026-10-02): the run, each reader, and where the time goes.
@@ -340,6 +342,9 @@ await job.finish(process.exitCode ? "failed" : "ok", {
   built,
   fallback,
   failed,
+  // Papers the release gate held (lib/gate.ts): saved, not emailed; the operator is alerted.
+  held: held.length,
+  heldReaders: held.map((s) => ({ readerCode: s.readerCode, reason: s.held })),
   costUsd: Number(totalCostUsd.toFixed(4)),
   xCostUsd: Number(xCostUsd.toFixed(4)),
   seconds: Math.round(runMs / 1000),

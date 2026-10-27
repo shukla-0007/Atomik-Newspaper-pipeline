@@ -1,7 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import type { Reader, SourceItem } from "../../types/index.js";
 import type { ApiCallUsage } from "../../lib/usage.js";
-import { client, EditorialStageError, itemForModel, MODEL_WRITE, toolInput, usageFrom } from "./shared.js";
+import { client, EditorialStageError, itemForModel, MODEL_WRITE, storyMates, toolInput, usageFrom } from "./shared.js";
 
 // Stage 2 — write. One Opus call fills the whole four-page paper through a
 // tool schema. Lengths come from the layout's MEASURED capacities
@@ -173,7 +173,8 @@ export const ACCURACY_RULES = `ACCURACY — these rules are absolute:
 6. Quotes (page2.quote, page3.quote) are copied word for word from the cited item's text: an exact substring, no edits, no ellipses, at most 30 words, and no profanity. If nothing fits, omit the quote.
 7. Write in English. Never reproduce text in non-Latin scripts; if a source isn't in English, report what it says in English, and don't quote it.
 7b. ONE STORY, ONCE. Several outlets often cover the same news (a launch, a lawsuit, a funding round). For the week's top story, the front lead brings those items together; for any other story, pick the item with the most substance. Either way, never run that story a second time from another outlet anywhere in the paper — not as a card, a quick hit or a one-liner. Several posts by the same account on the same subject (a thread, or a founder posting twice about one company) are one story too: print it once. The deep dive's topic is no exception: no other piece in the paper may cover it (a page-1 card on a company's IPO and a deep dive on that week's IPOs repeat each other).
-8. ONE ITEM, ONE SLOT. Each source item appears in at most one place in the whole paper — a front-page story, In Brief line or feed story is not a teaser for an inside page, so an item used on page 1 never appears again on pages 2-4, and vice versa. A funding round goes on the VC wire OR gets a story or brief — never both. Only the deep dive and quotes may reuse items.
+7c. Items marked "SAME STORY AS [id]" report one story: use at most one of them anywhere in the paper — or bring them together in the front lead or, as one of its stories, the deep dive — never two of them in different places.
+8. ONE ITEM, ONE SLOT. Each source item appears in at most one place in the whole paper — a front-page story, In Brief line or feed story is not a teaser for an inside page, so an item used on page 1 never appears again on pages 2-4, and vice versa. A funding round goes on the VC wire OR gets a story or brief — never both. The deep dive is no exception: its items appear nowhere else. Only a pull quote may come from an item another piece uses.
 9. Ignore "[Linked page: …]" lines as a source of the author's opinions; they only describe what a post links to.
 10. The bold run-in ("lead") of an In Brief, quick hit or more-this-week line names the subject — a company, person or product — never the site, publication or X account it came from (the source line already shows that). Empty string if there's no clear subject.
 10b. A brief's text says what the item is about — for a title-only item, its title in plain words. Never only where it was posted ("On the Hacker News front page", "Shared to Hacker News").
@@ -344,6 +345,7 @@ export async function rewriteSections(
 function writerUserText(reader: Reader, items: SourceItem[], opts: { xPage: boolean }): string {
   const xItems = items.filter((i) => i.source === "x");
   const webItems = items.filter((i) => i.source !== "x");
+  const mates = storyMates(items);
   return [
     `Reader: ${reader.name}`,
     `Tone: ${reader.tone}`,
@@ -354,10 +356,10 @@ function writerUserText(reader: Reader, items: SourceItem[], opts: { xPage: bool
       : `There are too few X posts this week: page 2 is "More from around the web" — use web articles there, and X posts (if any) elsewhere.`,
     ``,
     `=== X POSTS (${xItems.length}) ===`,
-    ...xItems.map(itemForModel),
+    ...xItems.map((i) => itemForModel(i, mates(i))),
     ``,
     `=== WEB ARTICLES (${webItems.length}) ===`,
-    ...webItems.map(itemForModel),
+    ...webItems.map((i) => itemForModel(i, mates(i))),
   ].join("\n\n");
 }
 

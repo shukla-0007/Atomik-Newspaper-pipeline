@@ -1,6 +1,7 @@
 import type { BriefItem, ImageRef, StoryBlock, WireItem } from "./types.js";
 import { escapeHtml, prose } from "./text.js";
 import { refTag } from "./links.js";
+import { splitSentences } from "../../lib/sentences.js";
 
 // The picture-card layout (user decision, 2026-10-01, from the approved mock):
 // every story is a card that never splits across columns — picture at 3:2,
@@ -29,10 +30,9 @@ export interface CardLayout {
   railList?: "wire" | "inBrief";
 }
 
-const segmenter = new Intl.Segmenter("en", { granularity: "sentence" });
-/** A paragraph's sentences, as the fit step counts them. */
+/** A paragraph's sentences, as the fit step counts them (lib/sentences.ts: a title like "Sen." doesn't end one). */
 export function sentenceSplit(text: string): string[] {
-  return [...segmenter.segment(text)].map((s) => s.segment.trim()).filter(Boolean);
+  return splitSentences(text);
 }
 
 export function figure(img: ImageRef | undefined, cls = ""): string {

@@ -3,7 +3,7 @@
 // output is hand-built). Run: npm run test:refill
 import type { SourceItem } from "../src/types/index.js";
 import type { Draft, DraftStory } from "../src/editorial/v2/write.js";
-import { findGaps, mergeRefill, promoteToDeepDive, promoteToFrontLead, refillPrompt, usedSourceIds, type RefillOutput } from "../src/editorial/v2/refill.js";
+import { findGaps, mergeRefill, promoteToDeepDive, promoteToFrontLead, refillPrompt, unusedItems, usedSourceIds, type RefillOutput } from "../src/editorial/v2/refill.js";
 
 let failures = 0;
 const expect = (ok: boolean, what: string) => {
@@ -68,15 +68,34 @@ const out: RefillOutput = {
 const merged = mergeRefill(draft, ["page3.lead"], [...gaps, { slot: "page3.lead", count: 1, why: "the drafted lead couldn't be printed" }], out, items);
 const m = merged.draft;
 const ignored = (h: string) => merged.notes.some((n) => n.action === "ignored" && n.detail.startsWith(h));
+const ignoredIn = (r: { notes: { action: string; detail: string }[] }, h: string) => r.notes.some((n) => n.action === "ignored" && n.detail.startsWith(h));
 expect(m.page3.lead.headline === "New P3 lead" && !m.page3.stories.some((x) => x.headline === "P3 short lead"), "a refilled page lead replaces the one that couldn't print (it isn't moved into the stories)");
 expect(m.page3.stories.some((s) => s.headline === "Good story"), "a story from an unused item is added");
 expect(ignored("Uses a front source") && ignored("Reuses a refill source") && ignored("Invented id"), "refill can't use a source already in the paper, reuse its own, or cite an unknown id");
 expect(ignored("Unrequested slot") && m.page2.stories.length === 0, "output for a slot that wasn't requested is ignored");
 expect(m.front.inBrief.length === 1, "a brief for a requested slot is added");
 
-const deepOut: RefillOutput = { stories: [{ slot: "page4.deepDive", kicker: "", headline: "Re-tells the front", dek: "", paragraphs: ["Text."], sourceIds: ["w1", "w4"] }, { slot: "page4.deepDive", kicker: "", headline: "New deep dive", dek: "", paragraphs: ["Text."], sourceIds: ["w2", "w4"] }], briefs: [] };
+// Since 2026-10-26 (Status item 68) a refilled deep dive uses unused items only:
+// one built from items printed elsewhere repeats their stories.
+const deepOut: RefillOutput = {
+  stories: [
+    { slot: "page4.deepDive", kicker: "", headline: "Re-tells the front", dek: "", paragraphs: ["Text."], sourceIds: ["w1", "w4"] },
+    { slot: "page4.deepDive", kicker: "", headline: "Reuses the anchor", dek: "", paragraphs: ["Text."], sourceIds: ["w2", "w4"] },
+    { slot: "page4.deepDive", kicker: "", headline: "New deep dive", dek: "", paragraphs: ["Text."], sourceIds: ["w4", "w7"] },
+  ],
+  briefs: [],
+};
 const deep = mergeRefill(draft, ["page4.deepDive"], [{ slot: "page4.deepDive", count: 1, why: "" }], deepOut, items);
-expect(deep.draft.page4.deepDive.headline === "New deep dive" && deep.notes.some((n) => n.action === "ignored" && n.detail.startsWith("Re-tells the front")), "a refilled deep dive may reuse items already in the paper, but never the front lead's");
+expect(
+  deep.draft.page4.deepDive.headline === "New deep dive" && ignoredIn(deep, "Re-tells the front") && ignoredIn(deep, "Reuses the anchor"),
+  "a refilled deep dive uses only unused items: never the front lead's, never one printed elsewhere"
+);
+// Another outlet's copy of a printed story isn't available either (story ids, lib/stories.ts).
+const storied = items.map((i) => ({ ...i, storyId: i.id === "w5" ? "s:w3" : `s:${i.id}` }));
+storied.find((i) => i.id === "w3")!.storyId = "s:w3";
+const copyOut: RefillOutput = { stories: [{ slot: "page3.stories", kicker: "", headline: "Copy of page 3's lead", dek: "", paragraphs: ["Text."], sourceIds: ["w5"] }], briefs: [] };
+const copy = mergeRefill(draft, [], [{ slot: "page3.stories", count: 2, why: "" }], copyOut, storied);
+expect(ignoredIn(copy, "Copy of page 3's lead") && !unusedItems(draft, [], storied).some((i) => i.id === "w5"), "refill can't use another item of a story already printed (same story id)");
 
 const bareItem: SourceItem = { ...web("yt1"), source: "youtube", text: "" };
 const bareOut: RefillOutput = { stories: [{ slot: "page4.deepDive", kicker: "", headline: "Built from a bare title", dek: "", paragraphs: ["Text."], sourceIds: ["w4", "yt1"] }], briefs: [] };

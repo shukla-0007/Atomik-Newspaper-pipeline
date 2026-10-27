@@ -3,7 +3,7 @@ import type { ApiCallUsage } from "../../lib/usage.js";
 import type { Draft, DraftBrief, DraftStory } from "./write.js";
 import { ACCURACY_RULES, CAPACITY } from "./write.js";
 import type { RequiredSlot } from "./guards.js";
-import { client, EditorialStageError, itemForModel, MODEL_WRITE, TITLE_ONLY_WORDS, toolInput, usageFrom, wordCount } from "./shared.js";
+import { client, EditorialStageError, itemForModel, MODEL_WRITE, storyMates, TITLE_ONLY_WORDS, toolInput, usageFrom, wordCount } from "./shared.js";
 
 // Stage 2b — refill (user decision, 2026-09-26). After the first guard pass,
 // removals can leave holes: on the first paid run the writer re-used
@@ -62,11 +62,19 @@ export function usedSourceIds(d: Draft, missing: RequiredSlot[] = []): Set<strin
   return used;
 }
 
+/** Items refill may use: not printed, and not telling a story already printed
+ *  (lib/stories.ts story ids — another outlet's copy of a printed story is a
+ *  repeat, not a new story). */
+export function unusedItems(d: Draft, missing: RequiredSlot[], items: SourceItem[]): SourceItem[] {
+  const used = usedSourceIds(d, missing);
+  const usedStories = new Set(items.filter((i) => used.has(i.id) && i.storyId).map((i) => i.storyId!));
+  return items.filter((i) => !used.has(i.id) && !(i.storyId && usedStories.has(i.storyId)));
+}
+
 /** Slots short of what the layout holds, limited to what unused items can
  *  fill. `worthCalling` is false when the shortfall is too small to pay for a call. */
 export function findGaps(d: Draft, missing: RequiredSlot[], items: SourceItem[], opts: { xPage: boolean }): { gaps: Gap[]; worthCalling: boolean } {
-  const used = usedSourceIds(d, missing);
-  const unused = items.filter((i) => !used.has(i.id));
+  const unused = unusedItems(d, missing, items);
   const eligible = (page: Page) => unused.filter((i) => allows(page, i, opts.xPage));
   const gaps: Gap[] = [];
   let worthCalling = missing.length > 0;
@@ -205,7 +213,7 @@ const FILL_TOOL_SCHEMA = {
   additionalProperties: false,
 };
 
-const REFILL_SYSTEM = `You are the editor of Atomik News, a personalized four-page print newspaper for people who work in tech. This week's paper is already written, but some slots came up short after fact-checking. Write ONLY the slots the request lists, using ONLY the items listed as AVAILABLE (for the deep dive, also the items listed as ALREADY IN THE PAPER). Call the fill_slots tool.
+const REFILL_SYSTEM = `You are the editor of Atomik News, a personalized four-page print newspaper for people who work in tech. This week's paper is already written, but some slots came up short after fact-checking. Write ONLY the slots the request lists, using ONLY the items listed as AVAILABLE. Call the fill_slots tool.
 
 ${ACCURACY_RULES}
 
@@ -222,11 +230,10 @@ SLOTS:
 /** The refill request: the slots to fill, everything already printed, and
  *  the items it may use. */
 export function refillPrompt(reader: Reader, d: Draft, missing: RequiredSlot[], gaps: Gap[], items: SourceItem[], opts: { xPage: boolean }): string {
-  const used = usedSourceIds(d, missing);
-  const available = items.filter((i) => !used.has(i.id));
-  const deepDiveGap = gaps.some((g) => g.slot === "page4.deepDive");
-  const frontLeadIds = new Set(d.front.lead.sourceIds);
-  const alreadyIn = deepDiveGap ? items.filter((i) => used.has(i.id) && !frontLeadIds.has(i.id)) : [];
+  // Only unused items, the deep dive included (2026-10-26, Status item 68: a
+  // deep dive built from items printed elsewhere repeats their stories).
+  const available = unusedItems(d, missing, items);
+  const mates = storyMates(available);
 
   const frontMissing = missing.includes("front.lead");
   const headlines = [
@@ -263,8 +270,7 @@ export function refillPrompt(reader: Reader, d: Draft, missing: RequiredSlot[], 
     ...(missing.includes("page4.deepDive") ? [] : [`The deep dive is "${d.page4.deepDive.headline}".`]),
     ``,
     `=== AVAILABLE ITEMS (${available.length}) ===`,
-    ...available.map(itemForModel),
-    ...(alreadyIn.length ? [``, `=== ALREADY IN THE PAPER — for the deep dive only (${alreadyIn.length}) ===`, ...alreadyIn.map(itemForModel)] : []),
+    ...available.map((i) => itemForModel(i, mates(i))),
   ].join("\n\n");
 }
 
@@ -301,21 +307,25 @@ export interface RefillNote {
 }
 
 /** Merges refill output into the draft. Only requested slots, only items that
- *  were available (the deep dive may also use items already in the paper,
- *  except the front lead's), at most the requested count per slot. A new lead
+ *  were available (not printed, and not another copy of a printed story — the
+ *  deep dive included), at most the requested count per slot. A new lead
  *  (only ever written for one that couldn't print) replaces it. */
 export function mergeRefill(d0: Draft, missing: RequiredSlot[], gaps: Gap[], out: RefillOutput, items: SourceItem[]): { draft: Draft; notes: RefillNote[] } {
   const d: Draft = structuredClone(d0);
   const notes: RefillNote[] = [];
   const used = usedSourceIds(d0, missing);
   const ids = new Set(items.map((i) => i.id));
+  const storyOf = new Map(items.map((i) => [i.id, i.storyId]));
+  const usedStories = new Set([...used].map((id) => storyOf.get(id)).filter((s): s is string => Boolean(s)));
   const frontLead = new Set(d0.front.lead.sourceIds);
   const titleOnly = new Set(items.filter((i) => wordCount(i.text) < TITLE_ONLY_WORDS).map((i) => i.id));
   const left = new Map(gaps.map((g) => [g.slot, g.count]));
   const take = (slot: string, detail: string, sourceIds: string[]): boolean => {
     const n = left.get(slot as Gap["slot"]) ?? 0;
     const deep = slot === "page4.deepDive";
-    const bad = sourceIds.find((id) => !ids.has(id) || (deep ? frontLead.has(id) : used.has(id)));
+    const story = (id: string) => storyOf.get(id);
+    // Several of one new piece's own items may share a story (a front lead, a deep dive's group).
+    const bad = sourceIds.find((id) => !ids.has(id) || (deep && frontLead.has(id)) || used.has(id) || (story(id) !== undefined && usedStories.has(story(id)!)));
     let why: string | undefined;
     if (n <= 0) why = "slot not requested, or already filled";
     else if (!sourceIds.length || bad !== undefined) why = `source ${bad ?? "(none)"} wasn't available for this slot`;
@@ -324,7 +334,10 @@ export function mergeRefill(d0: Draft, missing: RequiredSlot[], gaps: Gap[], out
       return false;
     }
     left.set(slot as Gap["slot"], n - 1);
-    if (!deep) sourceIds.forEach((id) => used.add(id));
+    for (const id of sourceIds) {
+      used.add(id);
+      if (story(id)) usedStories.add(story(id)!);
+    }
     notes.push({ slot, action: "added", detail });
     return true;
   };

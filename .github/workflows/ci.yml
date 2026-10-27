@@ -24,8 +24,8 @@ jobs:
       - run: npm run typecheck
       # The layout tests render pages in Chromium.
       - run: npx playwright install --with-deps chromium
-      - name: Free tests (test:feeds is left out — it fetches live feeds)
-        run: for t in checks guards refill dates fallback links images select pictures weekly hosting operations emails shorten; do npm run -s "test:$t"; done
+      - name: Free tests (test:feeds is left out — it fetches live feeds; test:replay runs locally, on real papers that are never committed)
+        run: for t in checks guards refill dates fallback links images select pictures weekly hosting operations emails shorten stories gate; do npm run -s "test:$t"; done
 
   web:
     runs-on: ubuntu-latest

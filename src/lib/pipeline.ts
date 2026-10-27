@@ -4,7 +4,7 @@ import { PDFDocument } from "pdf-lib";
 import type { CheckResult, FactCheckStats, Reader, SourceItem } from "../types/index.js";
 import type { Paper, StoryBlock } from "../render/v2/types.js";
 import { sentenceSplit } from "../render/v2/cards.js";
-import { shortenSentences } from "../editorial/v2/shorten.js";
+import { shortenSentences, type ShortenRequest } from "../editorial/v2/shorten.js";
 import { ingestAll, sharedItems } from "../ingest/index.js";
 import { buildMockPaper } from "../editorial/paperMock.js";
 import type { LayoutEngine } from "../render/v2/render.js";
@@ -27,6 +27,11 @@ import { arrangeForPrint, dropBriefsRetellingDeepDive } from "./arrange.js";
 import { markCoverage, shortlist } from "./weekRank.js";
 import { currentTimings, timed, timingsLine, type StageTime } from "./runContext.js";
 import { objectKeys, putObject, storageSettings, signedUrl } from "./storage.js";
+import { storyGroups, withStoryIds } from "./stories.js";
+import { gateFindings, holdReason, repairPaper, type GateContext, type GateFinding } from "./gate.js";
+import { weekScore } from "./weekRank.js";
+import { keywordsFrom } from "./text.js";
+import { REPLAY_VERSION, replayFileName, writeReplay } from "./replay.js";
 
 // One reader, end to end, for the Atomik News layout:
 //   ingest -> build the paper (AI or no-AI) -> fit every page -> render the
@@ -60,6 +65,10 @@ export interface PipelineResult {
   uploadError?: string; // hosted runs: the paper or its links page didn't reach storage (the issue isn't counted as done)
   timings: StageTime[]; // wall-clock time per stage (lib/runContext.ts)
   timingsPath: string;
+  // The release gate (lib/gate.ts): what it repaired, and why the paper is held
+  // (a hard rule still broken: saved, but the reader isn't emailed).
+  gateNotes: string[];
+  held?: string;
 }
 
 // Pictures are checked for the week's strongest items only (lib/weekRank.ts):
@@ -73,6 +82,7 @@ export interface EditorialResult {
   factCheckAudit?: unknown[];
   usage?: ApiCallUsage[];
   picturesPlaced?: boolean; // the picture desk chose the paper's pictures (don't re-place them)
+  groupedIds?: string[]; // the items whose stories were grouped by the model (lib/stories.ts): one-liners are only added from these
   debug?: unknown; // the drafts behind the paper — saved so guard changes can be replayed on real output for free
 }
 export interface EditorialOptions {
@@ -119,6 +129,7 @@ interface Rendered {
   pageCount: number;
   checks: CheckResult[];
   critical?: string;
+  source: Paper; // what was fitted (with any shortened sentences): what a repair starts from
 }
 
 const FEEDBACK_TEXT = "Scan this code to tell us what you think: what you liked, what you didn't, what you'd add. It takes a minute.";
@@ -137,7 +148,7 @@ export function allStories(p: Paper): StoryBlock[] {
 }
 
 /** Given a paper and how it fitted, a version with sentences rewritten to fit — or undefined to keep the fit. */
-type Shorten = (paper: Paper, fitted: FittedPaper) => Promise<Paper | undefined>;
+export type Shorten = (paper: Paper, fitted: FittedPaper) => Promise<Paper | undefined>;
 
 async function fitRenderCheck(engine: LayoutEngine, paper: Paper, pdfPath: string, itemsById: Map<string, SourceItem>, factCheck?: FactCheckStats, shorten?: Shorten): Promise<Rendered> {
   // "Curated from N sources": distinct publications and X accounts actually printed.
@@ -158,7 +169,111 @@ async function fitRenderCheck(engine: LayoutEngine, paper: Paper, pdfPath: strin
     itemsById,
     factCheck
   );
-  return { fitted, pageCount, checks, critical: criticalFailure(checks) };
+  return { fitted, pageCount, checks, critical: criticalFailure(checks), source: shorter ?? paper };
+}
+
+const printedOf = (r: Rendered): Paper => ({ front: r.fitted.front.page, page2: r.fitted.page2.page, page3: r.fitted.page3.page, page4: r.fitted.page4.page });
+const spaceOf = (r: Rendered) => (["front", "page2", "page3", "page4"] as const).flatMap((k) => r.fitted[k].final.map((m) => ({ module: `${k}:${m.module}`, spareMm: m.spareMm })));
+
+/**
+ * The shortening step (editorial/v2/shorten.ts) as a function the fit can call.
+ * Answers are kept by sentence and length in `answers`: the release gate fits
+ * the paper again, and a sentence already asked about (shortened or refused)
+ * isn't asked twice. Without `ask` (the replay test), only recorded answers are used.
+ */
+export function makeShorten(
+  answers: Map<string, string | null>,
+  ask?: (requests: ShortenRequest[]) => Promise<{ shortened: Map<string, string>; rejected: { key: string; why: string }[] }>
+): Shorten {
+  return async (p, f) => {
+    const cuts = (["front", "page2", "page3", "page4"] as const).flatMap((k) => f[k].actions).filter((a) => a.action === "cut-sentence" && a.keptWords !== undefined && a.headline);
+    if (!cuts.length) return undefined;
+    const copy = structuredClone(p);
+    const stories = allStories(copy);
+    const asks = cuts.flatMap((a) => {
+      const story = stories.find((s) => s.headline === a.headline);
+      const first = story?.paragraphs[0] ? sentenceSplit(story.paragraphs[0])[0] : undefined;
+      const context = story ? [story.headline, story.dek, ...story.paragraphs].filter(Boolean).join(" ") : "";
+      return story && first ? [{ story, request: { key: a.module, headline: a.headline!, sentence: first, maxWords: a.keptWords!, context } }] : [];
+    });
+    if (!asks.length) return undefined;
+    const fresh = ask ? asks.filter((x) => !answers.has(shortenKey(x.request))) : [];
+    try {
+      if (fresh.length && ask) {
+        const { shortened, rejected } = await ask(fresh.map((x) => x.request));
+        for (const x of fresh) answers.set(shortenKey(x.request), shortened.get(x.request.key) ?? null);
+        console.log(`  shortened: ${shortened.size} of ${fresh.length} sentence(s) too long for their box${rejected.length ? ` (kept the cut: ${rejected.map((x) => `${x.key} — ${x.why}`).join("; ")})` : ""}`);
+      }
+      let changed = 0;
+      for (const { story, request } of asks) {
+        const t = answers.get(shortenKey(request));
+        if (t) {
+          story.paragraphs = [t];
+          changed++;
+        }
+      }
+      return changed ? copy : undefined;
+    } catch (err) {
+      console.warn(`  shortening unavailable (${String(err)}) — those sentences keep their cut`);
+      return undefined;
+    }
+  };
+}
+export const shortenKey = (r: { sentence: string; maxWords: number }) => `${r.maxWords}|${r.sentence}`;
+
+// Repair rounds after the first fit (each fits and renders the paper again).
+const GATE_ROUNDS = 3;
+
+export interface GateOutcome {
+  rendered: Rendered;
+  notes: string[]; // what the gate repaired, in order
+  findings: GateFinding[]; // what's still wrong after the repairs
+  held?: string; // a hard rule still broken
+}
+
+/**
+ * Fits, renders and checks the paper, then runs the release gate (lib/gate.ts)
+ * on what printed: repairs, fits again, up to GATE_ROUNDS times. A paper that
+ * fails a critical check is returned as is (the caller rebuilds it as the
+ * fallback edition and gates that). The gate's result is added to the checks
+ * as "release-gate". Exported for the replay test (test-fixtures/replay-test.ts).
+ */
+export async function fitAndGate(
+  engine: LayoutEngine,
+  paper: Paper,
+  pdfPath: string,
+  itemsById: Map<string, SourceItem>,
+  ctx: GateContext,
+  factCheck?: FactCheckStats,
+  shorten?: Shorten
+): Promise<GateOutcome> {
+  let r = await fitRenderCheck(engine, paper, pdfPath, itemsById, factCheck, shorten);
+  if (r.critical) return { rendered: r, notes: [], findings: [] };
+  const notes: string[] = [];
+  for (let round = 0; round < GATE_ROUNDS; round++) {
+    const findings = gateFindings(printedOf(r), ctx, spaceOf(r));
+    if (!findings.length) break;
+    const fix = repairPaper(r.source, findings, ctx);
+    notes.push(...fix.notes);
+    if (!fix.changed) break;
+    const next = await fitRenderCheck(engine, fix.paper, pdfPath, itemsById, factCheck, shorten);
+    if (next.critical) {
+      // Never trade a printable paper for a broken one: keep the last good fit (and its PDF).
+      notes.push(`repair round ${round + 1} broke the layout (${next.critical}) — kept the paper before it`);
+      await engine.pdf(r.fitted.html, pdfPath);
+      break;
+    }
+    r = next;
+  }
+  const findings = gateFindings(printedOf(r), ctx, spaceOf(r));
+  const held = holdReason(findings);
+  const soft = findings.filter((f) => !f.hard);
+  r.checks.push({
+    name: "release-gate",
+    passed: !held,
+    detail: [held ? `HELD: ${held}` : undefined, soft.length ? `left: ${soft.map((f) => `${f.rule} ${f.path} (${f.detail})`).join("; ")}` : undefined, notes.length ? `repaired: ${notes.join("; ")}` : undefined].filter(Boolean).join(" — ") || undefined,
+  });
+  return { rendered: r, notes, findings, held };
 }
 
 export async function runPipelineForReader(reader: Reader, options: PipelineOptions): Promise<PipelineResult> {
@@ -184,6 +299,11 @@ export async function runPipelineForReader(reader: Reader, options: PipelineOpti
   }
   // The week's signals: how many outlets ran each story (lib/weekRank.ts).
   markCoverage(items);
+  // Story ids, decided once for this paper (lib/stories.ts): the reader's own
+  // copies, so readers built at the same time never share them.
+  items = withStoryIds(items);
+  const grouped = storyGroups(items);
+  if (grouped.size) console.log(`  stories: ${grouped.size} told by more than one item (same link or title), ${[...grouped.values()].reduce((n, g) => n + g.length, 0)} items`);
 
   // A reader without set interests gets them from their X (user decision,
   // 2026-10-02): what they post and what they follow. AI runs only (it's a
@@ -234,6 +354,8 @@ export async function runPipelineForReader(reader: Reader, options: PipelineOpti
   let factCheckAudit: unknown[] | undefined;
   let apiUsage: ApiCallUsage[] | undefined;
   let picturesPlaced = false;
+  let editorialDebug: unknown;
+  let groupedIds: Set<string> | undefined;
   try {
     if (options.simulateFailure === "editorial") throw new Error("simulated editorial-stage failure (test-only)");
     if (usedFallback) {
@@ -244,6 +366,8 @@ export async function runPipelineForReader(reader: Reader, options: PipelineOpti
       paper = r.paper;
       factCheck = r.factCheck;
       factCheckAudit = r.factCheckAudit;
+      editorialDebug = r.debug;
+      if (r.groupedIds) groupedIds = new Set(r.groupedIds);
       if (r.debug) await writeFile(path.join(outDir, `${date}-${reader.readerCode}-editorial-debug.json`), JSON.stringify(r.debug, null, 2)).catch(() => {});
       // An earlier failed run for the same date mustn't look like this one's.
       await rm(path.join(outDir, `${date}-${reader.readerCode}-editorial-failure.json`), { force: true }).catch(() => {});
@@ -260,6 +384,7 @@ export async function runPipelineForReader(reader: Reader, options: PipelineOpti
     if (partial || extraUsage.length) apiUsage = [...extraUsage, ...(partial ?? [])];
     // The drafts and guard logs at the point of failure, for diagnosis without a paid re-run.
     const debug = (err as { debug?: unknown }).debug;
+    if (debug) editorialDebug = { error: String(err), ...(debug as object) };
     if (debug) {
       const failurePath = path.join(outDir, `${date}-${reader.readerCode}-editorial-failure.json`);
       await writeFile(failurePath, JSON.stringify({ error: String(err), ...(debug as object) }, null, 2)).catch(() => {});
@@ -273,6 +398,8 @@ export async function runPipelineForReader(reader: Reader, options: PipelineOpti
   // posts are fictional).
   const links = options.sampleX ? undefined : linksSettings();
   const slug = links ? linksSlug(date) : undefined;
+  // The paper as the editorial stage left it, before arranging: kept for the replay bundle.
+  let beforeArranging: Paper | undefined;
   const withLinks = (p: Paper, deskPlaced = false): Paper => {
     // The picture desk has already chosen the AI paper's pictures; any other
     // paper (the fallback edition) gets its stories' own pictures.
@@ -280,6 +407,7 @@ export async function runPipelineForReader(reader: Reader, options: PipelineOpti
       const placed = placeImages(p, images);
       if (placed.length) console.log(`  pictures placed: ${placed.join(" · ")}`);
     }
+    beforeArranging = withoutImageData(p);
     // Every story card carries a picture; the rest become one-line headlines (lib/arrange.ts).
     const arranged = arrangeForPrint(p);
     if (arranged.length) console.log(`  arranged: ${arranged.join(" · ")}`);
@@ -313,42 +441,38 @@ export async function runPipelineForReader(reader: Reader, options: PipelineOpti
   // shorter by Haiku, checked in code, and the paper fitted again (user,
   // 2026-10-25: no half-written text). A failure keeps the cut.
   const shortenUsage: ApiCallUsage[] = [];
-  const shortenCuts: Shorten = async (p, f) => {
-    const cuts = (["front", "page2", "page3", "page4"] as const).flatMap((k) => f[k].actions).filter((a) => a.action === "cut-sentence" && a.keptWords !== undefined && a.headline);
-    if (!cuts.length) return undefined;
-    const copy = structuredClone(p);
-    const stories = allStories(copy);
-    const asks = cuts.flatMap((a) => {
-      const story = stories.find((s) => s.headline === a.headline);
-      const first = story?.paragraphs[0] ? sentenceSplit(story.paragraphs[0])[0] : undefined;
-      return story && first ? [{ story, request: { key: a.module, headline: a.headline!, sentence: first, maxWords: a.keptWords! } }] : [];
-    });
-    if (!asks.length) return undefined;
-    try {
-      const { shortened, rejected, usage } = await shortenSentences(asks.map((x) => x.request));
-      shortenUsage.push(usage);
-      for (const { story, request } of asks) {
-        const t = shortened.get(request.key);
-        if (t) story.paragraphs = [t];
-      }
-      console.log(`  shortened: ${shortened.size} of ${asks.length} sentence(s) too long for their box${rejected.length ? ` (kept the cut: ${rejected.map((x) => `${x.key} — ${x.why}`).join("; ")})` : ""}`);
-      return shortened.size ? copy : undefined;
-    } catch (err) {
-      console.warn(`  shortening unavailable (${String(err)}) — those sentences keep their cut`);
-      return undefined;
-    }
-  };
+  const shortenAnswers = new Map<string, string | null>();
+  const shortenCuts = makeShorten(shortenAnswers, async (requests) => {
+    const r = await shortenSentences(requests);
+    shortenUsage.push(r.usage);
+    return r;
+  });
 
   const pdfPath = path.join(outDir, `${date}-${reader.readerCode}.pdf`);
-  let r = await timed("fit + PDF", () => fitRenderCheck(options.engine, withLinks(paper, picturesPlaced && !usedFallback), pdfPath, itemsById, factCheck, options.editorial && !usedFallback ? shortenCuts : undefined));
+  // The release gate's context: unprinted items for filling holes, most relevant to this reader first.
+  const interestWords = keywordsFrom(profiled.interests);
+  const gateCtx: GateContext = {
+    itemsById,
+    reader: paperReader,
+    pool: items
+      .filter((i) => !groupedIds || usedFallback || groupedIds.has(i.id))
+      .map((i, n) => ({ i, n, s: weekScore(i, interestWords) }))
+      .sort((a, b) => b.s - a.s || a.n - b.n)
+      .map((x) => x.i),
+  };
+  let g = await timed("fit + PDF", () => fitAndGate(options.engine, withLinks(paper, picturesPlaced && !usedFallback), pdfPath, itemsById, gateCtx, factCheck, options.editorial && !usedFallback ? shortenCuts : undefined));
+  let r = g.rendered;
   if (r.critical && !usedFallback) {
     console.warn(`pipeline(${reader.readerCode}): paper failed a critical check (${r.critical}) — rebuilding as the fallback edition`);
     usedFallback = true;
     fallbackReason = r.critical;
     factCheck = undefined; // the fallback is source text only, nothing was fact-checked
     factCheckAudit = undefined;
-    r = await timed("fit + PDF", () => fitRenderCheck(options.engine, withLinks(fallbackPaper()), pdfPath, itemsById));
+    g = await timed("fit + PDF", () => fitAndGate(options.engine, withLinks(fallbackPaper()), pdfPath, itemsById, gateCtx));
+    r = g.rendered;
   }
+  if (g.notes.length) console.log(`  release gate: ${g.notes.length} repair(s) — ${g.notes.join(" · ")}`);
+  if (g.held) console.warn(`  release gate: HELD, the reader won't be emailed — ${g.held}`);
 
   const fitted: Paper = { front: r.fitted.front.page, page2: r.fitted.page2.page, page3: r.fitted.page3.page, page4: r.fitted.page4.page };
   const paperPath = path.join(outDir, `${date}-${reader.readerCode}-paper.json`);
@@ -428,7 +552,8 @@ export async function runPipelineForReader(reader: Reader, options: PipelineOpti
     console.warn(`pipeline(${reader.readerCode}): paper built but not recorded in the ${store.kind} store (${persistError})`);
   }
   // "Your paper is ready" (lib/notify.ts), once the paper is safely stored and recorded.
-  if (storage && pdfObject && !uploadError && !persistError) {
+  if (g.held) console.log("  email: not sent (held by the release gate)");
+  else if (storage && pdfObject && !uploadError && !persistError) {
     const mailed = await notifyPaperReady(
       { readerCode: reader.readerCode, date, name: fitted.front.masthead.readerName, pdfObject, linksUrl, feedbackUrl: fitted.page4.feedback.url },
       (key) => signedUrl(storage, key, 7 * 86_400, `atomik-news-${date}.pdf`)
@@ -442,14 +567,37 @@ export async function runPipelineForReader(reader: Reader, options: PipelineOpti
   const timingsPath = path.join(outDir, `${date}-${reader.readerCode}-timings.json`);
   await writeFile(timingsPath, JSON.stringify(timings.map((t) => ({ stage: t.stage, seconds: Math.round(t.ms) / 1000 })), null, 2), "utf-8");
   if (timings.length) console.log(`  timings: ${timingsLine(timings)}`);
+  // The replay bundle (lib/replay.ts): everything this paper was built from, so
+  // later code changes can be tested on it for free (npm run test:replay).
+  try {
+    const bytes = await writeReplay(path.join(outDir, replayFileName(date, reader.readerCode)), {
+      version: REPLAY_VERSION,
+      date,
+      readerCode: reader.readerCode,
+      reader: paperReader,
+      mode: usedFallback ? "fallback" : options.editorial ? "ai" : "free",
+      items: items.map((i) => (i.image ? { ...i, image: { url: i.image.url, credit: i.image.credit } } : i)),
+      pictured: [...images.keys()],
+      editorial: editorialDebug,
+      editorialPaper: beforeArranging,
+      shortened: Object.fromEntries(shortenAnswers),
+      printed: saved,
+      checks: r.checks,
+      gate: { notes: g.notes, held: g.held },
+    });
+    console.log(`  replay bundle: ${Math.round(bytes / 1024)} KB`);
+  } catch (err) {
+    console.warn(`  replay bundle not written (${String(err)})`);
+  }
+
   // The run files, next to the PDF in storage — best effort: the paper itself is already safe.
   if (storage) {
-    const runFiles = ["paper.json", "checks.json", "fit.json", "factcheck-audit.json", "usage.json", "profile.json", "timings.json", "links.html", "editorial-failure.json"];
+    const runFiles = ["paper.json", "checks.json", "fit.json", "factcheck-audit.json", "usage.json", "profile.json", "timings.json", "links.html", "editorial-failure.json", "replay.json.gz"];
     for (const name of runFiles) {
       const file = path.join(outDir, `${date}-${reader.readerCode}-${name}`);
       const body = await readFile(file).catch(() => undefined);
       if (!body) continue;
-      await putObject(storage, objectKeys.runFile(date, reader.readerCode, `${date}-${reader.readerCode}-${name}`), body, name.endsWith(".html") ? "text/html; charset=utf-8" : "application/json").catch((err) =>
+      await putObject(storage, objectKeys.runFile(date, reader.readerCode, `${date}-${reader.readerCode}-${name}`), body, name.endsWith(".html") ? "text/html; charset=utf-8" : name.endsWith(".gz") ? "application/gzip" : "application/json").catch((err) =>
         console.warn(`  run file ${name} not stored (${String(err)})`)
       );
     }
@@ -476,5 +624,7 @@ export async function runPipelineForReader(reader: Reader, options: PipelineOpti
     uploadError,
     timings,
     timingsPath,
+    gateNotes: g.notes,
+    held: g.held,
   };
 }

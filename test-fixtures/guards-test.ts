@@ -4,7 +4,7 @@
 // Free — no API calls. Run: npm run test:guards
 import { sampleXForReader } from "../src/ingest/sampleX.js";
 import { sourceLineForItems } from "../src/render/v2/brand.js";
-import { applyGuards, PROFANITY } from "../src/editorial/v2/guards.js";
+import { applyGuards, PROFANITY, runInRepeatsText } from "../src/editorial/v2/guards.js";
 import { brokenSections, jsonProblems, normalizeDraft, UnusableWriteError, writeWithRepair, writeWithRetry, type SectionKey } from "../src/editorial/v2/write.js";
 import { factCheckModelFor, listVerdicts, removalOnly } from "../src/editorial/v2/factcheck.js";
 import { EditorialStageError, itemForModel, MAX_ITEM_WORDS, textForModel, wordCount } from "../src/editorial/v2/shared.js";
@@ -23,6 +23,9 @@ const web = [
   { id: "w1", source: "rss", readerId: "R000", url: "https://example.com/w1", author: "Jane Doe", publication: "Example News", publishedAt: "2026-09-25T10:00:00Z", title: "Chipmaker posts record quarter", text: "The chipmaker reported revenue of $4.2 billion for the quarter, up 18% from a year earlier. Its CEO said demand from data centres drove the growth. The company expects the next quarter to be similar." },
   { id: "w2", source: "rss", readerId: "R000", url: "https://example.com/w2", author: "John Roe", publication: "Example News", publishedAt: "2026-09-25T11:00:00Z", title: "City launches startup visa desk", text: "The city opened a startup visa desk that will process founder applications in 30 days. Officials said 400 applications are expected in the first year." },
   { id: "w3", source: "rss", readerId: "R000", url: "https://example.com/w3", author: "Ann Lee", publication: "Other Daily", publishedAt: "2026-09-25T12:00:00Z", title: "Open-source database hits 1.0", text: "An open-source database project released version 1.0 after four years of development. Its maintainers said 120 contributors took part." },
+  // The deep dive's own items (since 2026-10-26 the deep dive's items are printed nowhere else).
+  { id: "w4", source: "rss", readerId: "R000", url: "https://example.com/w4", author: "Kim Park", publication: "Example News", publishedAt: "2026-09-25T13:00:00Z", title: "Robotics startup expands its warehouse fleet", text: "A robotics startup said its warehouse fleet grew to 300 robots this year. It plans to hire 45 engineers." },
+  { id: "w5", source: "rss", readerId: "R000", url: "https://example.com/w5", author: "Raj Mehta", publication: "Other Daily", publishedAt: "2026-09-25T14:00:00Z", title: "Logistics firm rolls out autonomous carts", text: "A logistics firm reported that 12 of its warehouses now use autonomous carts. It said picking times fell by a third." },
 ];
 const byId = new Map([...x, ...web].map((i: any) => [i.id, i]));
 const s = (headline: string, paragraphs: string[], ids: string[], kicker = "Test") => ({ kicker, headline, paragraphs, sourceIds: ids });
@@ -57,7 +60,7 @@ const draft: any = {
     quickHits: [{ lead: X("s15").author.slice(1), text: "Relay made multi-file refactors generally available", sourceId: X("s15").id }], // run-in = the account name
   },
   page3: { lead: s("Visa desk opens with 99 staff", ["The city opened a startup visa desk that processes founder applications in 30 days."], ["w2"]), stories: [s("Chip demand from data centres", ["Its CEO said demand from data centres drove the growth."], ["w1"]), s("Database hits 1.0", ["An open-source database released version 1.0 after four years, with 120 contributors."], ["w3"])], quickHits: [] },
-  page4: { deepDive: s("Deep dive", ["The city expects 400 visa applications. An open-source database released version 1.0 with 120 contributors."], ["w2", "w3"]), stories: [], moreThisWeek: [], funFact: { text: "Across 40 teams, the top quartile beat a 20% reply rate.", sourceId: X("s03").id } }, // s03 is only in a stat
+  page4: { deepDive: s("Deep dive", ["A robotics startup said its warehouse fleet grew to 300 robots. A logistics firm said 12 warehouses now use autonomous carts."], ["w4", "w5"]), stories: [], moreThisWeek: [], funFact: { text: "Across 40 teams, the top quartile beat a 20% reply rate.", sourceId: X("s03").id } }, // s03 is only in a stat
 };
 const { draft: out, actions } = applyGuards(draft, byId, { xPage: true }, []);
 const has = (path: string, reason: RegExp) => actions.some((a) => a.path === path && reason.test(a.reason));
@@ -83,7 +86,7 @@ expect(out.page4.deepDive.sourceIds.length === 2 && Boolean(out.page4.funFact), 
 
 // Fun fact must be new; no profanity in pull quotes (user decisions, 2026-09-28).
 const repeatFact = structuredClone(draft);
-repeatFact.page4.funFact = { text: "400 applications are expected.", sourceId: "w2" }; // w2 is in the deep dive
+repeatFact.page4.funFact = { text: "The fleet grew to 300 robots.", sourceId: "w4" }; // w4 is in the deep dive
 const rf = applyGuards(repeatFact, byId, { xPage: true }, []);
 expect(!rf.draft.page4.funFact && rf.actions.some((a) => a.path === "page4.funFact" && /already printed/.test(a.reason)), "a fun fact from an item already printed as a story or in the deep dive is dropped");
 const swear = structuredClone(draft);
@@ -156,9 +159,9 @@ expect(textForModel(web[0]) === web[0].text, "a normal-length item is untouched"
 
 const yt = { ...web[0], id: "yt1", url: "https://example.com/yt1", source: "youtube", publication: "Google for Developers", author: "Google for Developers", title: "Understand the Gemma 4 model family", text: "" };
 const titleDeep: any = structuredClone(draft);
-titleDeep.page4.deepDive.sourceIds = ["w2", "yt1"];
+titleDeep.page4.deepDive.sourceIds = ["w4", "yt1"];
 const td = applyGuards(titleDeep, new Map<string, any>([...byId, [yt.id, yt]]), { xPage: true, lenient: true }, []);
-expect(!td.missing.includes("page4.deepDive") && td.draft.page4.deepDive.sourceIds.join() === "w2" && td.actions.some((a) => a.path === "page4.deepDive" && /title-only source/.test(a.reason)), "a deep dive's title-only source is taken out; its other sources stand");
+expect(!td.missing.includes("page4.deepDive") && td.draft.page4.deepDive.sourceIds.join() === "w4" && td.actions.some((a) => a.path === "page4.deepDive" && /title-only source/.test(a.reason)), "a deep dive's title-only source is taken out; its other sources stand");
 const allBare: any = structuredClone(draft);
 allBare.page4.deepDive.sourceIds = ["yt1"];
 const ab = applyGuards(allBare, new Map<string, any>([...byId, [yt.id, yt]]), { xPage: true, lenient: true }, []);
@@ -204,6 +207,7 @@ expect(wh.draft.page3.quickHits.length === 1 && wh.draft.page3.quickHits[0].sour
 const roundup = structuredClone(draft);
 roundup.front.wire.push({ company: "Chipmaker", amount: "$4.2 billion", meta: "Quarter", note: "", sourceId: "w1" });
 roundup.front.lead = s("Three items, one lead", ["The chipmaker reported $4.2 billion in quarterly revenue, Example News reports.", "The city opened a startup visa desk.", "Other Daily adds that an open-source database released version 1.0."], ["w1", "w2", "w3"]);
+roundup.page4.deepDive.sourceIds = ["w2", "w4"]; // w2 is one of the front lead's items
 const ru = applyGuards(roundup, byId, { xPage: true, lenient: true }, []);
 expect(!ru.missing.includes("front.lead") && !ru.actions.some((a) => a.path === "front.lead") && ru.draft.front.lead.sourceIds.join() === "w1,w2,w3" && ru.draft.front.lead.paragraphs.length === 3, "a front lead may cite 3 items on one story, crediting outlets that are among its sources — printed as written");
 expect(!ru.draft.front.anchor && ru.actions.some((a) => a.path === "front.anchor" && /already used in front\.lead/.test(a.reason)) && ru.actions.some((a) => a.path === "page3.stories[1]" && /already used in front\.lead/.test(a.reason)), "every item the front lead cites is its own: a story elsewhere citing any of them is dropped");
@@ -404,6 +408,59 @@ expect(refusalCalls === 1, "retry: a refusal or other error is not retried");
   expect(more.page3 === 0 && ids(full.page4.moreThisWeek) === "ok1,ok2,ok3", "a full page 3 leaves the unused headlines to page 4's More this week");
   expect(short.page3.quickHits[7].text === "Tinder adds group hangouts as an alternative to one-on-one dates" && short.page3.quickHits[7].lead === "", "the headline is printed word for word (nothing written, nothing to fact-check)");
 }
+
+
+// ---- One owner per story, the deep dive included (2026-10-26, Status item 68) ----
+// R000/R100 printed page leads and cards retelling the deep dive, which the guards used to exempt.
+const sid = (m: Record<string, string>) => new Map<string, any>([...byId].map(([id, it]) => [id, { ...it, storyId: m[id] ?? `s:${id}` }]));
+const own: any = structuredClone(draft);
+own.page3.stories.push(s("Robot fleet grows", ["A robotics startup said its warehouse fleet grew to 300 robots this year."], ["w4"]));
+const ow = applyGuards(own, byId, { xPage: true }, []);
+expect(!ow.draft.page3.stories.some((x: any) => x.headline === "Robot fleet grows") && ow.actions.some((a) => /already used in page4\.deepDive/.test(a.reason)), "a card citing one of the deep dive's items is dropped — the deep dive keeps it");
+expect(ow.draft.page4.deepDive.sourceIds.join() === "w4,w5", "…and the deep dive keeps all its items");
+
+// Another outlet's copy of a deep-dive story (same story id, different item and words).
+const copyItem = { id: "w6", source: "rss", readerId: "R000", url: "https://other.example/w6", author: "Lee", publication: "Third Post", publishedAt: "2026-09-25T15:00:00Z", title: "Automation spreads through distribution centres", text: "A robotics company now runs 300 robots across its sites, the company said. It plans to hire 45 engineers." };
+const withCopy = sid({ w4: "s:robots", w6: "s:robots" });
+withCopy.set("w6", { ...copyItem, storyId: "s:robots" });
+const pl: any = structuredClone(draft);
+pl.page3.lead = s("Automation spreads", ["A robotics company now runs 300 robots across its sites, the company said."], ["w6"]);
+pl.page3.stories = [s("Database hits 1.0", ["An open-source database released version 1.0 after four years, with 120 contributors."], ["w3"])];
+pl.front.inBrief = pl.front.inBrief.filter((b: any) => b.sourceId !== "w3");
+const plr = applyGuards(pl, withCopy, { xPage: true }, []);
+expect(plr.draft.page3.lead.headline === "Database hits 1.0" && plr.actions.some((a) => a.path === "page3.lead" && /page4\.deepDive/.test(a.reason)), "a page lead retelling the deep dive (same story id, another outlet) is replaced by the page's first story");
+
+// Strict pass, nothing to replace it: the lead keeps its story, the deep dive gives up the item.
+const lone: any = structuredClone(pl);
+lone.page3.stories = [];
+const lo = applyGuards(lone, withCopy, { xPage: true }, []);
+expect(lo.draft.page3.lead.sourceIds.join() === "w6" && lo.draft.page4.deepDive.sourceIds.join() === "w5" && lo.actions.some((a) => a.path === "page4.deepDive" && /taken out: page3\.lead/.test(a.reason)), "strict, nothing can replace a page lead the deep dive blocks: the lead stays and the deep dive gives up that story (no fallback over a repeat)");
+const loLenient = applyGuards(lone, withCopy, { xPage: true, lenient: true }, []);
+expect(loLenient.missing.includes("page3.lead"), "…while the lenient pass leaves that lead for refill instead");
+
+// A deep-dive item telling the front lead's story from another outlet is taken out; the rest stands.
+const fl = sid({ w1: "s:chip", w5: "s:chip" });
+const fld = applyGuards(draft, fl, { xPage: true, lenient: true }, []);
+expect(fld.draft.page4.deepDive.sourceIds.join() === "w4" && fld.actions.some((a) => a.path === "page4.deepDive" && /front lead's story/.test(a.reason)) && !fld.missing.includes("page4.deepDive"), "a deep-dive item of the front lead's story (same story id) is taken out of the deep dive; its other items stand");
+const flAll = sid({ w1: "s:chip", w4: "s:chip", w5: "s:chip" });
+const fla = applyGuards(draft, flAll, { xPage: true, lenient: true }, []);
+expect(fla.missing.includes("page4.deepDive"), "a deep dive that only retells the front lead's story is left for refill");
+
+// A one-liner sharing a story id with a card, with no words in common, is a repeat.
+const brief: any = structuredClone(draft);
+brief.page2.quickHits.push({ lead: "", text: "Shipments of the new accelerator begin next month.", sourceId: X("s05").id });
+const bm = sid({ [X("s05").id]: "s:chip", w1: "s:chip" });
+const br = applyGuards(brief, bm, { xPage: true }, []);
+expect(!br.draft.page2.quickHits.some((b: any) => b.text.startsWith("Shipments")) && br.actions.some((a) => /tells the same story as front\.lead \(story s:chip\)/.test(a.reason)), "a one-liner whose item shares the front lead's story id is dropped, even with no words in common");
+
+// "Apple Apple teased…" (R000, 2026-10-26): a run-in the line already starts with.
+const dup: any = structuredClone(draft);
+dup.page3.quickHits = [{ lead: "Database", text: "Database 1.0 shipped after four years.", sourceId: "w3" }];
+dup.front.inBrief = dup.front.inBrief.filter((b: any) => b.sourceId !== "w3");
+dup.page3.stories = dup.page3.stories.filter((x: any) => !x.sourceIds.includes("w3"));
+const du = applyGuards(dup, byId, { xPage: true, lenient: true }, []);
+expect(du.draft.page3.quickHits[0]?.lead === "" && du.actions.some((a) => /repeats the line's first words/.test(a.reason)), "a brief's run-in that its text already starts with is removed");
+expect(runInRepeatsText("Anthropic", "Anthropic's charter drew attention.") && !runInRepeatsText("Apple", "Applebee's opened a store.") && !runInRepeatsText("Arc", "The Browser Company sunsets Arc."), "runInRepeatsText: a whole word or possessive only");
 
 console.log(failures ? `\n${failures} guard test(s) FAILED` : "\nall guard tests passed");
 if (failures) process.exitCode = 1;

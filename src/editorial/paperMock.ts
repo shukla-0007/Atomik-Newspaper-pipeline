@@ -1,8 +1,10 @@
 import type { Reader, SourceItem } from "../types/index.js";
 import type { BriefItem, Paper, SectionPage, StoryBlock } from "../render/v2/types.js";
-import { BRAND, feedbackUrl, masthead, sourceLineFor, windowLabel } from "../render/v2/brand.js";
+import { BRAND, feedbackUrl, masthead, sourceLineFor, webPage2Intro, windowLabel } from "../render/v2/brand.js";
 import { lookbackHours } from "../ingest/config.js";
 import { isSponsored, keywordsFrom, matchesAny } from "../lib/text.js";
+import { splitSentences } from "../lib/sentences.js";
+import { NOT_A_STATEMENT } from "../lib/topUp.js";
 import { printedStory, storyMatcher, weekScore, type PrintedStory } from "../lib/weekRank.js";
 
 // Deterministic Atomik News paper — no AI. Two uses:
@@ -27,8 +29,7 @@ import { printedStory, storyMatcher, weekScore, type PrintedStory } from "../lib
 
 const MIN_X_ITEMS_FOR_X_PAGE = 4;
 
-const segmenter = new Intl.Segmenter("en", { granularity: "sentence" });
-const sentences = (t: string) => [...segmenter.segment(t)].map((s) => s.segment.trim()).filter(Boolean);
+const sentences = (t: string) => splitSentences(t);
 const words = (t: string) => t.trim().split(/\s+/).filter(Boolean);
 
 // Bare links in a post ("https://x.com/…/photo/1", a quoted post's address)
@@ -96,7 +97,11 @@ function story(item: SourceItem, maxSentences: number): StoryBlock {
 const ONE_LINER_MAX_WORDS = 20;
 function oneLiner(item: SourceItem): string | undefined {
   const title = item.title?.trim();
+  // A web line is a statement of news (lib/topUp.ts NOT_A_STATEMENT: no questions,
+  // first-person columns, listicles or reviews). X posts are the reader's own feed, in their authors' words.
+  const statement = (t: string) => (item.source === "x" || !NOT_A_STATEMENT.test(t) ? t : undefined);
   if (title) {
+    if (!statement(title)) return undefined;
     // A one-liner can wrap, so a title is printed whole up to 25 words; a longer
     // one only when it has a natural break (never cut with "…").
     if (words(title).length <= 25) return title;
@@ -104,7 +109,7 @@ function oneLiner(item: SourceItem): string | undefined {
     return clamped.endsWith("…") ? undefined : clamped;
   }
   const first = sentences(withoutUrls(item.text).split("\n")[0])[0];
-  return first && words(first).length <= ONE_LINER_MAX_WORDS ? first : undefined;
+  return first && words(first).length <= ONE_LINER_MAX_WORDS ? statement(first) : undefined;
 }
 const hasOneLiner = (i: SourceItem) => oneLiner(i) !== undefined;
 
@@ -224,9 +229,7 @@ export function buildMockPaper(reader: Reader, items: SourceItem[], opts: MockPa
     label: xPage ? "From your X feed" : "More from around the web",
     intro: xPage
       ? `Posts from the accounts you follow${opts.fallback ? ", in their own words" : ""} · ${windowLabel(lookbackHours("x"))}`
-      : opts.fallback && opts.sourcesFailed
-        ? "Your personal sources were unavailable this week — from shared feeds instead"
-        : "Not enough from your X feed this week — more from the sites you read instead",
+      : webPage2Intro({ readerHasX: Boolean(reader.xHandle) || x.length > 0, sourcesFailed: opts.fallback && opts.sourcesFailed, webWindow: windowLabel(Math.max(lookbackHours("rss"), lookbackHours("youtube"))) }),
     lead: p2Lead ? story(p2Lead, 12) : { headline: "Nothing new from your feed this week", paragraphs: [] },
     stories: p2Stories.map((i) => story(i, 3)),
     quote: quoteItem ? { quote: withoutUrls(quoteItem.text), attribution: quoteItem.author, url: quoteItem.url, sourceIds: [quoteItem.id] } : undefined,

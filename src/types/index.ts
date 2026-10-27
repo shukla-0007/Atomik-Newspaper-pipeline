@@ -25,6 +25,9 @@ export interface SourceItem {
   // (lib/weekRank.ts). Shown to the models; never printed.
   engagement?: { likes: number; reposts: number; replies: number; quotes: number };
   coverage?: number;
+  // Which story it reports, decided once per paper before writing (lib/stories.ts):
+  // items with the same storyId are one story, printed once.
+  storyId?: string;
 }
 
 export interface Reader {

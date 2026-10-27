@@ -106,5 +106,11 @@ expect(askedWords(23) === 20 && askedWords(10) === 9 && askedWords(4) === 4, "as
   expect(allStories(p).map((x) => x.headline).join() === "L,FS,F,L2,S2,R2,L3,R3,D,B", "every printed story is found, rail cards included");
 }
 
+// R000, 2026-10-26: "Indiana" was refused as a new name, though the story's headline has it.
+const sent = "With X-energy and AEP, the plant would deliver up to 960 megawatts of carbon-free power for the grid and Amazon data centers.";
+const rewrite = "The Indiana plant would deliver up to 960 megawatts for the grid and Amazon.";
+expect(rejectShortened(sent, rewrite, 16)?.startsWith("name(s) not in the original") === true && rejectShortened(sent, rewrite, 16, "Amazon funds a new nuclear plant in Indiana") === undefined, "a name from the story's own headline may be used in the rewrite");
+expect(rejectShortened(sent, "The Ohio plant would deliver up to 960 megawatts for the grid and Amazon.", 16, "Amazon funds a new nuclear plant in Indiana") !== undefined, "…but not a name from nowhere");
+
 console.log(failures ? `\n${failures} shorten test(s) FAILED` : "\nall shorten tests passed");
 if (failures) process.exitCode = 1;

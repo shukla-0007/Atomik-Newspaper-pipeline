@@ -105,11 +105,13 @@ export function formatBytes(n: number): string {
 export const STAGES: { key: string; label: string }[] = [
   { key: "interests-from-x", label: "Working out interests from X" },
   { key: "select", label: "Choosing the week's stories" },
+  { key: "stories", label: "Finding items on the same story" },
   { key: "write", label: "Writing the paper" },
   { key: "write-repair", label: "Rewriting broken sections" },
   { key: "refill", label: "Filling gaps" },
   { key: "factcheck", label: "Fact-checking" },
   { key: "pictures", label: "Picture desk (search and choice)" },
+  { key: "shorten", label: "Shortening sentences to fit" },
 ];
 export function stageLabel(key: string): string {
   return STAGES.find((s) => s.key === key)?.label ?? key;

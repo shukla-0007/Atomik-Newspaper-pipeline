@@ -16,3 +16,7 @@ data/cache/
 
 # The week's collected feed items when there's no database (npm run collect)
 data/collected/
+
+# Replay bundles of real papers (npm run replay:save; real people's posts — never committed)
+data/replay/
+*-replay.json.gz

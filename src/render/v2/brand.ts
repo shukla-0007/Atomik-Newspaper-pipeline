@@ -22,6 +22,14 @@ export function windowLabel(hours: number): string {
   return hours % 24 === 0 && hours > 24 ? `last ${hours / 24} days` : `last ${hours} hours`;
 }
 
+/** Page 2's line under the running head when it isn't the X page. A reader
+ *  without an X account isn't told their X feed was short (R100, 2026-10-26:
+ *  "Not enough from your X feed this week" on a paper with no X at all). */
+export function webPage2Intro(o: { readerHasX: boolean; sourcesFailed?: boolean; webWindow: string }): string {
+  if (o.sourcesFailed) return "Your personal sources were unavailable this week — from shared feeds instead";
+  return o.readerHasX ? "Not enough from your X feed this week — more from the sites you read instead" : `More from the sites you read · ${o.webWindow}`;
+}
+
 export function editionLabel(): string {
   return process.env.PAPER_EDITION_LABEL?.trim() || "Pilot Edition";
 }

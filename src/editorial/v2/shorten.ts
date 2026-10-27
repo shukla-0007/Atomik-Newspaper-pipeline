@@ -14,12 +14,13 @@ export interface ShortenRequest {
   headline: string;
   sentence: string; // the story's first sentence, as fact-checked
   maxWords: number; // what fitted, cut at a word
+  context?: string; // the story's headline and text: names there may be used (R000/R001, 2026-10-26: "Indiana" and "September" were in the headline, not the sentence)
 }
 
 const SYSTEM = `You shorten sentences for a printed newspaper. Each sentence below is too long for its space. Rewrite each as ONE complete sentence of at most the given number of words that keeps its main fact. Use only what the original sentence says: drop details rather than add, change or guess anything — no new names, figures, opinions or context, and never end with "…". Call shortened once, with every sentence.`;
 
 /** Why a rewrite can't be printed, or undefined if it can. */
-export function rejectShortened(original: string, rewritten: string, maxWords: number): string | undefined {
+export function rejectShortened(original: string, rewritten: string, maxWords: number, context = ""): string | undefined {
   const t = rewritten.trim();
   if (!t) return "empty";
   if (/…|\.\.\./.test(t)) return "ends in an ellipsis";
@@ -33,7 +34,7 @@ export function rejectShortened(original: string, rewritten: string, maxWords: n
   if (newFigures.length) return `figure(s) not in the original: ${newFigures.join(", ")}`;
   // Names and handles: any capitalised word after the first, or an @handle, must already be in the original.
   const words = t.match(/@?[\p{L}\p{N}][\p{L}\p{N}'’.&-]*/gu) ?? [];
-  const newNames = words.slice(1).filter((w) => (w.startsWith("@") || /^\p{Lu}/u.test(w)) && !original.includes(w.replace(/[.'’]+$/, "")));
+  const newNames = words.slice(1).filter((w) => (w.startsWith("@") || /^\p{Lu}/u.test(w)) && !original.includes(w.replace(/[.'’]+$/, "")) && !context.includes(w.replace(/[.'’]+$/, "")));
   if (newNames.length) return `name(s) not in the original: ${newNames.join(", ")}`;
   return undefined;
 }
@@ -78,7 +79,7 @@ export async function shortenSentences(requests: ShortenRequest[]): Promise<{ sh
   const rejected: { key: string; why: string }[] = [];
   for (const [i, r] of requests.entries()) {
     const answer = input.sentences.find((s) => s.n === i + 1)?.sentence.trim() ?? "";
-    const why = rejectShortened(r.sentence, answer, r.maxWords);
+    const why = rejectShortened(r.sentence, answer, r.maxWords, r.context);
     if (why) rejected.push({ key: r.key, why });
     else shortened.set(r.key, answer);
   }

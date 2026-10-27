@@ -2,6 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import type { SourceItem } from "../../types/index.js";
 import type { ApiCallUsage } from "../../lib/usage.js";
 import { signalsFor } from "../../lib/weekRank.js";
+import { splitSentences } from "../../lib/sentences.js";
 
 // Shared by the AI editorial stage for the Atomik News layout.
 
@@ -84,7 +85,15 @@ export function textForModel(item: SourceItem): string {
 // (Hacker News and YouTube feeds carry no article text).
 export const TITLE_ONLY_WORDS = 12;
 
-export function itemForModel(item: SourceItem): string {
+/** For each item in a list the model sees, the other items in it that report
+ *  the same story (lib/stories.ts story ids). */
+export function storyMates(items: SourceItem[]): (item: SourceItem) => string[] {
+  const byStory = new Map<string, string[]>();
+  for (const i of items) if (i.storyId) byStory.set(i.storyId, [...(byStory.get(i.storyId) ?? []), i.id]);
+  return (item) => (item.storyId ? (byStory.get(item.storyId) ?? []).filter((id) => id !== item.id) : []);
+}
+
+export function itemForModel(item: SourceItem, sameStory: readonly string[] = []): string {
   const where = [item.source === "x" ? "X" : item.publication ?? "web", item.author, item.publishedAt.slice(0, 10)].filter(Boolean).join(" · ");
   // Said outright: on the seventh paid run both Opus calls built the deep dive
   // on a bare Hacker News title despite the rule in the prompt.
@@ -96,11 +105,14 @@ export function itemForModel(item: SourceItem): string {
   const photo = item.photo ? " · PHOTO" : "";
   // The week's signals (weekly paper, 2026-10-02): how widely it ran, how widely it was shared.
   const signals = signalsFor(item);
-  return `[${item.id}] (${item.source}) ${where} · ${words} words${photo}${signals ? ` · ${signals}` : ""}${titleOnly}${item.title ? `\nTitle: ${item.title}` : ""}\n${textForModel(item)}`;
+  // The other items reporting the same story (lib/stories.ts), said outright:
+  // rules alone didn't stop the writer printing one story twice.
+  const mates = sameStory.length ? ` · SAME STORY AS ${sameStory.map((id) => `[${id}]`).join(", ")}` : "";
+  return `[${item.id}] (${item.source}) ${where} · ${words} words${photo}${signals ? ` · ${signals}` : ""}${mates}${titleOnly}${item.title ? `\nTitle: ${item.title}` : ""}\n${textForModel(item)}`;
 }
 
-const segmenter = new Intl.Segmenter("en", { granularity: "sentence" });
-export const sentences = (t: string): string[] => [...segmenter.segment(t)].map((s) => s.segment.trim()).filter(Boolean);
+// One splitter for the writer's checks and the layout (lib/sentences.ts).
+export const sentences = (t: string): string[] => splitSentences(t);
 export const wordCount = (t: string): number => t.trim().split(/\s+/).filter(Boolean).length;
 
 // Numbers as written, normalised: "1,200" -> "1200", "$5.4bn" -> "5.4". Used to
